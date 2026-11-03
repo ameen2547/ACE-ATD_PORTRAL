@@ -570,7 +570,7 @@
       --brand-sky: #0891b2;
       --sidebar-width: 272px;
       --page-radius: 20px;
-      --page-shadow: 0 12px 34px rgba(30, 41, 78, .075), 0 2px 7px rgba(30, 41, 78, .035);
+      --page-shadow: 0 10px 27px rgba(30, 41, 78, .06), 0 2px 5px rgba(30, 41, 78, .025);
       --page-line: #dce4f2;
       --page-muted: #64748b;
     }
@@ -586,7 +586,7 @@
         radial-gradient(ellipse at 4% 0%, rgba(99,102,241,.23), transparent 34%),
         linear-gradient(180deg,#111a32 0%,#111b31 48%,#0b1325 100%);
       border-right: 1px solid rgba(165,180,252,.19);
-      box-shadow: 12px 0 38px rgba(11,18,38,.27);
+      box-shadow: 9px 0 30px rgba(11,18,38,.22);
     }
     .sidebar-brand {
       min-height: 76px;
@@ -627,8 +627,8 @@
       padding: .8rem clamp(1rem,2.2vw,2rem);
       background: rgba(255,255,255,.88);
       border-bottom: 1px solid rgba(203,213,225,.78);
-      box-shadow: 0 8px 26px rgba(31,45,80,.075);
-      backdrop-filter: blur(18px) saturate(1.25);
+      box-shadow: 0 7px 22px rgba(31,45,80,.06);
+      backdrop-filter: blur(12px) saturate(1.2);
     }
     #pageTitle { color: #29365b !important; font-weight: 800; letter-spacing: -.025em; }
     .top-navbar .dropdown-toggle,.top-navbar #idleClock {
@@ -650,13 +650,13 @@
       border-radius: var(--page-radius);
       background: linear-gradient(145deg,rgba(255,255,255,.99),rgba(251,253,255,.98));
       box-shadow: var(--page-shadow);
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(5px);
     }
     .card-custom::after {
       left: 1.3rem; right: 1.3rem; height: 3px; opacity: .8;
       background: linear-gradient(90deg,transparent,#818cf8 22%,#38bdf8 52%,#2dd4bf 78%,transparent);
     }
-    .card-custom:hover { transform: translateY(-2px); border-color: #c7d2fe; box-shadow: 0 18px 42px rgba(30,41,78,.12),0 4px 10px rgba(30,41,78,.045); }
+    .card-custom:hover { transform: translateY(-1px); border-color: #c7d2fe; box-shadow: 0 14px 32px rgba(30,41,78,.095),0 3px 8px rgba(30,41,78,.035); }
     .card-custom h4,.card-custom h5,.card-custom h6 { color: #1d2b49; letter-spacing: -.015em; }
     .card-custom h5 { font-size: clamp(1.02rem,1.2vw,1.22rem); }
     .card-custom h5 > i:first-child,.card-custom h6 > i:first-child { color: #4f46e5; filter: drop-shadow(0 3px 5px rgba(79,70,229,.24)); }
@@ -664,10 +664,10 @@
     .kpi-card,.audit-kpi {
       border: 1px solid #e0e7f4;
       background: linear-gradient(145deg,#fff 0%,#f7f9ff 100%);
-      box-shadow: 0 9px 24px rgba(37,51,91,.075),inset 0 1px 0 #fff;
+      box-shadow: 0 8px 21px rgba(37,51,91,.06),inset 0 1px 0 #fff;
       transition: transform .24s cubic-bezier(.2,.75,.25,1),box-shadow .24s ease,border-color .24s ease;
     }
-    .kpi-card:hover,.audit-kpi:hover { transform: translateY(-4px); border-color: #c7d2fe; box-shadow: 0 16px 32px rgba(55,65,125,.14),0 3px 8px rgba(37,51,91,.05); }
+    .kpi-card:hover,.audit-kpi:hover { transform: translateY(-2px); border-color: #c7d2fe; box-shadow: 0 12px 27px rgba(55,65,125,.105),0 2px 6px rgba(37,51,91,.04); }
     .bulk-action-bar { background: linear-gradient(110deg,#e9edff,#eaf7ff 68%,#ecfeff); border-color: #c7d2fe; box-shadow: 0 7px 20px rgba(79,70,229,.08); }
     .form-label { color: #293955; font-weight: 700; }
     .form-control,.form-select,.select2-container--bootstrap-5 .select2-selection {
@@ -685,7 +685,7 @@
       border-color: #5148df;
       box-shadow: 0 5px 14px rgba(79,70,229,.22),inset 0 1px 0 rgba(255,255,255,.22);
     }
-    .btn-primary:hover,.btn-primary:focus { background: linear-gradient(120deg,#4f46e5,#3730a3 70%,#312e81); box-shadow: 0 9px 21px rgba(79,70,229,.32),inset 0 1px 0 rgba(255,255,255,.2); }
+    .btn-primary:hover,.btn-primary:focus { background: linear-gradient(120deg,#4f46e5,#3730a3 70%,#312e81); box-shadow: 0 7px 16px rgba(79,70,229,.25),inset 0 1px 0 rgba(255,255,255,.2); }
     .btn-success { background-image: linear-gradient(120deg,#10b981,#059669 70%,#047857); box-shadow: 0 5px 14px rgba(5,150,105,.18); }
     .btn-info { color: #fff; background-image: linear-gradient(120deg,#38bdf8,#0284c7); box-shadow: 0 5px 14px rgba(2,132,199,.18); }
     .btn-warning { background-image: linear-gradient(120deg,#fbbf24,#f59e0b); border-color: #f59e0b; }
@@ -696,14 +696,14 @@
     .table tbody td { padding-top: .62rem; padding-bottom: .62rem; }
     .table tbody tr:not(.data-group-row):hover > * { --bs-table-bg: #f1f4ff; }
     .data-group-row td { background: linear-gradient(100deg,#e9edff,#edf7ff) !important; color: #3730a3; border-color: #d4defa; }
-    .modal-backdrop.show { opacity: .62; backdrop-filter: blur(4px); }
-    .modal-content { border: 1px solid rgba(210,220,237,.95); border-radius: 19px; box-shadow: 0 26px 75px rgba(10,18,42,.28),0 4px 14px rgba(10,18,42,.12); overflow: hidden; }
+    .modal-backdrop.show { opacity: .58; backdrop-filter: blur(3px); }
+    .modal-content { border: 1px solid rgba(210,220,237,.95); border-radius: 19px; box-shadow: 0 22px 60px rgba(10,18,42,.23),0 4px 12px rgba(10,18,42,.09); overflow: hidden; }
     .modal-header:not(.bg-dark):not(.bg-primary):not(.bg-warning-subtle) { background: linear-gradient(110deg,#eef2ff,#f0f9ff 72%,#ecfeff); }
     .alert { border-radius: 13px; box-shadow: 0 5px 15px rgba(31,45,80,.065); }
     .badge { padding: .42em .7em; box-shadow: 0 2px 5px rgba(15,23,42,.07); }
     .file-drop-zone { border-color: rgba(79,70,229,.62); box-shadow: inset 0 1px 0 #fff,0 9px 24px rgba(79,70,229,.06); }
     .file-drop-zone:hover,.file-drop-zone.is-dragover { box-shadow: 0 18px 38px rgba(79,70,229,.19),inset 0 1px 0 #fff; }
-    .mobile-bottom-nav { background: linear-gradient(105deg,rgba(11,18,38,.99),rgba(25,35,69,.99) 55%,rgba(20,45,70,.99)); border-top-color: rgba(129,140,248,.3); box-shadow: 0 -10px 30px rgba(11,18,38,.25); backdrop-filter: blur(18px); }
+    .mobile-bottom-nav { background: linear-gradient(105deg,rgba(11,18,38,.99),rgba(25,35,69,.99) 55%,rgba(20,45,70,.99)); border-top-color: rgba(129,140,248,.3); box-shadow: 0 -8px 24px rgba(11,18,38,.2); backdrop-filter: blur(12px); }
     .mobile-bottom-nav .mobile-nav-item.active { color: #fff; background: linear-gradient(140deg,rgba(99,102,241,.45),rgba(14,165,233,.25)); box-shadow: inset 0 0 0 1px rgba(199,210,254,.22),0 6px 18px rgba(79,70,229,.3); }
     @media (min-width: 769px) {
       #main-content > .container-fluid > section > .card-custom { padding: clamp(1.15rem,1.55vw,1.75rem) !important; }
