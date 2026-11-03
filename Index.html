@@ -1617,6 +1617,19 @@
             <div class="col-6 col-md-2"><label class="form-label small fw-bold">ถึงวันที่</label><input type="date" id="auditSearchTo" class="form-control form-control-sm"></div>
             <div class="col-6 col-md-2"><button class="btn btn-primary btn-sm w-100" id="btnRunAuditSearch"><i class="fa-solid fa-magnifying-glass me-1"></i>ค้นหา</button></div>
           </div>
+          <div class="row g-3 mb-3">
+            <div class="col-6 col-xl-3"><div class="audit-kpi audit-kpi-blue"><span>บัญชีที่ตรงกับคำค้น</span><strong id="auditDashboardAccounts">0</strong><i class="fa-solid fa-users"></i></div></div>
+            <div class="col-6 col-xl-3"><div class="audit-kpi audit-kpi-violet"><span>กิจกรรมที่พบ</span><strong id="auditDashboardLogs">0</strong><i class="fa-solid fa-list-check"></i></div></div>
+            <div class="col-6 col-xl-3"><div class="audit-kpi audit-kpi-green"><span>เข้าสู่ระบบสำเร็จ</span><strong id="auditDashboardSuccess">0</strong><i class="fa-solid fa-right-to-bracket"></i></div></div>
+            <div class="col-6 col-xl-3"><div class="audit-kpi audit-kpi-red"><span>เข้าสู่ระบบไม่สำเร็จ</span><strong id="auditDashboardFailed">0</strong><i class="fa-solid fa-triangle-exclamation"></i></div></div>
+          </div>
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-xl-7"><div class="audit-chart-card"><h6><i class="fa-solid fa-chart-line text-primary me-2"></i>แนวโน้มกิจกรรมตามวัน</h6><div class="audit-chart-wrap"><canvas id="adminAuditDailyChart"></canvas></div></div></div>
+            <div class="col-12 col-xl-5"><div class="audit-chart-card"><h6><i class="fa-solid fa-chart-pie text-success me-2"></i>สัดส่วนประเภทกิจกรรม</h6><div class="audit-chart-wrap audit-chart-doughnut"><canvas id="adminAuditActionChart"></canvas></div></div></div>
+            <div class="col-12 col-xl-5"><div class="audit-chart-card"><h6><i class="fa-solid fa-key text-warning me-2"></i>สถานะรหัสผ่านบัญชี</h6><div class="audit-chart-wrap audit-chart-doughnut"><canvas id="adminAuditPasswordChart"></canvas></div></div></div>
+            <div class="col-12 col-xl-7"><div class="audit-chart-card"><h6><i class="fa-solid fa-ranking-star text-danger me-2"></i>ผู้ใช้งานที่มีกิจกรรมมากที่สุด</h6><div class="audit-chart-wrap audit-chart-users"><canvas id="adminAuditUserChart"></canvas></div></div></div>
+          </div>
+          <div class="small text-muted mb-4"><i class="fa-solid fa-circle-info me-1"></i>กราฟประวัติการใช้งานอิงคำค้น กิจกรรม และช่วงวันที่ ส่วนกราฟสถานะรหัสผ่านอิงคำค้นบัญชี</div>
           <h6 class="fw-bold text-primary">สถานะรหัสผ่านบัญชี</h6>
           <div class="table-responsive mb-4"><table class="table table-sm table-striped align-middle"><thead class="table-light"><tr><th>ประเภท</th><th>Username / Stage Name</th><th>ชื่อ</th><th>ทีม / สิทธิ์</th><th>สถานะรหัสผ่าน</th><th>จัดการ</th></tr></thead><tbody id="passwordAuditTableBody"><tr><td colspan="6" class="text-center text-muted">กำลังโหลด...</td></tr></tbody></table></div>
           <h6 class="fw-bold text-primary">ตั้งรหัสผ่านใหม่ให้บัญชีผู้ใช้</h6>
@@ -2030,6 +2043,10 @@
     let systemLogDailyChart = null;
     let systemLogActionChart = null;
     let systemLogUserChart = null;
+    let adminAuditDailyChart = null;
+    let adminAuditActionChart = null;
+    let adminAuditPasswordChart = null;
+    let adminAuditUserChart = null;
 
     let chartReportStatusRatioInstance = null;
     let chartReportBreakdownInstance = null;
@@ -4797,9 +4814,75 @@ function handleAddMemberToTeam(e) {
         actionSelect.find('option:not([value="ALL"])').remove();
         res.actions.forEach(function(action) { actionSelect.append(new Option(action, action)); });
         actionSelect.val(res.actions.includes(selectedAction) ? selectedAction : 'ALL');
+        renderAdminAuditDashboard(res.accounts || [], res.logs || []);
       }).withFailureHandler(function(err) {
         showModalAlert('ค้นหาไม่สำเร็จ', err && err.message || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้', 'error');
       }).getAdminAuditSearch(filter, currentUser);
+    }
+
+    function renderAdminAuditDashboard(accounts, logs) {
+      const safeAccounts = Array.isArray(accounts) ? accounts : [];
+      const safeLogs = Array.isArray(logs) ? logs : [];
+      const successfulLogins = safeLogs.filter(function(log) { return String(log.action || '').toUpperCase().indexOf('LOGIN_SUCCESS') >= 0; }).length;
+      const failedLogins = safeLogs.filter(function(log) { return String(log.action || '').toUpperCase().indexOf('LOGIN_FAILED') >= 0; }).length;
+      $('#auditDashboardAccounts').text(safeAccounts.length.toLocaleString());
+      $('#auditDashboardLogs').text(safeLogs.length.toLocaleString());
+      $('#auditDashboardSuccess').text(successfulLogins.toLocaleString());
+      $('#auditDashboardFailed').text(failedLogins.toLocaleString());
+      if (typeof Chart === 'undefined') return;
+
+      [adminAuditDailyChart, adminAuditActionChart, adminAuditPasswordChart, adminAuditUserChart].forEach(function(chart) { if (chart) chart.destroy(); });
+      const dailyCounts = {};
+      const actionCounts = {};
+      const userCounts = {};
+      const passwordCounts = { 'ตั้งรหัสผ่านแล้ว': 0, 'ยังไม่ตั้งรหัสผ่าน': 0, 'ต้องรีเซ็ตรหัสผ่าน': 0 };
+      safeLogs.forEach(function(log) {
+        const day = String(log.date || log.timestamp || '').slice(0, 10) || 'ไม่ระบุวันที่';
+        const action = String(log.action || 'ไม่ระบุกิจกรรม');
+        const username = String(log.username || 'ไม่ระบุผู้ใช้');
+        dailyCounts[day] = (dailyCounts[day] || 0) + 1;
+        actionCounts[action] = (actionCounts[action] || 0) + 1;
+        userCounts[username] = (userCounts[username] || 0) + 1;
+      });
+      safeAccounts.forEach(function(account) {
+        const status = String(account.status || '');
+        if (status.indexOf('hash') >= 0 || status.indexOf('ต้องรีเซ็ต') >= 0) passwordCounts['ต้องรีเซ็ตรหัสผ่าน']++;
+        else if (status.indexOf('ยังไม่ตั้ง') >= 0) passwordCounts['ยังไม่ตั้งรหัสผ่าน']++;
+        else if (status) passwordCounts['ตั้งรหัสผ่านแล้ว']++;
+      });
+
+      let dayLabels = Object.keys(dailyCounts).sort();
+      if (dayLabels.length > 21) dayLabels = dayLabels.slice(-21);
+      const actionEntries = Object.entries(actionCounts).sort(function(a, b) { return b[1] - a[1]; });
+      const chartActions = actionEntries.slice(0, 7);
+      if (actionEntries.length > 7) chartActions.push(['กิจกรรมอื่น ๆ', actionEntries.slice(7).reduce(function(total, item) { return total + item[1]; }, 0)]);
+      const topUsers = Object.entries(userCounts).sort(function(a, b) { return b[1] - a[1]; }).slice(0, 8).reverse();
+      const colors = ['#4f46e5','#0ea5e9','#10b981','#f59e0b','#ef4444','#8b5cf6','#14b8a6','#64748b'];
+      const baseOptions = { responsive: true, maintainAspectRatio: false, animation: { duration: 550 }, plugins: { legend: { labels: { usePointStyle: true, boxWidth: 9, font: { family: 'Kanit' } } }, tooltip: { displayColors: true } } };
+      const dailyCanvas = document.getElementById('adminAuditDailyChart');
+      const actionCanvas = document.getElementById('adminAuditActionChart');
+      const passwordCanvas = document.getElementById('adminAuditPasswordChart');
+      const userCanvas = document.getElementById('adminAuditUserChart');
+      if (dailyCanvas) adminAuditDailyChart = new Chart(dailyCanvas, {
+        type: 'line',
+        data: { labels: dayLabels, datasets: [{ label: 'จำนวนกิจกรรม', data: dayLabels.map(function(day) { return dailyCounts[day]; }), borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,.16)', borderWidth: 3, pointRadius: 3, pointHoverRadius: 7, fill: true, tension: .34 }] },
+        options: Object.assign({}, baseOptions, { plugins: Object.assign({}, baseOptions.plugins, { legend: { display: false } }), scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } })
+      });
+      if (actionCanvas) adminAuditActionChart = new Chart(actionCanvas, {
+        type: 'doughnut',
+        data: { labels: chartActions.map(function(item) { return item[0]; }), datasets: [{ data: chartActions.map(function(item) { return item[1]; }), backgroundColor: colors, borderWidth: 2, borderColor: '#fff', hoverOffset: 8 }] },
+        options: Object.assign({}, baseOptions, { cutout: '60%', plugins: Object.assign({}, baseOptions.plugins, { legend: { position: 'bottom' } }) })
+      });
+      if (passwordCanvas) adminAuditPasswordChart = new Chart(passwordCanvas, {
+        type: 'doughnut',
+        data: { labels: Object.keys(passwordCounts), datasets: [{ data: Object.values(passwordCounts), backgroundColor: ['#10b981','#ef4444','#f59e0b'], borderWidth: 2, borderColor: '#fff', hoverOffset: 8 }] },
+        options: Object.assign({}, baseOptions, { cutout: '60%', plugins: Object.assign({}, baseOptions.plugins, { legend: { position: 'bottom' } }) })
+      });
+      if (userCanvas) adminAuditUserChart = new Chart(userCanvas, {
+        type: 'bar',
+        data: { labels: topUsers.map(function(item) { return item[0]; }), datasets: [{ label: 'จำนวนกิจกรรม', data: topUsers.map(function(item) { return item[1]; }), backgroundColor: topUsers.map(function(item, index) { return colors[index % colors.length]; }), borderRadius: 8, maxBarThickness: 28 }] },
+        options: Object.assign({}, baseOptions, { indexAxis: 'y', plugins: Object.assign({}, baseOptions.plugins, { legend: { display: false } }), scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } })
+      });
     }
 
     function initializeAuditAccountSearch() {
