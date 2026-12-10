@@ -43,6 +43,12 @@
 
 > ถ้าโค้ดใหม่มีปัญหา กลับไปที่ **Manage deployments** แก้ Version ให้เป็นเวอร์ชันก่อนหน้าแล้วกด **Deploy** เพื่อย้อนกลับได้ทันที
 
+### ความเร็วและแคช
+
+- ผลรายงาน กราฟ และหน้าขาดงานถูกเก็บในแคชของสคริปต์ และล้างทันทีเมื่อมีการเปลี่ยนข้อมูลผ่านระบบ (นำเข้า อนุมัติ แก้ไข ฯลฯ)
+- ถ้าแก้ข้อมูลในชีตด้วยมือ หน้าเว็บจะเห็นค่าใหม่ภายใน 10 นาที หรือกดปุ่มรีเฟรชในหน้านั้น
+- รายชื่อพนักงานซิงค์จากไฟล์ต้นฉบับเมื่อแก้ไฟล์ต้นฉบับ ทุก 15 นาที และเมื่อเปิดหน้าพนักงาน (ไม่เกินทุก 3 นาที) ถ้าไม่มีอะไรเปลี่ยนจะไม่เขียนทับชีต
+
 ## English
 
 ### Requirements
@@ -86,3 +92,8 @@ Do this each time new code is merged into `main` on GitHub.
 
 > To roll back, open **Manage deployments**, set the version back to the previous one, and click **Deploy**.
 
+### Speed and caching
+
+- Report, chart and absence results are cached by the script and cleared as soon as data changes through the app (imports, approvals, edits).
+- Hand edits in the spreadsheet show up within 10 minutes, or straight away with the page's refresh button.
+- The roster syncs from the source file on source edits, every 15 minutes, and when the members page opens (at most every 3 minutes); a sync that finds no change does not rewrite the sheet.
