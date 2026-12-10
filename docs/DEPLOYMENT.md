@@ -35,6 +35,8 @@
 ### เปิดใช้สำรองข้อมูลและแจ้งเตือนอีเมล (ครั้งแรกหลังอัปเดตเวอร์ชันที่มีเมนูนี้)
 
 1. ใน Apps Script Editor เลือกฟังก์ชัน `authorizeAutomation` ในแถบด้านบน แล้วกด **Run** ครั้งเดียว และกดอนุญาตสิทธิ์ Google Drive (สำรองข้อมูล), Gmail (ส่งอีเมล) และการตั้งเวลา (triggers)
+   - ถ้า `appsscript.json` ของโปรเจกต์มี `oauthScopes` กำหนดไว้เอง ต้องเพิ่ม `https://www.googleapis.com/auth/drive` (และมี `script.send_mail`, `script.scriptapp`) ก่อน ไม่อย่างนั้นจะขึ้น error สิทธิ์ไม่เพียงพอที่ `DriveApp.getRootFolder`
+   - ต้องตั้ง Script Property `SOURCE_SPREADSHEET_ID` เป็นรหัสไฟล์ต้นฉบับรายชื่อพนักงาน ไม่อย่างนั้นปุ่มดึงข้อมูลจะขึ้น "ยังไม่ได้ตั้งค่าไฟล์ต้นฉบับ"
 2. เข้าเว็บด้วยบัญชี Super Admin ไปที่เมนู **สำรองข้อมูล & แจ้งเตือน** ใส่อีเมลผู้รับ แล้วกด **บันทึกและเปิดใช้งาน** ระบบจะสำรองฐานข้อมูลเป็นไฟล์ใน Google Drive (โฟลเดอร์ `ACE Attendance Backups`) ทุกคืนเวลา 02:00 และเก็บย้อนหลังตามจำนวนวันที่ตั้ง
 3. กด **ส่งอีเมลทดสอบ** เพื่อตรวจว่าได้รับอีเมล (ดูในโฟลเดอร์สแปมด้วย)
 4. ตั้งวันทำงานของแต่ละทีมที่เมนู **ตั้งค่ากะเวลา** (ค่าเริ่มต้นจันทร์–เสาร์) และเพิ่มวันหยุดที่เมนู **วันลา & วันหยุด** ก่อนดูรายงานขาดงาน
@@ -76,6 +78,8 @@ Do this each time new code is merged into `main` on GitHub.
 ### Enable backups and e-mail alerts (first update that includes this menu)
 
 1. In the Apps Script editor, select `authorizeAutomation` in the toolbar and click **Run** once, then allow Google Drive (backups), Gmail (alerts) and triggers.
+   - If the project's `appsscript.json` lists `oauthScopes` explicitly, add `https://www.googleapis.com/auth/drive` (plus `script.send_mail` and `script.scriptapp`) first, or the run fails with an insufficient-permission error at `DriveApp.getRootFolder`.
+   - Set the Script Property `SOURCE_SPREADSHEET_ID` to the source roster spreadsheet ID, or roster sync reports "ยังไม่ได้ตั้งค่าไฟล์ต้นฉบับ" (source file not configured).
 2. Sign in to the web app as a Super Admin, open **สำรองข้อมูล & แจ้งเตือน** (Backup & notifications), enter recipient e-mails and click **บันทึกและเปิดใช้งาน** (Save and enable). The database is copied to the Google Drive folder `ACE Attendance Backups` every night at 02:00 and old copies are removed after the configured number of days.
 3. Click **ส่งอีเมลทดสอบ** (Send test e-mail) and check the inbox, including spam.
 4. Set each team's work days in the shift settings page (default Monday–Saturday) and add holidays under **วันลา & วันหยุด** (Leave & holidays) before using the absence report.
