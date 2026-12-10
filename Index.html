@@ -425,308 +425,206 @@
       #pageTitle { max-width: calc(100vw - 140px) !important; }
     }
 
-    /* Shared visual system */
-    body { color: #172033; background: radial-gradient(ellipse at 88% 0%, rgba(224,231,255,.34), transparent 32%), #f4f7fb; }
-    #main-content { background: transparent; }
-    ::selection { color: #fff; background: rgba(79,70,229,.78); }
-    .card-custom {
-      border: 1px solid rgba(226,232,240,.82);
-      border-radius: var(--page-radius);
-      background: var(--page-surface);
-      box-shadow: var(--page-shadow);
-      transition: box-shadow .22s ease, border-color .22s ease, transform .22s ease;
-    }
-    .card-custom:hover { border-color: #d5def0; box-shadow: 0 14px 34px rgba(15,23,42,.075); }
-    .top-navbar { border-bottom-color: rgba(203,213,225,.75); }
-    #btnToggleSidebar {
-      width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center;
-      color: #334155; border: 1px solid #e2e8f0; border-radius: 12px;
-      background: linear-gradient(180deg,#fff,#f8fafc); box-shadow: 0 2px 6px rgba(15,23,42,.05);
-      transition: all .2s ease;
-    }
-    #btnToggleSidebar:hover { color: var(--brand-primary); border-color: #c7d2fe; background: #eef2ff; transform: translateY(-1px); }
-    .btn { font-weight: 600; border-radius: 9px; transition: transform .18s ease, box-shadow .18s ease, filter .18s ease, background-color .18s ease; }
-    .btn:not(:disabled):not(.disabled):hover { transform: translateY(-1px); }
-    .btn:not(:disabled):not(.disabled):active { transform: translateY(0) scale(.985); }
-    .btn-primary { background: linear-gradient(135deg,#5b55ed,#4338ca); border-color: #4f46e5; box-shadow: 0 3px 9px rgba(79,70,229,.16); }
-    .btn-primary:hover, .btn-primary:focus { background: linear-gradient(135deg,#4f46e5,#3730a3); border-color: #4338ca; box-shadow: 0 6px 15px rgba(79,70,229,.24); }
-    .btn-success { box-shadow: 0 3px 9px rgba(5,150,105,.13); }
-    .btn-danger { box-shadow: 0 3px 9px rgba(220,38,38,.12); }
-    .btn:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-      outline: 3px solid rgba(99,102,241,.28); outline-offset: 2px;
-    }
-    .form-control, .form-select {
-      min-height: 38px; border-color: #d7dfeb; border-radius: 9px; color: #172033;
-      background-color: #fff; transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
-    }
-    .form-control:hover, .form-select:hover { border-color: #aebbd0; }
-    .form-control:focus, .form-select:focus {
-      border-color: #818cf8; box-shadow: 0 0 0 .22rem rgba(99,102,241,.13); background-color: #fff;
-    }
-    .table { --bs-table-border-color: #e2e8f0; color: #243047; }
-    .table thead.table-dark th { background: linear-gradient(90deg,#202938,#293548); border-color: #3b4758; }
-    .table thead.table-light th { color: #334155; background: #f1f5f9; border-color: #e2e8f0; }
-    .table tbody tr:not(.data-group-row) { transition: background-color .16s ease, box-shadow .16s ease; }
-    .table tbody tr:not(.data-group-row):hover > * { --bs-table-bg: #f5f7ff; }
-    .table-editable-input { border-color: #d7dfeb; border-radius: 7px; min-height: 34px; transition: border-color .18s ease, box-shadow .18s ease; }
-    .table-editable-input:focus { outline: 0; border-color: #818cf8; box-shadow: 0 0 0 .18rem rgba(99,102,241,.12); }
-    .modal-content { border: 1px solid rgba(226,232,240,.9); border-radius: 16px; box-shadow: 0 22px 65px rgba(2,6,23,.2); }
-    .modal-header { border-bottom-color: #e8edf5; }
-    .modal-footer { border-top-color: #e8edf5; }
-    .alert { border-radius: 11px; }
-    .badge { letter-spacing: .01em; }
-    .select2-container--bootstrap-5 .select2-selection { border-color: #d7dfeb; border-radius: 9px; min-height: 38px; }
-    .select2-container--bootstrap-5.select2-container--focus .select2-selection,
-    .select2-container--bootstrap-5.select2-container--open .select2-selection { border-color: #818cf8; box-shadow: 0 0 0 .22rem rgba(99,102,241,.13); }
-    .nav-menu .nav-link, .mobile-bottom-nav .mobile-nav-item { -webkit-tap-highlight-color: transparent; }
-    /* App-wide page layout, color, and interaction polish */
-    html { scroll-behavior: smooth; }
-    .container-fluid { width: min(100%, 1920px); margin-inline: auto; }
-    #main-content { background: linear-gradient(180deg, #f4f7ff 0, #f7f9fc 280px, #f4f7fb 100%); }
-    #main-content > .container-fluid > section:not(.d-none):not(#view-login) { animation: acePageEnter .36s cubic-bezier(.2,.75,.25,1) both; }
-    @keyframes acePageEnter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    #main-content .container-fluid > section > .card-custom + .card-custom { margin-top: 1.15rem; }
-    .card-custom {
-      position: relative;
-      border-color: #e3e9f3;
-      box-shadow: 0 8px 24px rgba(20, 36, 70, .055), 0 1px 2px rgba(15,23,42,.025);
-    }
-    .card-custom::after {
-      content: ''; position: absolute; top: 0; left: 1.1rem; right: 1.1rem; height: 2px;
-      border-radius: 0 0 6px 6px; opacity: .62;
-      background: linear-gradient(90deg, transparent, rgba(99,102,241,.38), rgba(14,165,233,.3), transparent);
-      pointer-events: none;
-    }
-    .card-custom:hover { border-color: #d7e0f0; box-shadow: 0 16px 38px rgba(20,36,70,.09), 0 2px 6px rgba(15,23,42,.035); }
-    .card-custom h5, .card-custom h6 { color: #17233d; }
-    .card-custom h5 > i:first-child, .card-custom h6 > i:first-child { filter: drop-shadow(0 2px 3px rgba(79,70,229,.15)); }
-    .top-navbar { background: rgba(255,255,255,.91); box-shadow: 0 6px 22px rgba(29,45,78,.065); }
-    #pageTitle { color: #25304a !important; }
-    .top-navbar .dropdown-toggle, .top-navbar #idleClock { box-shadow: 0 2px 7px rgba(15,23,42,.055); }
-    .server-clock-badge { box-shadow: 0 4px 14px rgba(16,185,129,.17); }
-    #sidebar { box-shadow: 10px 0 32px rgba(2,6,23,.2); }
-    .sidebar-brand { position: relative; }
-    .sidebar-brand::after { content: ''; position: absolute; left: 18px; right: 18px; bottom: -1px; height: 1px; background: linear-gradient(90deg,transparent,rgba(129,140,248,.42),transparent); }
-    .nav-menu .nav-link { position: relative; overflow: hidden; }
-    .nav-menu .nav-link.active { box-shadow: inset 0 0 0 1px rgba(165,180,252,.1), 0 4px 12px rgba(2,6,23,.1); }
-    .nav-menu .nav-link.active::after { content: ''; position: absolute; right: .65rem; width: 5px; height: 5px; border-radius: 50%; background: #a5b4fc; box-shadow: 0 0 10px rgba(165,180,252,.85); }
-    .nav-menu .nav-link.active span { padding-right: .65rem; }
-    .nav-section-title { color: #b5c2dc; }
-    .mobile-bottom-nav { background: linear-gradient(100deg,rgba(12,20,38,.99),rgba(24,34,61,.99)); }
-    .mobile-bottom-nav .mobile-nav-item.active { box-shadow: inset 0 0 0 1px rgba(165,180,252,.17), 0 4px 14px rgba(79,70,229,.2); }
-    .audit-kpi { position: relative; overflow: hidden; min-height: 96px; padding: 1rem 1.15rem; border: 1px solid #e2e8f0; border-radius: 15px; background: linear-gradient(135deg,#fff,#f8faff); box-shadow: 0 6px 18px rgba(15,23,42,.045); }
-    .audit-kpi::after { content: ''; position: absolute; width: 86px; height: 86px; right: -24px; top: -24px; border-radius: 50%; background: currentColor; opacity: .07; }
-    .audit-kpi span { display: block; color: #64748b; font-size: .78rem; font-weight: 700; }
-    .audit-kpi strong { display: block; color: #172033; font-size: 1.65rem; line-height: 1.2; margin-top: .25rem; }
-    .audit-kpi > i { position: absolute; right: 1.1rem; bottom: 1rem; font-size: 1.35rem; opacity: .9; }
-    .audit-kpi-blue { color: #2563eb; border-top: 3px solid #3b82f6; }
-    .audit-kpi-violet { color: #7c3aed; border-top: 3px solid #8b5cf6; }
-    .audit-kpi-green { color: #059669; border-top: 3px solid #10b981; }
-    .audit-kpi-red { color: #dc2626; border-top: 3px solid #ef4444; }
-    .audit-chart-card { height: 100%; min-height: 280px; padding: 1rem 1.1rem; border: 1px solid #e3e9f3; border-radius: 15px; background: linear-gradient(145deg,#fff,#fbfcff); box-shadow: 0 7px 20px rgba(15,23,42,.045); }
-    .audit-chart-card h6 { color: #25324b; font-weight: 800; margin-bottom: .8rem; }
-    .audit-chart-wrap { position: relative; height: 260px; }
-    .audit-chart-doughnut { height: 260px; max-width: 460px; margin-inline: auto; }
-    .audit-chart-users { height: 290px; }
-    .btn { border-radius: 10px; }
-    .btn-primary { background: linear-gradient(135deg,#5d56f0 0%,#4f46e5 52%,#4338ca 100%); border-color: #5148df; box-shadow: 0 4px 12px rgba(79,70,229,.2); }
-    .btn-primary:hover, .btn-primary:focus { background: linear-gradient(135deg,#5048e6,#4338ca 58%,#3730a3); box-shadow: 0 8px 18px rgba(79,70,229,.28); }
-    .btn-success { background-image: linear-gradient(135deg,#10b981,#059669); border-color: #059669; }
-    .btn-info { background-image: linear-gradient(135deg,#38bdf8,#0284c7); border-color: #0284c7; }
-    .btn-warning { box-shadow: 0 4px 12px rgba(245,158,11,.17); }
-    .btn-outline-primary:hover, .btn-outline-secondary:hover, .btn-outline-success:hover, .btn-outline-danger:hover, .btn-outline-warning:hover { box-shadow: 0 5px 14px rgba(15,23,42,.11); }
-    .form-control, .form-select { border-color: #d4deec; box-shadow: inset 0 1px 2px rgba(15,23,42,.025); }
-    .form-label { color: #33415b; }
-    .form-control::placeholder { color: #94a3b8; }
-    .form-check-input { border-color: #b7c4d6; }
-    .form-check-input:checked { background-color: #4f46e5; border-color: #4f46e5; }
-    .table-responsive { border-radius: 10px; }
-    .table { --bs-table-border-color: #e1e7f0; }
-    .table thead.table-dark th { background: linear-gradient(90deg,#182236,#29364d); }
-    .table tbody tr:not(.data-group-row):hover > * { --bs-table-bg: #f2f5ff; }
-    .data-group-row td { background: linear-gradient(90deg,#eef2ff,#f2f8ff) !important; }
-    .modal-backdrop.show { opacity: .58; backdrop-filter: blur(2px); }
-    .modal.fade .modal-dialog { transform: translateY(12px) scale(.985); transition: transform .24s cubic-bezier(.2,.75,.25,1); }
-    .modal.show .modal-dialog { transform: translateY(0) scale(1); }
-    .modal-content { border-color: rgba(203,213,225,.9); }
-    .modal-header:not(.bg-dark):not(.bg-primary):not(.bg-warning-subtle) { background-image: linear-gradient(110deg,rgba(238,242,255,.68),rgba(240,249,255,.42)); }
-    .alert { box-shadow: 0 3px 10px rgba(15,23,42,.035); }
-    .badge { font-weight: 700; }
-    .select2-container--bootstrap-5 .select2-selection { border-color: #d4deec; box-shadow: inset 0 1px 2px rgba(15,23,42,.025); }
-    ::-webkit-scrollbar { width: 10px; height: 10px; }
-    ::-webkit-scrollbar-track { background: #edf1f7; }
-    ::-webkit-scrollbar-thumb { background: linear-gradient(180deg,#b8c4d8,#8f9db4); border: 2px solid #edf1f7; border-radius: 99px; }
-    ::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg,#818cf8,#64748b); }
-    @media (max-width: 768px) {
-      #main-content > .container-fluid > section:not(.d-none):not(#view-login) { animation-duration: .26s; }
-      .card-custom::after { left: .75rem; right: .75rem; }
-    }
-
-    /* Unified ACE visual refresh: richer color, clearer hierarchy, and consistent spacing */
+    /* ACE Work visual system: one consistent style layer for admin and employee screens */
     :root {
+      --sidebar-width: 272px;
       --primary-color: #4f46e5;
       --brand-primary: #4f46e5;
       --brand-primary-dark: #3730a3;
       --brand-sky: #0891b2;
-      --sidebar-width: 272px;
-      --page-radius: 20px;
-      --page-shadow: 0 10px 27px rgba(30, 41, 78, .06), 0 2px 5px rgba(30, 41, 78, .025);
-      --page-line: #dce4f2;
+      --ace-navy: #17243d;
+      --ace-canvas: #f3f6fb;
+      --ace-success: #07845f;
+      --ace-warning: #d97706;
+      --page-surface: #fff;
+      --page-line: #dce4f0;
       --page-muted: #64748b;
+      --page-shadow: 0 8px 24px rgba(23,36,61,.065);
+      --page-radius: 17px;
     }
-    body {
-      color: #17213a;
-      background:
-        radial-gradient(ellipse at 92% 4%, rgba(129,140,248,.18), transparent 27%),
-        radial-gradient(ellipse at 4% 42%, rgba(56,189,248,.10), transparent 24%),
-        linear-gradient(145deg,#f1f5ff 0%,#f7f9fd 48%,#eef4fb 100%);
-    }
-    #sidebar {
-      background:
-        radial-gradient(ellipse at 4% 0%, rgba(99,102,241,.23), transparent 34%),
-        linear-gradient(180deg,#111a32 0%,#111b31 48%,#0b1325 100%);
-      border-right: 1px solid rgba(165,180,252,.19);
-      box-shadow: 9px 0 30px rgba(11,18,38,.22);
-    }
-    .sidebar-brand {
-      min-height: 76px;
-      padding-inline: 1.15rem;
-      background: linear-gradient(115deg,rgba(8,14,29,.96),rgba(28,39,72,.96));
-    }
-    .user-profile-card {
-      padding-block: 1.35rem;
-      background: radial-gradient(ellipse at 50% 4%,rgba(99,102,241,.24),transparent 72%);
-    }
-    .avatar-img {
-      border-color: #818cf8;
-      box-shadow: 0 0 0 5px rgba(99,102,241,.16),0 10px 26px rgba(0,0,0,.32);
-    }
-    .nav-menu { padding: .8rem .6rem 1.2rem; }
-    .nav-menu .nav-link {
-      min-height: 46px;
-      margin: 3px 0;
-      padding: .72rem .9rem;
-      border-radius: 0 13px 13px 0;
-      color: #aebbd2;
-    }
-    .nav-menu .nav-link:hover,.nav-menu .nav-link.active {
-      color: #fff;
-      background: linear-gradient(100deg,rgba(99,102,241,.34),rgba(14,165,233,.13));
-      border-left-color: #a5b4fc;
-      box-shadow: inset 0 0 0 1px rgba(199,210,254,.12),0 7px 18px rgba(3,8,24,.2);
-    }
-    .nav-menu .nav-link:hover i,.nav-menu .nav-link.active i { color: #a5e6ff; }
-    .nav-section-title { color: #aab9de; letter-spacing: .1em; }
-    #main-content {
-      background:
-        radial-gradient(ellipse at 96% 0%,rgba(224,231,255,.56),transparent 31%),
-        linear-gradient(180deg,#f4f7ff 0,#f7f9fd 320px,#f3f6fb 100%);
-    }
-    .top-navbar {
-      min-height: 76px;
-      padding: .8rem clamp(1rem,2.2vw,2rem);
-      background: rgba(255,255,255,.88);
-      border-bottom: 1px solid rgba(203,213,225,.78);
-      box-shadow: 0 7px 22px rgba(31,45,80,.06);
-      backdrop-filter: blur(12px) saturate(1.2);
-    }
-    #pageTitle { color: #29365b !important; font-weight: 800; letter-spacing: -.025em; }
-    .top-navbar .dropdown-toggle,.top-navbar #idleClock {
-      border-radius: 10px;
-      transition: transform .2s ease,box-shadow .2s ease,border-color .2s ease;
-    }
-    .top-navbar .dropdown-toggle:hover { transform: translateY(-1px); border-color: #a5b4fc; box-shadow: 0 6px 15px rgba(79,70,229,.12); }
-    .server-clock-badge {
-      border-radius: 13px;
-      background: linear-gradient(120deg,#ecfdf5,#e6fffb) !important;
-      border-color: #34d399 !important;
-      box-shadow: 0 5px 18px rgba(16,185,129,.17),inset 0 1px 0 #fff;
-    }
-    #main-content > .container-fluid { padding: clamp(1rem,1.6vw,1.75rem); }
+    html { scroll-behavior: smooth; }
+    body { color: #19263d; background: var(--ace-canvas); }
+    ::selection { color: #fff; background: rgba(79,70,229,.78); }
+    .container-fluid { width: min(100%, 1920px); margin-inline: auto; }
+    #main-content { background: linear-gradient(180deg,#f5f7fc 0,#f3f6fb 52%,#eef3f9 100%); }
+    #main-content > .container-fluid { padding: clamp(.85rem,1.6vw,1.65rem); }
     #main-content > .container-fluid > section:not(.d-none) { width: 100%; }
-    #main-content > .container-fluid > section:not(.d-none) > .card-custom { margin-bottom: 1.25rem; }
+    #main-content > .container-fluid > section:not(.d-none):not(#view-login) { animation: acePageEnter .32s cubic-bezier(.2,.75,.25,1) both; }
+    @keyframes acePageEnter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    #main-content .container-fluid > section > .card-custom + .card-custom { margin-top: 1rem; }
+
+    /* Navigation */
+    #sidebar {
+      background: linear-gradient(180deg,#17243d 0%,#111c31 56%,#0d1729 100%);
+      border-right: 1px solid rgba(148,163,184,.17);
+      box-shadow: 8px 0 25px rgba(12,22,40,.18);
+    }
+    .sidebar-brand { min-height: 74px; background: rgba(8,16,31,.38); }
+    .user-profile-card { background: radial-gradient(ellipse at 50% 0,rgba(99,102,241,.18),transparent 70%); }
+    .avatar-img { border-color: #818cf8; box-shadow: 0 0 0 4px rgba(99,102,241,.14),0 8px 20px rgba(0,0,0,.22); }
+    .nav-menu { padding: .65rem .55rem 1rem; }
+    .nav-menu .nav-link {
+      min-height: 44px; margin: 3px 0; padding: .68rem .85rem;
+      border-radius: 0 11px 11px 0; color: #b8c4d8;
+      transition: color .18s ease,background-color .18s ease,transform .18s ease;
+    }
+    .nav-menu .nav-link:hover { color: #fff; background: rgba(148,163,184,.11); transform: translateX(2px); }
+    .nav-menu .nav-link.active {
+      color: #fff; background: linear-gradient(100deg,rgba(79,70,229,.34),rgba(14,165,233,.12));
+      border-left-color: #a5b4fc; box-shadow: inset 0 0 0 1px rgba(199,210,254,.1);
+    }
+    .nav-menu .nav-link.active i { color: #b8eaff; }
+    .nav-section-title { color: #aebbd1; letter-spacing: .04em; }
+    .mobile-bottom-nav {
+      background: rgba(17,28,49,.98); border-top-color: rgba(129,140,248,.28);
+      box-shadow: 0 -7px 22px rgba(12,22,40,.2); backdrop-filter: blur(12px);
+    }
+    .mobile-bottom-nav .mobile-nav-item.active { color: #fff; background: rgba(79,70,229,.28); box-shadow: inset 0 0 0 1px rgba(199,210,254,.18); }
+
+    /* Shared page hierarchy and surfaces */
+    .top-navbar {
+      min-height: 72px; padding: .7rem clamp(.85rem,2vw,1.8rem);
+      background: rgba(255,255,255,.96); border-bottom: 1px solid var(--page-line);
+      box-shadow: 0 4px 16px rgba(23,36,61,.055); backdrop-filter: blur(10px);
+    }
+    #pageTitle { color: #293955 !important; font-weight: 800; letter-spacing: -.02em; }
+    .top-navbar .dropdown-toggle,#idleClock { border-radius: 9px; }
+    .top-navbar .dropdown-toggle:hover { border-color: #a5b4fc; box-shadow: 0 4px 12px rgba(79,70,229,.11); }
+    .server-clock-badge { border-radius: 11px; background: #ecfdf5 !important; border-color: #6ee7b7 !important; box-shadow: 0 3px 11px rgba(16,185,129,.13); }
+    #main-content > .container-fluid > section:not(.d-none) > .card-custom { margin-bottom: 1rem; }
     .card-custom {
-      border: 1px solid rgba(220,228,242,.95);
-      border-radius: var(--page-radius);
-      background: linear-gradient(145deg,rgba(255,255,255,.99),rgba(251,253,255,.98));
-      box-shadow: var(--page-shadow);
-      backdrop-filter: blur(5px);
+      position: relative; border: 1px solid var(--page-line); border-radius: var(--page-radius);
+      background: #fff; box-shadow: var(--page-shadow);
+      transition: border-color .2s ease,box-shadow .2s ease,transform .2s ease;
     }
     .card-custom::after {
-      left: 1.3rem; right: 1.3rem; height: 3px; opacity: .8;
-      background: linear-gradient(90deg,transparent,#818cf8 22%,#38bdf8 52%,#2dd4bf 78%,transparent);
+      content: ''; position: absolute; top: 0; left: 1rem; right: 1rem; height: 2px;
+      border-radius: 0 0 4px 4px; background: linear-gradient(90deg,transparent,#6366f1 30%,#38bdf8 70%,transparent);
+      opacity: .62; pointer-events: none;
     }
-    .card-custom:hover { transform: translateY(-1px); border-color: #c7d2fe; box-shadow: 0 14px 32px rgba(30,41,78,.095),0 3px 8px rgba(30,41,78,.035); }
-    .card-custom h4,.card-custom h5,.card-custom h6 { color: #1d2b49; letter-spacing: -.015em; }
-    .card-custom h5 { font-size: clamp(1.02rem,1.2vw,1.22rem); }
-    .card-custom h5 > i:first-child,.card-custom h6 > i:first-child { color: #4f46e5; filter: drop-shadow(0 3px 5px rgba(79,70,229,.24)); }
-    .row { --bs-gutter-x: 1.15rem; --bs-gutter-y: 1.15rem; }
+    .card-custom:hover { border-color: #cbd5e8; box-shadow: 0 12px 28px rgba(23,36,61,.09); transform: translateY(-1px); }
+    .card-custom h4,.card-custom h5,.card-custom h6 { color: #1d2b45; letter-spacing: -.012em; }
+    .card-custom h5 { font-size: clamp(1rem,1.15vw,1.18rem); }
+    .card-custom h5 > i:first-child,.card-custom h6 > i:first-child { color: var(--brand-primary); }
+    .row { --bs-gutter-x: 1rem; --bs-gutter-y: 1rem; }
+
+    /* Summary figures and charts */
     .kpi-card,.audit-kpi {
-      border: 1px solid #e0e7f4;
-      background: linear-gradient(145deg,#fff 0%,#f7f9ff 100%);
-      box-shadow: 0 8px 21px rgba(37,51,91,.06),inset 0 1px 0 #fff;
-      transition: transform .24s cubic-bezier(.2,.75,.25,1),box-shadow .24s ease,border-color .24s ease;
+      border: 1px solid #e1e7f1; border-radius: 14px; background: #fff;
+      box-shadow: 0 5px 16px rgba(23,36,61,.05);
+      transition: transform .2s ease,box-shadow .2s ease,border-color .2s ease;
     }
-    .kpi-card:hover,.audit-kpi:hover { transform: translateY(-2px); border-color: #c7d2fe; box-shadow: 0 12px 27px rgba(55,65,125,.105),0 2px 6px rgba(37,51,91,.04); }
-    .bulk-action-bar { background: linear-gradient(110deg,#e9edff,#eaf7ff 68%,#ecfeff); border-color: #c7d2fe; box-shadow: 0 7px 20px rgba(79,70,229,.08); }
-    .form-label { color: #293955; font-weight: 700; }
+    .kpi-card:hover,.audit-kpi:hover { transform: translateY(-2px); border-color: #c7d2fe; box-shadow: 0 10px 22px rgba(55,65,125,.1); }
+    .audit-kpi { position: relative; overflow: hidden; min-height: 94px; padding: 1rem 1.1rem; }
+    .audit-kpi::after { content: ''; position: absolute; width: 72px; height: 72px; right: -20px; top: -20px; border-radius: 50%; background: currentColor; opacity: .055; }
+    .audit-kpi span { display: block; color: var(--page-muted); font-size: .78rem; font-weight: 700; }
+    .audit-kpi strong { display: block; color: #172033; font-size: 1.6rem; line-height: 1.2; margin-top: .25rem; }
+    .audit-kpi > i { position: absolute; right: 1rem; bottom: .95rem; font-size: 1.25rem; opacity: .88; }
+    .audit-kpi-blue { color: #2563eb; border-top: 3px solid #3b82f6; }
+    .audit-kpi-violet { color: #7c3aed; border-top: 3px solid #8b5cf6; }
+    .audit-kpi-green { color: #059669; border-top: 3px solid #10b981; }
+    .audit-kpi-red { color: #dc2626; border-top: 3px solid #ef4444; }
+    .audit-chart-card { height: 100%; min-height: 270px; padding: 1rem 1.1rem; border: 1px solid #e1e7f1; border-radius: 14px; background: #fff; box-shadow: 0 5px 16px rgba(23,36,61,.05); }
+    .audit-chart-card h6 { color: #25324b; font-weight: 800; margin-bottom: .8rem; }
+    .audit-chart-wrap { position: relative; height: 260px; }
+    .audit-chart-doughnut { height: 260px; max-width: 460px; margin-inline: auto; }
+    .audit-chart-users { height: 290px; }
+    .bulk-action-bar { background: #edf1ff; border-color: #cbd5f5; box-shadow: 0 5px 14px rgba(79,70,229,.07); }
+
+    /* Buttons, forms, tables, and modal states */
+    .btn { font-weight: 600; border-radius: 9px; transition: transform .16s ease,box-shadow .18s ease,background-color .18s ease; }
+    .btn:not(:disabled):not(.disabled):hover { transform: translateY(-1px); }
+    .btn:not(:disabled):not(.disabled):active { transform: translateY(0) scale(.985); }
+    .btn-primary { background: linear-gradient(115deg,#5752e8,#4338ca); border-color: #5148df; box-shadow: 0 4px 11px rgba(79,70,229,.18); }
+    .btn-primary:hover,.btn-primary:focus { background: linear-gradient(115deg,#4f46e5,#3730a3); box-shadow: 0 6px 14px rgba(79,70,229,.23); }
+    .btn-success { background: linear-gradient(115deg,#10a879,#07845f); border-color: #07845f; }
+    .btn-info { color: #fff; background: linear-gradient(115deg,#22a9d2,#087fa7); border-color: #087fa7; }
+    .btn-warning { box-shadow: 0 3px 9px rgba(245,158,11,.14); }
+    .btn-danger { box-shadow: 0 3px 9px rgba(220,38,38,.12); }
+    .btn-outline-primary:hover,.btn-outline-secondary:hover,.btn-outline-success:hover,.btn-outline-danger:hover,.btn-outline-warning:hover { box-shadow: 0 4px 11px rgba(15,23,42,.1); }
+    .btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline: 3px solid rgba(99,102,241,.28); outline-offset: 2px; }
+    .form-label { color: #33415b; font-weight: 700; }
     .form-control,.form-select,.select2-container--bootstrap-5 .select2-selection {
-      border-color: #d7e0ef;
-      border-radius: 10px;
-      box-shadow: 0 2px 5px rgba(31,45,80,.035),inset 0 1px 1px rgba(31,45,80,.02);
+      min-height: 38px; border-color: #d4deeb; border-radius: 9px; color: #19263d;
+      background-color: #fff; box-shadow: inset 0 1px 2px rgba(15,23,42,.025);
+      transition: border-color .18s ease,box-shadow .18s ease,background-color .18s ease;
     }
+    .form-control:hover,.form-select:hover { border-color: #aebbd0; }
     .form-control:focus,.form-select:focus,.select2-container--bootstrap-5.select2-container--focus .select2-selection {
-      border-color: #818cf8;
-      box-shadow: 0 0 0 .23rem rgba(99,102,241,.16),0 5px 14px rgba(79,70,229,.08);
+      border-color: #818cf8; box-shadow: 0 0 0 .2rem rgba(99,102,241,.15); background-color: #fff;
     }
-    .btn { border-radius: 10px; }
-    .btn-primary {
-      background: linear-gradient(120deg,#6366f1 0%,#4f46e5 52%,#3730a3 100%);
-      border-color: #5148df;
-      box-shadow: 0 5px 14px rgba(79,70,229,.22),inset 0 1px 0 rgba(255,255,255,.22);
+    .form-control::placeholder { color: #94a3b8; }
+    .form-check-input { border-color: #b7c4d6; }
+    .form-check-input:checked { background-color: var(--brand-primary); border-color: var(--brand-primary); }
+    .table-responsive { border: 1px solid #e1e7f1; border-radius: 12px; box-shadow: 0 4px 13px rgba(23,36,61,.04); }
+    .table { --bs-table-border-color: #e1e7f0; color: #243047; }
+    .table thead.table-dark th { background: #202d45; border-color: #35445e; color: #f8faff; }
+    .table thead.table-light th { color: #334155; background: #f1f5f9; border-color: #e2e8f0; }
+    .table thead th { padding-top: .72rem; padding-bottom: .72rem; font-weight: 700; }
+    .table tbody td { padding-top: .58rem; padding-bottom: .58rem; }
+    .table tbody tr:not(.data-group-row) { transition: background-color .16s ease; }
+    .table tbody tr:not(.data-group-row):hover > * { --bs-table-bg: #f3f5ff; }
+    .table-editable-input { border-color: #d7dfeb; border-radius: 7px; min-height: 34px; }
+    .table-editable-input:focus { outline: 0; border-color: #818cf8; box-shadow: 0 0 0 .18rem rgba(99,102,241,.12); }
+    .data-group-row td { background: #edf1ff !important; color: #3730a3; border-color: #d7def5; }
+    .member-report-toolbar { border-left: 3px solid var(--brand-primary) !important; background: linear-gradient(105deg,#fff 0%,#f7f8ff 100%) !important; box-shadow: 0 4px 13px rgba(23,36,61,.045); }
+    .member-report-toolbar .btn { min-height: 38px; }
+    .table-responsive[aria-busy="true"] { opacity: .76; }
+    .modal-backdrop.show { opacity: .56; backdrop-filter: blur(2px); }
+    .modal.fade .modal-dialog { transform: translateY(9px) scale(.99); transition: transform .2s cubic-bezier(.2,.75,.25,1); }
+    .modal.show .modal-dialog { transform: translateY(0) scale(1); }
+    .modal-content { border: 1px solid #d8e0ed; border-radius: 16px; box-shadow: 0 18px 48px rgba(10,18,42,.2); overflow: hidden; }
+    .modal-header:not(.bg-dark):not(.bg-primary):not(.bg-warning-subtle) { background: linear-gradient(105deg,#eef2ff,#f0f9ff); border-bottom-color: #e2e8f0; }
+    .modal-footer { border-top-color: #e2e8f0; }
+    .alert { border-radius: 11px; }
+    .badge { font-weight: 700; letter-spacing: .01em; }
+    .employee-id-field { border-left: 3px solid var(--brand-primary); padding-left: .8rem; }
+    .employee-id-field .form-control { font-weight: 600; letter-spacing: .015em; }
+    .employee-id-field .form-control[readonly] { background-color: #f1f5f9; color: #475569; }
+    .employee-id-field .form-text { min-height: 1.35rem; }
+    .file-drop-zone { border-color: rgba(79,70,229,.62); box-shadow: inset 0 1px 0 #fff,0 7px 18px rgba(79,70,229,.055); }
+    .file-drop-zone:hover,.file-drop-zone.is-dragover { box-shadow: 0 12px 26px rgba(79,70,229,.16),inset 0 1px 0 #fff; }
+    #btnToggleSidebar {
+      width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center;
+      color: #334155; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff;
+      box-shadow: 0 2px 6px rgba(15,23,42,.05); transition: border-color .18s ease,box-shadow .18s ease,color .18s ease;
     }
-    .btn-primary:hover,.btn-primary:focus { background: linear-gradient(120deg,#4f46e5,#3730a3 70%,#312e81); box-shadow: 0 7px 16px rgba(79,70,229,.25),inset 0 1px 0 rgba(255,255,255,.2); }
-    .btn-success { background-image: linear-gradient(120deg,#10b981,#059669 70%,#047857); box-shadow: 0 5px 14px rgba(5,150,105,.18); }
-    .btn-info { color: #fff; background-image: linear-gradient(120deg,#38bdf8,#0284c7); box-shadow: 0 5px 14px rgba(2,132,199,.18); }
-    .btn-warning { background-image: linear-gradient(120deg,#fbbf24,#f59e0b); border-color: #f59e0b; }
-    .table-responsive { border: 1px solid #e1e8f2; border-radius: 13px; box-shadow: 0 5px 16px rgba(31,45,80,.045); }
-    .table { --bs-table-border-color: #e4eaf3; }
-    .table thead.table-dark th { background: linear-gradient(105deg,#18243b,#293956 68%,#34456a); border-color: #3e5073; color: #f8faff; }
-    .table thead th { padding-top: .78rem; padding-bottom: .78rem; font-weight: 700; }
-    .table tbody td { padding-top: .62rem; padding-bottom: .62rem; }
-    .table tbody tr:not(.data-group-row):hover > * { --bs-table-bg: #f1f4ff; }
-    .data-group-row td { background: linear-gradient(100deg,#e9edff,#edf7ff) !important; color: #3730a3; border-color: #d4defa; }
-    .modal-backdrop.show { opacity: .58; backdrop-filter: blur(3px); }
-    .modal-content { border: 1px solid rgba(210,220,237,.95); border-radius: 19px; box-shadow: 0 22px 60px rgba(10,18,42,.23),0 4px 12px rgba(10,18,42,.09); overflow: hidden; }
-    .modal-header:not(.bg-dark):not(.bg-primary):not(.bg-warning-subtle) { background: linear-gradient(110deg,#eef2ff,#f0f9ff 72%,#ecfeff); }
-    .alert { border-radius: 13px; box-shadow: 0 5px 15px rgba(31,45,80,.065); }
-    .badge { padding: .42em .7em; box-shadow: 0 2px 5px rgba(15,23,42,.07); }
-    .file-drop-zone { border-color: rgba(79,70,229,.62); box-shadow: inset 0 1px 0 #fff,0 9px 24px rgba(79,70,229,.06); }
-    .file-drop-zone:hover,.file-drop-zone.is-dragover { box-shadow: 0 18px 38px rgba(79,70,229,.19),inset 0 1px 0 #fff; }
-    .mobile-bottom-nav { background: linear-gradient(105deg,rgba(11,18,38,.99),rgba(25,35,69,.99) 55%,rgba(20,45,70,.99)); border-top-color: rgba(129,140,248,.3); box-shadow: 0 -8px 24px rgba(11,18,38,.2); backdrop-filter: blur(12px); }
-    .mobile-bottom-nav .mobile-nav-item.active { color: #fff; background: linear-gradient(140deg,rgba(99,102,241,.45),rgba(14,165,233,.25)); box-shadow: inset 0 0 0 1px rgba(199,210,254,.22),0 6px 18px rgba(79,70,229,.3); }
+    #btnToggleSidebar:hover { color: var(--brand-primary); border-color: #c7d2fe; background: #eef2ff; }
+    .nav-menu .nav-link,.mobile-bottom-nav .mobile-nav-item { -webkit-tap-highlight-color: transparent; }
+
     @media (min-width: 769px) {
-      #main-content > .container-fluid > section > .card-custom { padding: clamp(1.15rem,1.55vw,1.75rem) !important; }
+      #main-content > .container-fluid > section > .card-custom { padding: clamp(1.1rem,1.5vw,1.65rem) !important; }
       .top-navbar #pageTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     }
     @media (max-width: 768px) {
-      #main-content > .container-fluid { padding: .85rem; }
-      .top-navbar { min-height: 66px; padding: .55rem .8rem; }
-      .card-custom { border-radius: 16px; }
+      #main-content > .container-fluid { padding: .8rem; }
+      .top-navbar { min-height: 64px; padding: .5rem .75rem; }
+      .card-custom { border-radius: 15px; }
       .card-custom:hover { transform: translateY(-1px); }
-      .row { --bs-gutter-x: .8rem; --bs-gutter-y: .8rem; }
-      .table-responsive { border-radius: 11px; }
-      .mobile-card-table tbody tr:not(.data-group-row) { border-color: #dce5f3; border-radius: 13px; box-shadow: 0 6px 16px rgba(31,45,80,.075); }
+      .row { --bs-gutter-x: .75rem; --bs-gutter-y: .8rem; }
+      .table-responsive { border-radius: 10px; }
+      .member-report-toolbar { align-items: stretch !important; }
+      .member-report-toolbar > div:last-child { width: 100%; }
+      .member-report-toolbar .btn { flex: 1 1 145px; }
+      .mobile-card-table tbody tr:not(.data-group-row) { border-color: #dce5f3; border-radius: 12px; box-shadow: 0 4px 12px rgba(31,45,80,.07); }
+      #main-content > .container-fluid > section:not(.d-none):not(#view-login) { animation-duration: .24s; }
     }
     @media (max-width: 576px) {
-      #main-content > .container-fluid { padding: .65rem; }
-      .top-navbar > .d-flex:last-child { gap: .35rem !important; }
+      #main-content > .container-fluid { padding: .6rem; }
+      .top-navbar { flex-wrap: wrap; row-gap: .5rem; padding: .55rem .75rem; }
+      .top-navbar > .d-flex:first-child,.top-navbar > .d-flex:last-child { flex: 1 1 100%; }
+      .top-navbar > .d-flex:last-child { justify-content: flex-end; gap: .35rem !important; }
+      #pageTitle { max-width: calc(100vw - 140px) !important; }
       .server-clock-badge { max-width: 100%; }
       .server-clock-label { font-size: .62rem; }
       #serverClockTime { font-size: .72rem; }
-      .audit-chart-card { padding: .85rem; border-radius: 13px; }
-      .audit-chart-wrap { height: 230px; }
-      .audit-chart-users { height: 270px; }
+      .audit-chart-card { min-height: 245px; padding: .8rem; border-radius: 12px; }
+      .audit-chart-wrap,.audit-chart-doughnut { height: 225px; }
+      .audit-chart-users { height: 250px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     }
   </style>
 </head>
@@ -1041,6 +939,9 @@
               <ul class="list-group list-group-flush text-start small mb-0">
                 <li class="list-group-item d-flex justify-content-between px-0">
                   <span class="text-muted">Stage Name:</span> <strong id="empStgeName" class="text-primary">-</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between px-0">
+                  <span class="text-muted">รหัสพนักงาน:</span> <strong id="empEmployeeId" class="text-primary">-</strong>
                 </li>
                 <li class="list-group-item d-flex justify-content-between px-0">
                   <span class="text-muted" data-i18n="lblTeam">สังกัดกลุ่ม/ทีม:</span> <strong id="empTeam" class="text-dark">-</strong>
@@ -1495,6 +1396,17 @@
             </div>
           </div>
 
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-3 border rounded-3 bg-white member-report-toolbar">
+            <div>
+              <div class="fw-bold"><i class="fa-solid fa-file-lines text-primary me-2"></i>รายงานรายชื่อพนักงาน</div>
+              <small class="text-muted">รายงานตามตัวกรองปัจจุบัน · ไม่รวมข้อมูลรหัสผ่าน · <span id="memberReportCount" aria-live="polite">0 คน</span></small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-primary btn-sm fw-bold" id="btnPrintMemberReport"><i class="fa-solid fa-print me-1"></i> พิมพ์ / บันทึก PDF</button>
+              <button type="button" class="btn btn-success btn-sm fw-bold" id="btnExportMemberReport"><i class="fa-solid fa-file-csv me-1"></i> ดาวน์โหลด CSV</button>
+            </div>
+          </div>
+
           <div class="bulk-action-bar mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div class="d-flex align-items-center gap-2">
               <i class="fa-solid fa-list-check text-primary fs-5"></i>
@@ -1514,6 +1426,7 @@
                   <th style="width: 40px;"><input type="checkbox" id="chkSelectAllMembers" class="form-check-input"></th>
                   <th style="width: 60px;">Profile</th>
                   <th>Stage Name</th>
+                  <th>รหัสพนักงาน</th>
                   <th data-i18n="thFullName">ชื่อ-นามสกุล</th>
                   <th>ตำแหน่ง (Role)</th>
                   <th data-i18n="thTeam">สังกัดทีมปัจจุบัน</th>
@@ -1524,7 +1437,7 @@
                 </tr>
               </thead>
               <tbody id="tbodyMembersList">
-                <tr><td colspan="10" class="text-center py-4 text-muted">กำลังโหลดรายชื่อพนักงาน...</td></tr>
+                <tr><td colspan="11" class="text-center py-4 text-muted">กำลังโหลดรายชื่อพนักงาน...</td></tr>
               </tbody>
             </table>
           </div>
@@ -1852,6 +1765,12 @@
                 <input type="text" id="newMemberStgeName" class="form-control" placeholder="เช่น ACE_Somchai">
               </div>
 
+              <div class="col-md-6 employee-id-field">
+                <label class="form-label fw-bold" for="newMemberEmployeeId">รหัสพนักงาน <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis ms-1" id="newMemberEmployeeIdMode">สร้างอัตโนมัติ</span></label>
+                <input type="text" id="newMemberEmployeeId" class="form-control" placeholder="สร้างอัตโนมัติตามตำแหน่ง เช่น ACE_MC-0001" maxlength="80" autocomplete="off">
+                <div class="form-text" id="newMemberEmployeeIdHelp" aria-live="polite">ระบบจะสร้างรหัสตามตำแหน่งเมื่อบันทึกพนักงานใหม่</div>
+              </div>
+
               <!-- Column C: TEAM -->
               <div class="col-md-6">
                 <label class="form-label fw-bold">สังกัดทีม (C: TEAM)</label>
@@ -2013,6 +1932,10 @@
     let parsedExcelData = [];
     let employeeNameCandidates = [];
     let allMembersCache = [];
+    let membersRosterLoadedOnce = false;
+    let adminReportLoadTimer = null;
+    let adminReportRequestSequence = 0;
+    let memberSearchRenderTimer = null;
     let currentLogsCache = [];
     let currentComprehensiveSummaries = { monthly: [], teams: [], individuals: [] };
     let adminPasswordRevealTimer = null;
@@ -2402,6 +2325,19 @@
       return String(value == null ? '' : value).replace(/[&<>\"']/g, function(ch) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' })[ch]; });
     }
 
+    function mountReportDocument_(targetWindow, html) {
+      const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
+      const targetDocument = targetWindow.document;
+      targetDocument.documentElement.lang = parsed.documentElement.lang || 'th';
+      targetDocument.head.replaceChildren.apply(targetDocument.head, Array.from(parsed.head.childNodes).map(function(node) {
+        return targetDocument.importNode(node, true);
+      }));
+      targetDocument.body.replaceChildren.apply(targetDocument.body, Array.from(parsed.body.childNodes).map(function(node) {
+        return targetDocument.importNode(node, true);
+      }));
+      return targetDocument;
+    }
+
     function showModalAlert(title, message, iconType) {
       const loadingEl = document.getElementById('loadingModal');
       const alertEl = document.getElementById('alertModal');
@@ -2721,9 +2657,13 @@
         confirmDeleteOvertime($(this).data('id'));
       });
       
-      $('#filterReportMonth, #filterReportTeam, #filterReportName, #filterReportStatus').on('change keyup', loadAdminReports);
+      $('#filterReportMonth, #filterReportTeam, #filterReportStatus').on('change', loadAdminReports);
+      $('#filterReportName').on('change', loadAdminReports).on('input keyup', scheduleAdminReportsLoad_);
 
-      $('#filterMemberSearch, #filterMemberTeam, #filterMemberRole, #filterMemberEmpStatus, #filterMemberAccStatus').on('change keyup', renderMembersListTable);
+      $('#filterMemberTeam, #filterMemberRole, #filterMemberEmpStatus, #filterMemberAccStatus').on('change', renderMembersListTable);
+      $('#filterMemberSearch').on('input keyup', scheduleMemberListRender_).on('change', renderMembersListTable);
+      $('#btnPrintMemberReport').on('click', printEmployeeRosterReport);
+      $('#btnExportMemberReport').on('click', downloadEmployeeRosterCsv);
 
       $('#btnReloadMembersFromSource').on('click', function() {
         showModalLoading('กำลังซิงค์ข้อมูลพนักงาน ทีม และตำแหน่งจากไฟล์ต้นฉบับ...');
@@ -3482,13 +3422,11 @@
         '<section class="section"><h2>2. อันดับพนักงานตามชั่วโมง OT (TOP OVERTIME STAFF)</h2><div class="leaders">' + (topRows || '<div class="empty">ไม่มีข้อมูลพนักงานในงวดนี้</div>') + '</div></section>' +
         '<section class="section"><h2>3. รายละเอียดรายการ OT (DETAILED OVERTIME LOGS)</h2><table class="data"><thead><tr><th>วันที่</th>' + (adminColumns ? '<th>พนักงาน</th><th>ทีม</th><th>ตำแหน่ง</th>' : '') + '<th>เวลา OT</th><th>พัก (นาที)</th><th>ชั่วโมง</th><th>ทำแทนทีม</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>' + (detailRows || '<tr><td colspan="10" class="empty">ไม่มีรายการ OT ในงวดนี้</td></tr>') + '</tbody></table></section>' +
         '<section class="signatures"><div class="sign"><b>ผู้จัดทำรายงาน</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้ตรวจสอบ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้รับทราบ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้อนุมัติ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div></section><footer class="foot"><span>ACE LIVE Tracking System · Official OT Management Report</span><span>เอกสารสำหรับใช้ภายในองค์กรเท่านั้น</span></footer></main></body></html>';
-      pdfWindow.document.open();
-      pdfWindow.document.write(reportHtml);
-      pdfWindow.document.close();
-      const report = pdfWindow.document.getElementById('report');
-      const downloadButton = pdfWindow.document.getElementById('downloadOtReport');
-      const printButton = pdfWindow.document.getElementById('printOtReport');
-      const logo = pdfWindow.document.getElementById('companyLogo');
+      const pdfDocument = mountReportDocument_(pdfWindow, reportHtml);
+      const report = pdfDocument.getElementById('report');
+      const downloadButton = pdfDocument.getElementById('downloadOtReport');
+      const printButton = pdfDocument.getElementById('printOtReport');
+      const logo = pdfDocument.getElementById('companyLogo');
       if (logo) logo.addEventListener('error', function() { logo.style.display = 'none'; });
       if (printButton) printButton.addEventListener('click', function() { pdfWindow.print(); });
       showModalLoading('กำลังสร้างรายงาน OT PDF...');
@@ -3499,11 +3437,11 @@
         downloadStarted = true;
         if (downloadButton) downloadButton.disabled = true;
         const imagesReady = !logo || logo.complete ? Promise.resolve() : new Promise(resolve => { logo.onload = resolve; logo.onerror = resolve; setTimeout(resolve, 5000); });
-        Promise.all([Promise.resolve(pdfWindow.document.fonts && pdfWindow.document.fonts.ready), imagesReady])
+        Promise.all([Promise.resolve(pdfDocument.fonts && pdfDocument.fonts.ready), imagesReady])
           .then(function() { return html2pdf().set(options).from(report).save(filename); })
           .then(function() {
             hideModalLoading();
-            const status = pdfWindow.document.getElementById('pdfStatus');
+            const status = pdfDocument.getElementById('pdfStatus');
             if (status) status.textContent = 'ดาวน์โหลด PDF แล้ว หากไม่พบไฟล์ ให้กดปุ่มดาวน์โหลด PDF อีกครั้ง';
             showModalAlert('ส่งออก PDF สำเร็จ', 'ดาวน์โหลดรายงาน OT เดือน ' + month + ' แล้ว โดยมีข้อมูลสรุปทีม อันดับพนักงาน และรายละเอียดรายการ', 'success');
           })
@@ -3609,6 +3547,8 @@
     }
 
     function loadAdminReports() {
+      if (adminReportLoadTimer) { clearTimeout(adminReportLoadTimer); adminReportLoadTimer = null; }
+      const requestId = ++adminReportRequestSequence;
       const filter = {
         month: $('#filterReportMonth').val(),
         team: $('#filterReportTeam').val(),
@@ -3617,31 +3557,49 @@
       };
 
       showModalLoading('กำลังโหลดและประมวลผลรายงานสรุป...');
+      let pendingRequests = 2;
+      let requestFailed = false;
+      const settleReportRequest = function(failed) {
+        if (requestId !== adminReportRequestSequence) return;
+        if (failed) requestFailed = true;
+        pendingRequests--;
+        if (pendingRequests === 0) {
+          hideModalLoading();
+          if (requestFailed) showModalAlert('โหลดรายงานไม่ครบ', 'มีข้อมูลบางส่วนโหลดไม่สำเร็จ กรุณาลองกดอัปเดตรายงานอีกครั้ง', 'warning');
+        }
+      };
 
       google.script.run
         .withSuccessHandler(function(logs) {
+          if (requestId !== adminReportRequestSequence) return;
           logs = (Array.isArray(logs) ? logs : []).slice().sort(function(a, b) {
             return String(a.team || '').localeCompare(String(b.team || '')) || String(a.date || '').localeCompare(String(b.date || '')) || String(a.name || '').localeCompare(String(b.name || ''));
           });
           currentLogsCache = logs;
           const tbody = $('#adminReportTableBody').empty();
+          const attendanceTeamCounts = new Map();
+          logs.forEach(function(row) {
+            const team = String(row.team || 'ไม่ระบุทีม');
+            attendanceTeamCounts.set(team, (attendanceTeamCounts.get(team) || 0) + 1);
+          });
+          let logRowsHtml = '';
 
           if (logs.length === 0) {
-            tbody.append('<tr><td colspan="10" class="text-center py-4 text-muted">ไม่พบข้อมูลตามเงื่อนไขการกรอง</td></tr>');
+            logRowsHtml = '<tr><td colspan="10" class="text-center py-4 text-muted">ไม่พบข้อมูลตามเงื่อนไขการกรอง</td></tr>';
           } else {
             let previousAttendanceTeam = '';
             logs.forEach(function(item) {
               const attendanceTeam = String(item.team || 'ไม่ระบุทีม');
               if (attendanceTeam !== previousAttendanceTeam) {
-                const groupCount = logs.filter(function(row) { return String(row.team || 'ไม่ระบุทีม') === attendanceTeam; }).length;
-                tbody.append('<tr class="data-group-row"><td colspan="10"><i class="fa-solid fa-people-group me-2"></i>ทีม: ' + escapeHtml(attendanceTeam) + '<span class="badge bg-primary ms-2">' + groupCount + ' รายการ</span></td></tr>');
+                const groupCount = attendanceTeamCounts.get(attendanceTeam) || 0;
+                logRowsHtml += '<tr class="data-group-row"><td colspan="11"><i class="fa-solid fa-people-group me-2"></i>ทีม: ' + escapeHtml(attendanceTeam) + '<span class="badge bg-primary ms-2">' + groupCount + ' รายการ</span></td></tr>';
                 previousAttendanceTeam = attendanceTeam;
               }
               let isSuperAdmin = currentUser && currentUser.role === 'Super Admin';
               let actionBtn = isSuperAdmin ? '<td><button class="btn btn-sm btn-outline-danger btn-delete-log" data-id="' + escapeHtml(item.logId) + '"><i class="fa-solid fa-trash"></i></button></td>' : '';
               let badgeClass = item.status === 'สาย' ? 'bg-warning text-dark' : 'bg-success';
 
-              tbody.append(
+              logRowsHtml +=
                 '<tr>' +
                   '<td><small class="text-muted">' + escapeHtml(item.logId) + '</small></td>' +
                   '<td><span class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</span></td>' +
@@ -3653,22 +3611,28 @@
                   '<td><span class="badge ' + badgeClass + '">' + escapeHtml(item.status) + '</span></td>' +
                   '<td><small>' + escapeHtml(item.importedBy) + '</small></td>' +
                   actionBtn +
-                '</tr>'
-              );
+        '</tr>';
             });
+          }
 
+          tbody.html(logRowsHtml);
+          if (logs.length) {
             $('.open-emp-modal').on('click', function() { openEmployeeProfileModal($(this).data('stge')); });
             $('.btn-delete-log').on('click', function() { deleteAttendanceLog($(this).data('id')); });
           }
-
           renderReportSummaryCharts();
+          settleReportRequest(false);
         })
+        .withFailureHandler(function() { settleReportRequest(true); })
         .getAllAttendanceLogs(filter, currentUser);
 
       google.script.run
         .withSuccessHandler(function(res) {
-          hideModalLoading();
-          if (!res.success) return;
+          if (requestId !== adminReportRequestSequence) return;
+          if (!res || !res.success) {
+            settleReportRequest(true);
+            return;
+          }
 
           currentComprehensiveSummaries = res;
 
@@ -3731,10 +3695,15 @@
             });
           }
 
-          $('.open-emp-modal').on('click', function() { openEmployeeProfileModal($(this).data('stge')); });
-          renderReportSummaryCharts();
+          settleReportRequest(false);
         })
+        .withFailureHandler(function() { settleReportRequest(true); })
         .getComprehensiveSummaries(filter, currentUser);
+    }
+
+    function scheduleAdminReportsLoad_() {
+      if (adminReportLoadTimer) clearTimeout(adminReportLoadTimer);
+      adminReportLoadTimer = setTimeout(loadAdminReports, 300);
     }
 
     function renderReportSummaryCharts() {
@@ -3891,7 +3860,7 @@ function renderMonthlyAttendancePDF(month) {
     showModalAlert('ถูกบล็อกการเปิดแท็บใหม่', 'โปรดอนุญาต Pop-up บนเบราว์เซอร์เพื่อแสดงรายงาน', 'warning');
     return;
   }
-  printWindow.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>ACE Attendance Management Report ${month}</title>
+  const monthlyReportHtml = `<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>ACE Attendance Management Report ${month}</title>
     <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
       *{box-sizing:border-box}body{font-family:'Kanit',sans-serif;color:#111827;background:#f1f5f9;margin:0;padding:18px;font-size:10px}.actions{max-width:920px;margin:0 auto 12px;display:flex;justify-content:flex-end;gap:8px}.actions button{border:0;border-radius:5px;padding:8px 14px;font:600 12px Kanit;cursor:pointer;background:#17203d;color:white}.actions .download{background:#169b74}.report{width:100%;max-width:920px;margin:auto;background:white;padding:24px 28px;box-shadow:0 3px 16px #0f172a16;border-radius:8px}.header{background:#171933;color:white;padding:14px 18px;border-radius:10px;border-bottom:4px solid #a855f7;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.brand{display:flex;align-items:center;gap:12px}.mark{width:54px;height:54px;border-radius:7px;background:#090d1c;object-fit:contain;padding:4px}.title{font-size:19px;font-weight:700;line-height:1.2}.subtitle{font-size:10px;color:#ddd6fe;margin-top:3px}.meta{text-align:right;color:#e5e7eb;font-size:9px;line-height:1.65}.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:0 0 17px}.kpi{border:1px solid #cbd5e1;border-top:4px solid #10b981;border-radius:8px;padding:9px;text-align:center;background:#fbfdff}.kpi:nth-child(2){border-top-color:#a855f7}.kpi:nth-child(3){border-top-color:#f59e0b}.kpi:nth-child(4){border-top-color:#3b82f6}.kpi label{display:block;color:#475569;font-size:9px}.kpi strong{display:block;font-size:17px;margin-top:2px;color:#059669}.kpi:nth-child(2) strong{color:#7e22ce}.kpi:nth-child(3) strong{color:#d97706}.kpi:nth-child(4) strong{color:#2563eb}.kpi:nth-child(5){border-top-color:#ec4899}.kpi:nth-child(5) strong{color:#db2777}.section{margin:14px 0 15px}.section h2{font-size:12px;margin:0 0 7px;padding:0 0 5px;border-bottom:2px solid #9333ea;color:#111827}#leaderSection h2{border-color:#f59e0b}#detailSection h2{border-color:#334155}.filters{color:#64748b;font-size:9px;margin:-2px 0 8px}.data{width:100%;border-collapse:collapse;font-size:9px}.data th{background:#111a30;color:white;padding:6px 5px;border:1px solid #cbd5e1;text-align:center}.data td{padding:5px;border:1px solid #cbd5e1;text-align:center;vertical-align:middle}.data tbody tr:nth-child(even){background:#f7f9fc}.data .left{text-align:left}.data .rank{color:#9333ea;font-weight:700;width:32px}.strong{font-weight:700}.green{color:#059669;font-weight:600}.orange{color:#d97706;font-weight:600}.leaders{display:grid;grid-template-columns:1fr 1fr;gap:7px}.leader{border:1px solid #cbd5e1;border-radius:7px;padding:7px 9px;display:flex;align-items:center;gap:8px;break-inside:avoid}.rank-pill{background:#a855f7;color:white;border-radius:5px;padding:2px 6px;font-weight:700}.leader-main{flex:1}.leader-main b,.leader-main small{display:block}.leader-main small{color:#64748b;font-size:8px}.leader>strong{color:#d97706;font-size:11px}.empty{color:#64748b;padding:14px!important}.signatures{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:24px;break-inside:avoid}.sign{border:1px solid #cbd5e1;border-radius:8px;padding:9px 7px;text-align:center;min-height:75px}.sign:nth-child(3){border-color:#a855f7;background:#faf5ff}.sign b{font-size:9px}.line{border-bottom:1px dashed #94a3b8;margin:22px 5px 5px}.foot{border-top:1px solid #cbd5e1;color:#94a3b8;font-size:8px;margin-top:13px;padding-top:6px;display:flex;justify-content:space-between}.page-break{break-before:page}@page{size:A4 portrait;margin:10mm}@media print{body{padding:0;background:white}.actions{display:none}.report{max-width:none;box-shadow:none;border-radius:0;padding:0}.leader,.signatures{break-inside:avoid}thead{display:table-header-group}tr{break-inside:avoid}}
@@ -3906,23 +3875,23 @@ function renderMonthlyAttendancePDF(month) {
       <section class="section" id="detailSection"><h2>3. รายละเอียดผลงานรายบุคคลและ OT (DETAILED MONTHLY ATTENDANCE)</h2><table class="data"><thead><tr><th>#</th><th>ชื่อพนักงาน</th><th>ทีม / แผนก</th><th>วันบันทึก</th><th>ปกติ</th><th>สาย</th><th>ชั่วโมงรวม</th><th>ตรงเวลา (%)</th><th>OT อนุมัติ</th><th>OT รออนุมัติ</th></tr></thead><tbody>${detailRows || emptyPeople}</tbody></table></section>
       <section class="signatures"><div class="sign"><b>ผู้รายงานข้อมูล (Prepared By)</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้ตรวจสอบ (Verified By)</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้รับทราบ (Acknowledged By)</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้อนุมัติ (Approved By)</b><div class="line"></div><small>วันที่ ........../........../..........</small></div></section>
       <footer class="foot"><span>ACE LIVE Tracking System · Official Monthly Attendance Report</span><span>เอกสารสำหรับใช้ภายในองค์กรเท่านั้น</span></footer>
-    </main></body></html>`);
-  printWindow.document.close();
-  printWindow.document.getElementById('printMonthlyReport').addEventListener('click', function() {
+    </main></body></html>`;
+  const monthlyReportDocument = mountReportDocument_(printWindow, monthlyReportHtml);
+  monthlyReportDocument.getElementById('printMonthlyReport').addEventListener('click', function() {
     printWindow.print();
   });
-  printWindow.document.getElementById('downloadMonthlyReport').addEventListener('click', function() {
+  monthlyReportDocument.getElementById('downloadMonthlyReport').addEventListener('click', function() {
     if (typeof html2pdf !== 'function') {
       showModalAlert('ส่งออก PDF ไม่ได้', 'โหลดเครื่องมือสร้าง PDF ไม่สำเร็จ กรุณารีเฟรชหน้าแล้วลองใหม่', 'error');
       return;
     }
     const options = { margin: 8, filename: 'ACE_Attendance_Management_Report_' + month + '.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'] } };
-    const button = printWindow.document.getElementById('downloadMonthlyReport');
-    const report = printWindow.document.getElementById('report');
+    const button = monthlyReportDocument.getElementById('downloadMonthlyReport');
+    const report = monthlyReportDocument.getElementById('report');
     const logo = report.querySelector('.mark');
     button.disabled = true;
     const logoReady = !logo || logo.complete ? Promise.resolve() : new Promise(resolve => { logo.onload = resolve; logo.onerror = resolve; setTimeout(resolve, 5000); });
-    Promise.all([Promise.resolve(printWindow.document.fonts && printWindow.document.fonts.ready), logoReady])
+    Promise.all([Promise.resolve(monthlyReportDocument.fonts && monthlyReportDocument.fonts.ready), logoReady])
       .then(function() { return html2pdf().set(options).from(report).save(options.filename); })
       .then(function() { button.textContent = 'ดาวน์โหลด PDF อีกครั้ง'; button.disabled = false; })
       .catch(function(error) {
@@ -4212,6 +4181,13 @@ function exportReportsToExcel() {
     }
 
     function loadMembersList(skipSync) {
+      const shouldSyncSource = !skipSync && !membersRosterLoadedOnce;
+      if (membersRosterLoadedOnce && allMembersCache.length) renderMembersListTable();
+      else {
+        $('#memberReportCount').text('กำลังโหลด');
+        $('#tbodyMembersList').closest('.table-responsive').attr('aria-busy', 'true');
+        $('#tbodyMembersList').html('<tr><td colspan="11" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></span>กำลังโหลดรายชื่อพนักงาน…</td></tr>');
+      }
       google.script.run
         .withSuccessHandler(function(result) {
           hideModalLoading();
@@ -4224,6 +4200,7 @@ function exportReportsToExcel() {
           } else {
             syncNotice.addClass('d-none').text('');
           }
+          if (Array.isArray(result) || (result && result.success === true)) membersRosterLoadedOnce = true;
           allMembersCache = members;
 
           const teamFilterSelect = $('#filterMemberTeam');
@@ -4243,27 +4220,35 @@ function exportReportsToExcel() {
 
           renderMembersListTable();
         })
-        .getAllMembersWithTeams(currentUser, !!skipSync);
+        .withFailureHandler(function(error) {
+          hideModalLoading();
+          $('#tbodyMembersList').closest('.table-responsive').removeAttr('aria-busy');
+          const message = error && error.message ? error.message : 'ตรวจสอบการเชื่อมต่อแล้วลองใหม่';
+          if (allMembersCache.length) {
+            $('#memberRosterSyncNotice').removeClass('d-none alert-danger alert-success').addClass('alert-warning').text('แสดงข้อมูลรายชื่อที่โหลดไว้ก่อนหน้า แต่รีเฟรชไม่สำเร็จ: ' + message);
+          } else {
+            $('#memberReportCount').text('โหลดไม่สำเร็จ');
+            $('#tbodyMembersList').html('<tr><td colspan="11" class="text-center py-4 text-danger">โหลดรายชื่อพนักงานไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</td></tr>');
+            showModalAlert('โหลดรายชื่อพนักงานไม่สำเร็จ', message, 'error');
+          }
+        })
+        .getAllMembersWithTeams(currentUser, !shouldSyncSource);
     }
 
-function renderMembersListTable() {
-  const tbody = $('#tbodyMembersList').empty();
-  $('#chkSelectAllMembers').prop('checked', false);
-  updateSelectedCount();
-
+function getFilteredEmployeeRoster_() {
   const searchVal = String($('#filterMemberSearch').val() || '').toLowerCase().trim();
   const teamVal = $('#filterMemberTeam').val() || 'ALL';
   const roleVal = $('#filterMemberRole').val() || 'ALL';
   const empStatusVal = $('#filterMemberEmpStatus').val() || 'ALL';
   const accStatusVal = $('#filterMemberAccStatus').val() || 'ALL';
 
-  const filteredMembers = allMembersCache.filter(m => {
+  return allMembersCache.filter(m => {
     // ป้องกัน Error โดยการแปลงค่าเป็น String() เสมอก่อนเรียก .toLowerCase()
     const stge = String(m.stgeName || '').toLowerCase();
     const full = String(m.fullName || m.name || '').toLowerCase();
     const tt = String(m.idTikTok || '').toLowerCase();
-    
-    const matchSearch = !searchVal || stge.includes(searchVal) || full.includes(searchVal) || tt.includes(searchVal);
+    const employeeId = String(m.employeeId || '').toLowerCase();
+    const matchSearch = !searchVal || stge.includes(searchVal) || full.includes(searchVal) || tt.includes(searchVal) || employeeId.includes(searchVal);
     const matchTeam = (teamVal === 'ALL') || (m.team === teamVal);
     const mRole = m.role || m.position || '';
     const matchRole = (roleVal === 'ALL') || (mRole === roleVal);
@@ -4274,10 +4259,23 @@ function renderMembersListTable() {
     const matchAccStatus = (accStatusVal === 'ALL') || (mAcc === accStatusVal) || (accStatusVal === 'Normal' && mAcc !== 'Locked');
 
     return matchSearch && matchTeam && matchRole && matchEmpStatus && matchAccStatus;
+  }).sort(function(a, b) {
+    return String(a.team || '').localeCompare(String(b.team || '')) ||
+      String(a.role || a.position || '').localeCompare(String(b.role || b.position || '')) ||
+      String(a.stgeName || '').localeCompare(String(b.stgeName || ''));
   });
+}
+
+function renderMembersListTable() {
+  const tbody = $('#tbodyMembersList').empty();
+  tbody.closest('.table-responsive').removeAttr('aria-busy');
+  $('#chkSelectAllMembers').prop('checked', false);
+  updateSelectedCount();
+  const filteredMembers = getFilteredEmployeeRoster_();
+  $('#memberReportCount').text(filteredMembers.length.toLocaleString('th-TH') + ' คน');
 
   if (filteredMembers.length === 0) {
-    tbody.append('<tr><td colspan="10" class="text-center py-4 text-muted">ไม่พบข้อมูลพนักงานตามเงื่อนไขที่กรอง</td></tr>');
+    tbody.append('<tr><td colspan="11" class="text-center py-4 text-muted">ไม่พบข้อมูลพนักงานตามเงื่อนไขที่กรอง</td></tr>');
     return;
   }
 
@@ -4286,22 +4284,21 @@ function renderMembersListTable() {
   if (teamsList.length === 0) teamsList.push('DEFAULT', 'TEAM A', 'TEAM B');
 
   const isSuperAdmin = currentUser && currentUser.role === 'Super Admin';
-
-  filteredMembers.sort(function(a, b) {
-    return String(a.team || '').localeCompare(String(b.team || '')) ||
-      String(a.role || a.position || '').localeCompare(String(b.role || b.position || '')) ||
-      String(a.stgeName || '').localeCompare(String(b.stgeName || ''));
+  const groupCounts = new Map();
+  filteredMembers.forEach(function(item) {
+    const key = JSON.stringify([String(item.team || 'ไม่ระบุทีม'), String(item.role || item.position || 'ไม่ระบุตำแหน่ง')]);
+    groupCounts.set(key, (groupCounts.get(key) || 0) + 1);
   });
+
+  let tableRowsHtml = '';
   let previousGroupKey = '';
   filteredMembers.forEach(function(m) {
     const groupTeam = String(m.team || 'ไม่ระบุทีม');
     const groupRole = String(m.role || m.position || 'ไม่ระบุตำแหน่ง');
-    const groupKey = groupTeam + '|' + groupRole;
+    const groupKey = JSON.stringify([groupTeam, groupRole]);
     if (groupKey !== previousGroupKey) {
-      const groupCount = filteredMembers.filter(function(item) {
-        return String(item.team || 'ไม่ระบุทีม') === groupTeam && String(item.role || item.position || 'ไม่ระบุตำแหน่ง') === groupRole;
-      }).length;
-      tbody.append('<tr class="data-group-row"><td colspan="10"><i class="fa-solid fa-people-group me-2"></i>ทีม: ' + escapeHtml(groupTeam) + ' · ตำแหน่ง: ' + escapeHtml(groupRole) + '<span class="badge bg-primary ms-2">' + groupCount + ' คน</span></td></tr>');
+      const groupCount = groupCounts.get(groupKey) || 0;
+      tableRowsHtml += '<tr class="data-group-row"><td colspan="11"><i class="fa-solid fa-people-group me-2"></i>ทีม: ' + escapeHtml(groupTeam) + ' · ตำแหน่ง: ' + escapeHtml(groupRole) + '<span class="badge bg-primary ms-2">' + groupCount + ' คน</span></td></tr>';
       previousGroupKey = groupKey;
     }
     const avatarUrl = getTikTokAvatarUrl(m.idTikTok, m.stgeName);
@@ -4321,11 +4318,12 @@ function renderMembersListTable() {
 
     let deleteBtnHtml = isSuperAdmin ? '<button class="btn btn-sm btn-outline-danger btn-delete-member" data-stge="' + escapeHtml(m.stgeName) + '" data-team="' + escapeHtml(m.team || '') + '" data-role="' + escapeHtml(m.role || m.position || '') + '" title="ลบพนักงานตามชื่อ ทีม และตำแหน่ง"><i class="fa-solid fa-trash me-1"></i> ลบ</button>' : '';
 
-    tbody.append(
+    tableRowsHtml +=
       '<tr>' +
         '<td><input type="checkbox" class="form-check-input chk-member-item" value="' + escapeHtml(m.stgeName) + '"></td>' +
         '<td><img src="' + avatarUrl + '" class="avatar-sm open-emp-modal" data-stge="' + escapeHtml(m.stgeName) + '" title="คลิกดูโปรไฟล์"></td>' +
         '<td><span class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(m.stgeName) + '">' + escapeHtml(m.stgeName) + '</span></td>' +
+        '<td><code class="text-primary fw-bold">' + escapeHtml(m.employeeId || '-') + '</code></td>' +
         '<td>' + escapeHtml(m.fullName || m.name || '-') + '</td>' +
         '<td><span class="badge bg-light text-dark border">' + escapeHtml(m.role || m.position || 'พนักงาน') + '</span></td>' +
         '<td><select class="form-select form-select-sm select-single-team" data-stge="' + escapeHtml(m.stgeName) + '">' + optionsHtml + '</select></td>' +
@@ -4339,16 +4337,109 @@ function renderMembersListTable() {
             deleteBtnHtml +
           '</div>' +
         '</td>' +
-      '</tr>'
-    );
+                  '</tr>';
   });
 
+  tbody.html(tableRowsHtml);
   $('.open-emp-modal').on('click', function() { openEmployeeProfileModal($(this).data('stge')); });
   $('.select-single-team').on('change', function() { handleSingleTeamChange($(this).data('stge'), $(this).val()); });
   $('.btn-toggle-empstatus').on('click', function() { handleToggleEmpStatus($(this).data('stge'), $(this).data('status')); });
   $('.btn-edit-member').on('click', function() { openEditMemberModal($(this).data('stge')); });
   $('.btn-delete-member').on('click', function() { handleDeleteMember($(this).data('stge'), $(this).data('team'), $(this).data('role')); });
   $('.chk-member-item').on('change', updateSelectedCount);
+}
+
+function scheduleMemberListRender_() {
+  if (memberSearchRenderTimer) clearTimeout(memberSearchRenderTimer);
+  memberSearchRenderTimer = setTimeout(function() {
+    memberSearchRenderTimer = null;
+    renderMembersListTable();
+  }, 120);
+}
+
+function employeeRosterReportFilters_() {
+  const search = String($('#filterMemberSearch').val() || '').trim();
+  const team = $('#filterMemberTeam').val() || 'ALL';
+  const role = $('#filterMemberRole').val() || 'ALL';
+  const employment = $('#filterMemberEmpStatus').val() || 'ALL';
+  const account = $('#filterMemberAccStatus').val() || 'ALL';
+  return [
+    'คำค้น: ' + (search || 'ทั้งหมด'),
+    'ทีม: ' + (team === 'ALL' ? 'ทั้งหมด' : team),
+    'ตำแหน่ง: ' + (role === 'ALL' ? 'ทั้งหมด' : role),
+    'สถานะการทำงาน: ' + (employment === 'ALL' ? 'ทั้งหมด' : employment === 'Active' ? 'ทำงานอยู่' : 'พ้นสภาพ/ลาออก'),
+    'สถานะบัญชี: ' + (account === 'ALL' ? 'ทั้งหมด' : account === 'Locked' ? 'ถูกล็อก' : 'ปกติ')
+  ].join(' | ');
+}
+
+function employeeRosterReportRows_() {
+  return getFilteredEmployeeRoster_().map(function(member, index) {
+    const accountStatus = member.status === 'Locked' ? 'ถูกล็อก' : 'ปกติ';
+    const employmentStatus = member.employmentStatus === 'Resigned' ? 'พ้นสภาพ/ลาออก' : 'ทำงานอยู่';
+    return [
+      index + 1,
+      member.employeeId || '-',
+      member.stgeName || '-',
+      member.fullName || member.name || '-',
+      member.role || member.position || '-',
+      member.team || '-',
+      employmentStatus,
+      accountStatus
+    ];
+  });
+}
+
+function printEmployeeRosterReport() {
+  const rows = employeeRosterReportRows_();
+  if (!rows.length) { showModalAlert('ไม่มีรายชื่อพนักงาน', 'ไม่พบรายชื่อที่ตรงกับตัวกรองปัจจุบัน', 'warning'); return; }
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) { showModalAlert('เปิดหน้าพิมพ์ไม่ได้', 'อนุญาตป๊อปอัปของเว็บไซต์ แล้วลองกดพิมพ์อีกครั้ง', 'warning'); return; }
+
+  const safe = value => escapeHtml(String(value == null ? '' : value));
+  const columns = ['ลำดับ', 'รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'ทีม', 'สถานะการทำงาน', 'สถานะบัญชี'];
+  const tableRows = rows.map(row => '<tr>' + row.map(value => '<td>' + safe(value) + '</td>').join('') + '</tr>').join('');
+  const generatedAt = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' });
+  const reportHtml = '<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>รายงานรายชื่อพนักงาน ACE</title><link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">' +
+    '<style>body{font-family:Kanit,Arial,sans-serif;color:#17243d;margin:24px}.head{display:flex;align-items:center;gap:16px;border-bottom:2px solid #4f46e5;padding-bottom:14px;margin-bottom:16px}.head img{width:68px;height:68px;object-fit:contain}.head h1{font-size:22px;margin:0 0 4px}.meta{font-size:12px;color:#475569;line-height:1.6}.count{margin:12px 0;font-weight:700;color:#3730a3}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top}th{background:#202d45;color:#fff}tbody tr:nth-child(even){background:#f4f6fb}.foot{margin-top:12px;font-size:10px;color:#64748b}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}.head{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}}</style></head><body>' +
+    '<header class="head"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE"><div><h1>รายงานรายชื่อพนักงาน</h1><div class="meta">ACE - Work Attendance<br>สร้างรายงานเมื่อ ' + safe(generatedAt) + '</div></div></header>' +
+    '<div class="meta">' + safe(employeeRosterReportFilters_()) + '</div><div class="count">จำนวนพนักงาน ' + rows.length.toLocaleString('th-TH') + ' คน</div>' +
+    '<table><thead><tr>' + columns.map(value => '<th>' + safe(value) + '</th>').join('') + '</tr></thead><tbody>' + tableRows + '</tbody></table>' +
+    '<div class="foot">รายงานนี้สร้างจากข้อมูลในระบบตามตัวกรอง ณ เวลาที่ระบุ และไม่แสดงข้อมูลรหัสผ่าน</div></body></html>';
+  const reportDocument = mountReportDocument_(printWindow, reportHtml);
+
+  const logo = reportDocument.querySelector('.head img');
+  const logoReady = !logo || logo.complete ? Promise.resolve() : new Promise(resolve => {
+    logo.onload = resolve;
+    logo.onerror = resolve;
+    setTimeout(resolve, 5000);
+  });
+  const fontsReady = reportDocument.fonts && reportDocument.fonts.ready ? reportDocument.fonts.ready.catch(function() {}) : Promise.resolve();
+  Promise.all([logoReady, fontsReady]).then(function() {
+    if (printWindow.closed) return;
+    printWindow.focus();
+    printWindow.print();
+  });
+}
+
+function downloadEmployeeRosterCsv() {
+  const rows = employeeRosterReportRows_();
+  if (!rows.length) { showModalAlert('ไม่มีรายชื่อพนักงาน', 'ไม่พบรายชื่อที่ตรงกับตัวกรองปัจจุบัน', 'warning'); return; }
+  const headers = ['ลำดับ', 'รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'ทีม', 'สถานะการทำงาน', 'สถานะบัญชี'];
+  const csvValue = value => {
+    let text = String(value == null ? '' : value);
+    if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
+  const csv = '\ufeff' + [headers].concat(rows).map(row => row.map(csvValue).join(',')).join('\r\n');
+  const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const anchor = document.createElement('a');
+  anchor.href = blobUrl;
+  anchor.download = 'ACE_Employee_List_' + new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' }) + '.csv';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1000);
 }
 
     function handleSelectAllMembers() {
@@ -4438,6 +4529,9 @@ function renderMembersListTable() {
     function openAddMemberModal() {
       $('#modalMemberTitle').html('<i class="fa-solid fa-user-plus me-2"></i>เพิ่มพนักงานใหม่');
       $('#newMemberStgeName').val('').prop('readonly', false);
+      $('#newMemberEmployeeId').val('').prop('readonly', true);
+      $('#newMemberEmployeeIdMode').text('สร้างอัตโนมัติ').removeClass('bg-warning-subtle text-dark').addClass('bg-primary-subtle text-primary-emphasis');
+      $('#newMemberEmployeeIdHelp').text('ระบบจะสร้างรหัสตามตำแหน่งเมื่อบันทึกพนักงานใหม่');
       $('#newMemberFullName').val('');
       $('#newMemberTikTokId').val('');
       $('#newMemberPass').val('');
@@ -4460,6 +4554,9 @@ function openEditMemberModal(stgeName) {
 
   $('#modalMemberTitle').text('แก้ไขข้อมูลพนักงาน: ' + member.stgeName);
   $('#newMemberStgeName').val(member.stgeName).prop('readonly', true);
+  $('#newMemberEmployeeId').val(member.employeeId || '').prop('readonly', false);
+  $('#newMemberEmployeeIdMode').text('แก้ไขได้').removeClass('bg-primary-subtle text-primary-emphasis').addClass('bg-warning-subtle text-dark');
+  $('#newMemberEmployeeIdHelp').text('ต้องใช้รูปแบบ ACE_ตำแหน่ง-ตัวเลข และรหัสต้องไม่ซ้ำกับพนักงานคนอื่น');
   $('#newMemberFullName').val(member.fullName || member.name || '');
   $('#newMemberTikTokId').val(member.idTikTok || '');
   $('#newMemberPass').val(member.password || '');
@@ -4522,6 +4619,7 @@ function handleAddMemberToTeam(e) {
   const fieldsMap = [
     { id: '#newMemberFullName', key: 'fullName' },            // Column A: Name
     { id: '#newMemberStgeName', key: 'stgeName' },            // Column B: STGE NAME
+    { id: '#newMemberEmployeeId', key: 'employeeId' },        // Employee ID
     { id: '#newMemberTeamSelect', key: 'team' },              // Column C: TEAM
     { id: '#newMemberPositionSelect', key: 'role' },          // Column D: ROLE
     { id: '#newMemberWorkStart', key: 'workStart' },          // Column E: WORK START
@@ -4549,7 +4647,7 @@ function handleAddMemberToTeam(e) {
       if (res && res.success) {
         $('#addMemberModal').modal('hide');
         $('#newMemberPass, #confirmMemberPass').val('');
-        showModalAlert('บันทึกสำเร็จ', res.message || 'บันทึกข้อมูลพนักงานเรียบร้อยแล้ว', 'success');
+        showModalAlert('บันทึกสำเร็จ', res.message || 'บันทึกข้อมูลพนักงานเรียบร้อยแล้ว' + (res.employeeId ? ' รหัสพนักงาน: ' + res.employeeId : ''), 'success');
         if (typeof loadMembersList === 'function') loadMembersList();
       } else {
         showModalAlert('เกิดข้อผิดพลาด', (res ? res.message : 'ไม่สามารถบันทึกข้อมูลได้'), 'error');
@@ -5034,6 +5132,8 @@ function handleAddMemberToTeam(e) {
       showModalConfirm('ออกจากระบบ?', 'คุณต้องการออกจากระบบ ACE - Work Attendance ใช่หรือไม่', function() {
         if (currentUser) google.script.run.logoutUser(currentUser);
         currentUser = null;
+        membersRosterLoadedOnce = false;
+        allMembersCache = [];
         showView('view-login');
         $('#sidebar').addClass('d-none');
         $('body').removeClass('mobile-nav-visible sidebar-open');
@@ -5065,6 +5165,7 @@ function handleAddMemberToTeam(e) {
     function loadEmployeeDashboardData() {
       $('#empProfileName').text(currentUser.stgeName);
       $('#empStgeName').text(currentUser.stgeName);
+      $('#empEmployeeId').text(currentUser.employeeId || '-');
       $('#empTeam, #empTeamLabel').text(currentUser.team);
       $('#empPosition').text(currentUser.role || currentUser.position || 'พนักงาน');
       $('#empWorkStart').text(currentUser.workStart);

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ============================================================================
  * ACE - Work Attendance | Fingerprint Attendance Web App System
  * Backend Script: Code.gs
@@ -149,6 +149,45 @@ function firstRosterValue_(row, headers, aliases) {
   return '';
 }
 
+
+function employeeCodePart_(value, fallback) {
+  const compact = String(value == null ? '' : value).trim().toUpperCase().replace(/[^A-Z0-9\u0E00-\u0E7F]/g, '');
+  const aliases = { 'ACET': 'TACE', 'ACEA': 'AACE', 'ACEZ': 'ZACE', 'TRANSLATOR': 'OP', 'TRANSLA': 'OP', '\u0E0A\u0E48\u0E32\u0E07\u0E41\u0E15\u0E48\u0E07\u0E2B\u0E19\u0E49\u0E32': 'MAKEUP' };
+  return aliases[compact] || compact.slice(0, 24) || fallback;
+}
+function employeeIdPrefix_(role) { return 'ACE_' + employeeCodePart_(role, 'EMP'); }
+function isValidEmployeeId_(employeeId, role) {
+  const value = String(employeeId || '').trim();
+  const prefix = employeeIdPrefix_(role) + '-';
+  return value.length <= 80 && value.toUpperCase().startsWith(prefix.toUpperCase()) && /^\d{1,12}$/.test(value.slice(prefix.length));
+}
+function assignEmployeeIdsToRows_(rows) {
+  if (!rows || !rows.length) return { idIndex: -1, changed: false };
+  const headers = rows[0].map(value => String(value == null ? '' : value).trim());
+  let idIndex = findRosterHeaderIndex_(headers, ['EMPLOYEE ID', 'EMPLOYEE CODE', 'STAFF ID', 'รหัสพนักงาน']);
+  if (idIndex < 0) { idIndex = headers.length; rows[0].push('EMPLOYEE ID'); for (let r = 1; r < rows.length; r++) rows[r].push(''); }
+  else { for (let r = 1; r < rows.length; r++) while (rows[r].length <= idIndex) rows[r].push(''); rows[0][idIndex] = 'EMPLOYEE ID'; }
+  const nameIndex = findRosterHeaderIndex_(headers, ['STGE NAME', 'STAGE NAME', 'NAME', 'ชื่อพนักงาน', 'ชื่อ']);
+  const roleIndex = findRosterHeaderIndex_(headers, ['ROLE', 'POSITION', 'JOB TITLE', 'ตำแหน่ง', 'บทบาท']);
+  const teamIndex = findRosterHeaderIndex_(headers, ['TEAM', 'DEPARTMENT', 'DEPT', 'ทีม', 'แผนก', 'สังกัด']);
+  const counters = Object.create(null);
+  let changed = false;
+  for (let r = 1; r < rows.length; r++) { const id = String(rows[r][idIndex] || '').trim(); if (/^ACE-[^-]+-[^-]+-\d+$/i.test(id)) { rows[r][idIndex] = ''; changed = true; continue; } const match = id.match(/^(ACE_[A-Z0-9\u0E00-\u0E7F]+)-(\d+)$/i); if (match) counters[match[1]] = Math.max(counters[match[1]] || 0, Number(match[2])); }
+  for (let r = 1; r < rows.length; r++) { if (String(rows[r][idIndex] || '').trim() || (nameIndex >= 0 && !String(rows[r][nameIndex] || '').trim())) continue; const prefix = employeeIdPrefix_(roleIndex >= 0 ? rows[r][roleIndex] : ''); counters[prefix] = (counters[prefix] || 0) + 1; rows[r][idIndex] = prefix + '-' + String(counters[prefix]).padStart(4, '0'); changed = true; }
+  return { idIndex: idIndex, changed: changed };
+}
+function ensureEmployeeIds_(sheet) {
+  if (!sheet) return false;
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { const rows = sheet.getDataRange().getValues(); if (!rows.length) return false; const result = assignEmployeeIdsToRows_(rows); sheet.getRange(1, result.idIndex + 1).setValue('EMPLOYEE ID'); if (rows.length > 1) sheet.getRange(2, result.idIndex + 1, rows.length - 1, 1).setValues(rows.slice(1).map(row => [row[result.idIndex] || ''])); return result.changed; }
+  finally { lock.releaseLock(); }
+}
+function reserveEmployeeId_(sheet, role, team, rowIndex) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { const idIndex = ensureColumnHeader(sheet, 'EMPLOYEE ID'), rows = sheet.getDataRange().getValues(), prefix = employeeIdPrefix_(role); let max = 0; for (let r = 1; r < rows.length; r++) { const id = String(rows[r][idIndex] || '').trim(), marker = prefix + '-'; if (!id.toUpperCase().startsWith(marker.toUpperCase())) continue; const suffix = id.slice(marker.length); if (/^\d+$/.test(suffix)) max = Math.max(max, Number(suffix)); } const id = prefix + '-' + String(max + 1).padStart(4, '0'); sheet.getRange(rowIndex, idIndex + 1).setValue(id); return id; }
+  finally { lock.releaseLock(); }
+}
+
 // Refresh the full employee roster and the downstream Team/Position masters.
 // Raw source columns are retained; canonical columns are added for app features.
 function syncEmployeeRosterFromSource_() {
@@ -181,11 +220,12 @@ function syncEmployeeRosterFromSource_() {
       { key: 'tiktok', header: 'IDTIKTOK', aliases: ['IDTIKTOK', 'TIKTOK ID', 'TIKTOK', 'ID TIKTOK'] },
       { key: 'shift', header: 'SHIFT', aliases: ['SHIFT', 'SHIFT NAME', 'กะ'] },
       { key: 'status', header: 'STATUS', aliases: ['STATUS', 'ACCOUNT STATUS', 'สถานะบัญชี'] },
-      { key: 'employment', header: 'EMPLOYMENT_STATUS', aliases: ['EMPLOYMENT_STATUS', 'EMPLOYMENT STATUS', 'WORK STATUS', 'สถานะพนักงาน'] }
+      { key: 'employment', header: 'EMPLOYMENT_STATUS', aliases: ['EMPLOYMENT_STATUS', 'EMPLOYMENT STATUS', 'WORK STATUS', 'สถานะพนักงาน'] },
+      { key: 'employeeId', header: 'EMPLOYEE ID', aliases: ['EMPLOYEE ID', 'EMPLOYEE CODE', 'STAFF ID', 'รหัสพนักงาน'] }
     ];
     const outputIndexes = {};
     canonical.forEach(function(spec) {
-      let index = findRosterHeaderIndex_(header, [spec.header]);
+      let index = spec.key === 'employeeId' ? findRosterHeaderIndex_(header, spec.aliases) : findRosterHeaderIndex_(header, [spec.header]);
       if (index < 0) { index = header.length; header.push(spec.header); }
       outputIndexes[spec.key] = index;
     });
@@ -198,7 +238,8 @@ function syncEmployeeRosterFromSource_() {
     const oldIdx = {
       name: findRosterHeaderIndex_(oldHeaders, canonical[0].aliases), stage: findRosterHeaderIndex_(oldHeaders, canonical[1].aliases),
       team: findRosterHeaderIndex_(oldHeaders, canonical[2].aliases), role: findRosterHeaderIndex_(oldHeaders, canonical[3].aliases),
-      password: findRosterHeaderIndex_(oldHeaders, canonical[6].aliases), status: findRosterHeaderIndex_(oldHeaders, canonical[9].aliases), employment: findRosterHeaderIndex_(oldHeaders, canonical[10].aliases)
+      password: findRosterHeaderIndex_(oldHeaders, canonical[6].aliases), status: findRosterHeaderIndex_(oldHeaders, canonical[9].aliases), employment: findRosterHeaderIndex_(oldHeaders, canonical[10].aliases),
+      employeeId: findRosterHeaderIndex_(oldHeaders, canonical[11].aliases)
     };
     const norm = value => String(value == null ? '' : value).trim().toLocaleLowerCase();
     const retainedByIdentity = {}, retainedByStage = {};
@@ -213,7 +254,8 @@ function syncEmployeeRosterFromSource_() {
         role: oldIdx.role >= 0 ? row[oldIdx.role] : '',
         password: oldIdx.password >= 0 ? row[oldIdx.password] : '',
         status: oldIdx.status >= 0 ? row[oldIdx.status] : 'Active',
-        employment: oldIdx.employment >= 0 ? row[oldIdx.employment] : 'Active'
+        employment: oldIdx.employment >= 0 ? row[oldIdx.employment] : 'Active',
+        employeeId: oldIdx.employeeId >= 0 ? row[oldIdx.employeeId] : ''
       };
       const savedKey = identityKey(stage, saved.team, saved.role);
       if (Object.prototype.hasOwnProperty.call(retainedByIdentity, savedKey)) retainedByIdentity[savedKey] = null;
@@ -241,6 +283,7 @@ function syncEmployeeRosterFromSource_() {
       if (sourceIndexes.password < 0 && previous && previous.password !== '') values.password = previous.password;
       if (sourceIndexes.status < 0 && previous && previous.status !== '') values.status = previous.status;
       if (sourceIndexes.employment < 0 && previous && previous.employment !== '') values.employment = previous.employment;
+      if (!values.employeeId && previous && previous.employeeId) values.employeeId = previous.employeeId;
       if (!values.role) values.role = 'Employee';
       if (!values.status) values.status = 'Active';
       if (!values.employment) values.employment = 'Active';
@@ -248,6 +291,7 @@ function syncEmployeeRosterFromSource_() {
       output.push(row);
     }
     if (output.length < 2) return { success: false, message: 'ไม่พบแถวข้อมูล จึงไม่เขียนทับข้อมูลเดิม' };
+    assignEmployeeIdsToRows_(output);
 
     // The source roster is authoritative. Remove stale team dropdown rules before
     // writing so a newly added source team cannot make setValues fail (for example C69).
@@ -256,6 +300,17 @@ function syncEmployeeRosterFromSource_() {
     if (rowsToPrepare > 1) target.getRange(2, teamColumn, rowsToPrepare - 1, 1).clearDataValidations();
     target.clearContents();
     target.getRange(1, 1, output.length, header.length).setValues(output);
+    try {
+      const sourceIdIndex = sourceIndexes.employeeId >= 0 ? sourceIndexes.employeeId : sourceHeaders.length;
+      if (sourceIndexes.employeeId < 0) sourceSheet.getRange(1, sourceIdIndex + 1).setValue('EMPLOYEE ID');
+      let outRow = 1;
+      for (let sourceRow = 1; sourceRow < sourceData.length; sourceRow++) {
+        if (sourceData[sourceRow].every(value => value === '' || value == null)) continue;
+        outRow++;
+        const id = output[outRow - 1][outputIndexes.employeeId];
+        if (id && String(sourceData[sourceRow][sourceIdIndex] || '') !== String(id)) sourceSheet.getRange(sourceRow + 1, sourceIdIndex + 1).setValue(id);
+      }
+    } catch (sourceIdError) { console.warn('Could not write employee IDs back to source roster: ' + sourceIdError); }
     const legacyTeams = oldData.length > 1 && oldIdx.team >= 0 ? oldData.slice(1).map(row => row[oldIdx.team]) : [];
     const legacyPositions = oldData.length > 1 && oldIdx.role >= 0 ? oldData.slice(1).map(row => row[oldIdx.role]) : [];
     const masters = syncTeamPositionMasters_(db, legacyTeams, legacyPositions);
@@ -351,16 +406,16 @@ function installSourceRosterSyncTriggers_() {
   const existing = ScriptApp.getProjectTriggers();
   existing.forEach(trigger => {
     const handler = trigger.getHandlerFunction();
-    if (handler === 'sourceRosterChanged' || handler === 'scheduledSourceRosterSync') ScriptApp.deleteTrigger(trigger);
+    if (['sourceRosterChanged', 'scheduledSourceRosterSync', 'sourceRosterChanged_', 'scheduledSourceRosterSync_'].includes(handler)) ScriptApp.deleteTrigger(trigger);
   });
-  ScriptApp.newTrigger('sourceRosterChanged').forSpreadsheet(sourceSs).onEdit().create();
-  ScriptApp.newTrigger('sourceRosterChanged').forSpreadsheet(sourceSs).onChange().create();
-  ScriptApp.newTrigger('scheduledSourceRosterSync').timeBased().everyMinutes(15).create();
+  ScriptApp.newTrigger('sourceRosterChanged_').forSpreadsheet(sourceSs).onEdit().create();
+  ScriptApp.newTrigger('sourceRosterChanged_').forSpreadsheet(sourceSs).onChange().create();
+  ScriptApp.newTrigger('scheduledSourceRosterSync_').timeBased().everyMinutes(15).create();
   return { success: true, message: 'ติดตั้งระบบซิงค์อัตโนมัติเมื่อไฟล์ต้นฉบับเปลี่ยน และตรวจซ้ำทุก 15 นาที' };
 }
 
-function sourceRosterChanged(e) { return syncEmployeeRosterFromSource_(); }
-function scheduledSourceRosterSync() { return syncEmployeeRosterFromSource_(); }
+function sourceRosterChanged_(e) { return syncEmployeeRosterFromSource_(); }
+function scheduledSourceRosterSync_() { return syncEmployeeRosterFromSource_(); }
 
 function syncSourceRosterNow(currentUser) {
   if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
@@ -471,7 +526,10 @@ function getEmployeeTeamMap(ss) {
   const teamMap = {};
   if (!empSheet) return teamMap;
 
-  const data = empSheet.getDataRange().getValues();
+  const lastRow = empSheet.getLastRow();
+  if (lastRow <= 1) return teamMap;
+  // Only the first three columns (name, stage name, team) are needed here.
+  const data = empSheet.getRange(1, 1, lastRow, 3).getValues();
   if (data.length <= 1) return teamMap;
 
   const headers = data[0].map(h => String(h).trim().toUpperCase());
@@ -566,7 +624,7 @@ function getEmployeeList(currentUser) {
     const ss = getDatabase();
     const sheet = ss.getSheetByName('vj mc all');
     if (!sheet) return [];
-    
+    ensureEmployeeIds_(sheet);
     ensureColumnHeader(sheet, 'EMPLOYMENT_STATUS', 'Active');
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return [];
@@ -603,6 +661,7 @@ function getEmployeeLoginNameOptions() {
 
     const sheet = getDatabase().getSheetByName('vj mc all');
     if (!sheet) return [];
+    ensureEmployeeIds_(sheet);
     const data = sheet.getDataRange().getDisplayValues();
     if (data.length <= 1) return [];
     const headers = data[0].map(function(value) { return String(value).trim().toUpperCase(); });
@@ -719,6 +778,7 @@ function loginEmployee(stgeName, password, clientIp) {
     if (!loginAttempt.allowed) return { success: false, message: 'ลองเข้าสู่ระบบหลายครั้งเกินไป กรุณารอ 10 นาทีแล้วลองใหม่' };
     const ss = getDatabase();
     const sheet = ss.getSheetByName('vj mc all');
+    ensureEmployeeIds_(sheet);
     ensureColumnHeader(sheet, 'STATUS', 'Active');
     ensureColumnHeader(sheet, 'EMPLOYMENT_STATUS', 'Active');
     
@@ -735,7 +795,8 @@ function loginEmployee(stgeName, password, clientIp) {
       idTikTok: headers.indexOf('IDTIKTOK'),
       shift: headers.indexOf('SHIFT'),
       status: headers.indexOf('STATUS'),
-      empStatus: headers.indexOf('EMPLOYMENT_STATUS')
+      empStatus: headers.indexOf('EMPLOYMENT_STATUS'),
+      employeeId: headers.indexOf('EMPLOYEE ID')
     };
 
     for (let i = 1; i < data.length; i++) {
@@ -771,6 +832,7 @@ function loginEmployee(stgeName, password, clientIp) {
         const empData = {
           name: row[idx.name] || curStge,
           stgeName: curStge,
+          employeeId: idx.employeeId >= 0 ? String(row[idx.employeeId] || '') : '',
           team: teamName,
           role: row[idx.role] || 'Employee',
           workStart: shiftConfig.workStart || formatDateOrTime(row[idx.workStart]) || '08:30:00',
@@ -841,7 +903,10 @@ function getAllAttendanceLogs(filterOptions, currentUser) {
     if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
     const ss = getDatabase();
     const sheet = ss.getSheetByName('Attendance_Logs');
-    const data = sheet.getDataRange().getValues();
+    if (!sheet || sheet.getLastRow() <= 1) return [];
+    const lastRow = sheet.getLastRow();
+    const lastCol = Math.min(Math.max(sheet.getLastColumn(), 10), 11);
+    const data = sheet.getRange(1, 1, lastRow, lastCol).getValues();
     if (data.length <= 1) return [];
 
     const empTeamMap = getEmployeeTeamMap(ss);
@@ -851,7 +916,7 @@ function getAllAttendanceLogs(filterOptions, currentUser) {
       const dateStr = formatDateString(data[i][2]);
       const empName = String(data[i][1]).trim();
       // Attendance log team is the source of truth when names collide across teams.
-      const loggedTeam = logData[i].length > 10 ? String(logData[i][10] || '').trim() : '';
+      const loggedTeam = data[i].length > 10 ? String(data[i][10] || '').trim() : '';
       const empTeam = loggedTeam || empTeamMap[empName.toLowerCase()] || 'DEFAULT';
       const status = String(data[i][6]).trim();
 
@@ -902,7 +967,9 @@ function getComprehensiveSummaries(filterOptions, currentUser) {
     if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูล' };
     const ss = getDatabase();
     const logSheet = ss.getSheetByName('Attendance_Logs');
-    const logData = logSheet ? logSheet.getDataRange().getValues() : [];
+    const lastRow = logSheet ? logSheet.getLastRow() : 0;
+    const lastCol = logSheet ? Math.min(Math.max(logSheet.getLastColumn(), 10), 11) : 0;
+    const logData = lastRow > 0 ? logSheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
     const empTeamMap = getEmployeeTeamMap(ss);
 
     const monthlyMap = {};
@@ -1022,7 +1089,9 @@ function getHistoricalAnalyticsData(targetYear, targetTeam, currentUser) {
     const ss = getDatabase();
     const empTeamMap = getEmployeeTeamMap(ss);
     const logSheet = ss.getSheetByName('Attendance_Logs');
-    const logData = logSheet ? logSheet.getDataRange().getValues() : [];
+    const lastRow = logSheet ? logSheet.getLastRow() : 0;
+    const lastCol = logSheet ? Math.min(Math.max(logSheet.getLastColumn(), 10), 11) : 0;
+    const logData = lastRow > 0 ? logSheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
 
     const monthlyTrend = Array(12).fill(0).map(() => ({ normal: 0, late: 0, totalHours: 0 }));
     const teamStatsMap = {};
@@ -1257,12 +1326,14 @@ function getAllMembersWithTeams(currentUser, skipSync) {
     const sheet = ss.getSheetByName('vj mc all');
     if (!sheet) return { success: false, members: [], message: 'ไม่พบชีต vj mc all ในฐานข้อมูล และซิงค์ไฟล์ต้นฉบับไม่สำเร็จ: ' + (syncResult.message || 'ไม่ทราบสาเหตุ') };
 
+    ensureEmployeeIds_(sheet);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) {
       return { success: true, members: [], syncSuccess: !!syncResult.success, message: syncResult.success ? 'ซิงค์สำเร็จแต่ไม่พบแถวพนักงานในชีตต้นฉบับ' : (syncResult.message || 'ไม่พบข้อมูลพนักงาน') };
     }
 
     const headers = data[0].map(h => String(h).trim().toUpperCase());
+    const employeeIdIdx = headers.indexOf('EMPLOYEE ID');
     const nameIdx = headers.indexOf('NAME') !== -1 ? headers.indexOf('NAME') : 0;
     const stgeIdx = headers.indexOf('STGE NAME') !== -1 ? headers.indexOf('STGE NAME') : 1;
     const teamIdx = headers.indexOf('TEAM') !== -1 ? headers.indexOf('TEAM') : 2;
@@ -1283,6 +1354,7 @@ function getAllMembersWithTeams(currentUser, skipSync) {
       members.push({
         fullName: data[i][nameIdx] || stge,
         stgeName: stge,
+        employeeId: employeeIdIdx >= 0 ? String(data[i][employeeIdIdx] || '') : '',
         team: data[i][teamIdx] || 'DEFAULT',
         role: roleIdx !== -1 && data[i][roleIdx] ? String(data[i][roleIdx]).trim() : 'Employee',
         workStart: startIdx !== -1 && data[i][startIdx] ? formatDateString(data[i][startIdx]) : '',
@@ -1342,6 +1414,8 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
       } catch (e) {}
     }
 
+    ensureEmployeeIds_(sheet);
+    const employeeIdColumn = ensureColumnHeader(sheet, 'EMPLOYEE ID') + 1;
     const data = sheet.getDataRange().getValues();
     let rowIndex = -1;
 
@@ -1375,8 +1449,23 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
       idTikTok: 8,          // Column H
       shift: 9,             // Column I
       status: 12,           // Column L
-      employmentStatus: 13  // Column M
+      employmentStatus: 13, // Column M
+      employeeId: employeeIdColumn
     };
+    const oldRow = data[rowIndex - 1] || [];
+    const oldEmployeeId = String(oldRow[employeeIdColumn - 1] || '').trim();
+    const employeeRole = memberObj.role || oldRow[3] || 'Employee';
+    let employeeId = String(memberObj.employeeId || '').trim() || oldEmployeeId;
+    if (!employeeId || (employeeId === oldEmployeeId && !isValidEmployeeId_(employeeId, employeeRole))) {
+      employeeId = reserveEmployeeId_(sheet, employeeRole, memberObj.team || oldRow[2] || 'DEFAULT', rowIndex);
+    } else if (!isValidEmployeeId_(employeeId, employeeRole)) {
+      return { success: false, message: 'รหัสพนักงานต้องอยู่ในรูปแบบ ' + employeeIdPrefix_(employeeRole) + '-ตัวเลข เช่น ' + employeeIdPrefix_(employeeRole) + '-0001' };
+    }
+    const duplicateEmployeeId = data.some(function(row, index) {
+      return index !== rowIndex - 1 && String(row[employeeIdColumn - 1] || '').trim().toLowerCase() === employeeId.toLowerCase();
+    });
+    if (duplicateEmployeeId) return { success: false, message: 'รหัสพนักงานนี้ถูกใช้แล้ว กรุณาระบุรหัสอื่น' };
+    memberObj.employeeId = employeeId;
 
     // บันทึกเฉพาะคอลัมน์ที่มีข้อมูลส่งมาเท่านั้น (หากไม่มีค่าให้ข้าม)
     Object.keys(memberObj).forEach(function(key) {
@@ -1402,10 +1491,10 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
             }
           }
           if (srcRowIndex === -1) srcRowIndex = sourceSheet.getLastRow() + 1;
-
+          const sourceColMapping = Object.assign({}, colMapping, { employeeId: ensureColumnHeader(sourceSheet, 'EMPLOYEE ID') + 1 });
           Object.keys(memberObj).forEach(function(key) {
-            if (colMapping[key] !== undefined && memberObj[key] !== null && String(memberObj[key]).trim() !== '') {
-              sourceSheet.getRange(srcRowIndex, colMapping[key]).setValue(String(memberObj[key]).trim());
+            if (sourceColMapping[key] !== undefined && memberObj[key] !== null && String(memberObj[key]).trim() !== '') {
+              sourceSheet.getRange(srcRowIndex, sourceColMapping[key]).setValue(String(memberObj[key]).trim());
             }
           });
         }
@@ -1417,7 +1506,8 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
 
     return { 
       success: true, 
-      message: 'บันทึกข้อมูลพนักงาน ' + stgeName + ' เรียบร้อยแล้ว' 
+      message: 'บันทึกข้อมูลพนักงาน ' + stgeName + ' เรียบร้อยแล้ว (' + employeeId + ')',
+      employeeId: employeeId
     };
 
   } catch (err) {
@@ -2470,7 +2560,8 @@ function formatDateOrTime(val) {
 /**
  * ดึงรายการตำแหน่ง/บทบาทพนักงานทั้งหมดที่บันทึกไว้ในระบบ
  */
-function getPositionsList() {
+function getPositionsList(currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
   try {
     const prop = PropertiesService.getScriptProperties();
     let list = [];
@@ -2516,4 +2607,3 @@ function savePositionsList(positionsArray, currentUser, clientIp) {
     return { success: false, message: 'เกิดข้อผิดพลาดในการบันทึกตำแหน่ง: ' + e.toString() };
   }
 }
-
