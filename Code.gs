@@ -3972,3 +3972,88 @@ function notifyCorrectionRequested_(info) {
     ]);
   } catch (e) {}
 }
+
+/**
+ * ============================================================================
+ * Admin "to do today": pending requests in one list, import freshness,
+ * missing clock-outs on the last imported day, backup health, and approving
+ * several requests at once.
+ * ============================================================================
+ */
+function getAdminTodo(currentUser) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  try {
+    return cachedResult_('adminTodo', [todayKey_()], function() {
+      const ss = getDatabase();
+      const items = [];
+      readLeaves_(ss).filter(l => l.status === 'Pending').forEach(function(l) {
+        items.push({ kind: 'LEAVE', id: l.leaveId, stgeName: l.stgeName, team: l.team, date: l.startDate,
+          title: l.typeLabel + ' ' + l.days + ' วัน', detail: l.startDate + (l.endDate !== l.startDate ? ' ถึง ' + l.endDate : '') + (l.reason ? ' · ' + l.reason : ''), requestedAt: l.requestedAt });
+      });
+      readCorrections_(ss).filter(c => c.status === 'Pending').forEach(function(c) {
+        const show = v => (v ? v.slice(0, 5) : 'ไม่เปลี่ยน');
+        items.push({ kind: 'CORRECTION', id: c.correctionId, stgeName: c.stgeName, team: c.team, date: c.date,
+          title: 'ขอแก้เวลา', detail: c.date + ' · เข้า ' + show(c.timeIn) + ' · ออก ' + show(c.timeOut) + (c.reason ? ' · ' + c.reason : ''), requestedAt: c.requestedAt });
+      });
+      const otSheet = ss.getSheetByName('Overtime_Logs');
+      if (otSheet && otSheet.getLastRow() > 1) {
+        otSheet.getDataRange().getValues().slice(1).forEach(function(r) {
+          if (String(r[9] || '') !== 'Pending') return;
+          const date = attendanceDateKey_(r[1]);
+          items.push({ kind: 'OT', id: String(r[0] || ''), stgeName: String(r[2] || ''), team: String(r[3] || ''), date: date,
+            title: 'OT ' + (parseFloat(r[7]) || 0) + ' ชม.', detail: date + ' · ' + formatDateOrTime(r[4]).slice(0, 5) + '–' + formatDateOrTime(r[5]).slice(0, 5) + (r[8] ? ' · ' + r[8] : ''), requestedAt: formatDateString(r[11]) });
+        });
+      }
+      items.sort((a, b) => String(a.requestedAt).localeCompare(String(b.requestedAt)));
+
+      const logs = readAttendanceRows_(ss);
+      let lastScanDate = '';
+      for (let i = 1; i < logs.length; i++) { const d = attendanceDateKey_(logs[i][2]); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d > lastScanDate) lastScanDate = d; }
+      const missingOut = [];
+      if (lastScanDate) {
+        for (let i = 1; i < logs.length; i++) {
+          if (attendanceDateKey_(logs[i][2]) !== lastScanDate) continue;
+          const out = normalizeImportTime_(formatDateOrTime(logs[i][4])) || '-';
+          if (out === '-') missingOut.push({ stgeName: String(logs[i][1] || ''), team: String(logs[i][10] || ''), timeIn: formatDateOrTime(logs[i][3]).slice(0, 5) });
+        }
+      }
+      const props = PropertiesService.getScriptProperties();
+      const today = todayKey_();
+      const daysSinceScan = lastScanDate ? Math.round((dateFromKey_(today) - dateFromKey_(lastScanDate)) / 86400000) : null;
+      return {
+        success: true,
+        items: items.slice(0, 200),
+        counts: { leave: items.filter(i => i.kind === 'LEAVE').length, correction: items.filter(i => i.kind === 'CORRECTION').length, ot: items.filter(i => i.kind === 'OT').length },
+        lastScanDate: lastScanDate, daysSinceScan: daysSinceScan,
+        missingOut: missingOut.slice(0, 100),
+        lastBackupAt: props.getProperty('LAST_BACKUP_AT') || '', lastBackupError: props.getProperty('LAST_BACKUP_ERROR') || ''
+      };
+    });
+  } catch (e) {
+    return { success: false, message: 'โหลดรายการไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  }
+}
+
+// items: [{ kind: 'LEAVE' | 'CORRECTION' | 'OT', id }]; at most 50 per call.
+function reviewRequestsBulk(items, decision, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  if (decision !== 'Approved' && decision !== 'Rejected') return { success: false, message: 'ผลการพิจารณาไม่ถูกต้อง' };
+  if (!Array.isArray(items) || !items.length || items.length > 50) return { success: false, message: 'เลือกได้ครั้งละ 1–50 รายการ' };
+  const results = items.map(function(item) {
+    const kind = String(item && item.kind || ''), id = String(item && item.id || '');
+    let res;
+    try {
+      if (kind === 'LEAVE') res = reviewLeaveRequest(id, decision, '', currentUser, clientIp);
+      else if (kind === 'CORRECTION') res = reviewTimeCorrection(id, decision, '', currentUser, clientIp);
+      else if (kind === 'OT') res = updateOvertimeStatus(id, decision, currentUser, clientIp);
+      else res = { success: false, message: 'ประเภทไม่ถูกต้อง' };
+    } catch (e) { res = { success: false, message: String(e && e.message ? e.message : e) }; }
+    return { kind: kind, id: id, success: !!(res && res.success), message: res && res.message };
+  });
+  const ok = results.filter(r => r.success).length;
+  const failed = results.filter(r => !r.success);
+  return { success: ok > 0, done: ok, failed: failed,
+    message: (decision === 'Approved' ? 'อนุมัติ' : 'ไม่อนุมัติ') + 'แล้ว ' + ok + ' รายการ' + (failed.length ? ' · ไม่สำเร็จ ' + failed.length + ' รายการ: ' + failed.slice(0, 3).map(f => f.id + ' (' + f.message + ')').join(', ') : '') };
+}

@@ -1015,6 +1015,26 @@
 
       <!-- 2. ADMIN: ANALYTICS & CHARTS DASHBOARD -->
       <section id="view-admin-analytics" class="d-none">
+        <div class="card card-custom p-3 p-md-4 mb-4" id="adminTodoCard">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h5 class="fw-bold mb-1"><i class="fa-solid fa-list-check me-2"></i>สิ่งที่ต้องทำวันนี้</h5>
+              <p class="text-muted small mb-0" id="todoSummary">กำลังโหลด...</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnRefreshTodo" title="โหลดใหม่"><i class="fa-solid fa-rotate"></i></button>
+              <button type="button" class="btn btn-outline-danger btn-sm" id="btnTodoReject" disabled>ไม่อนุมัติที่เลือก</button>
+              <button type="button" class="btn btn-success btn-sm" id="btnTodoApprove" disabled><i class="fa-solid fa-check me-1"></i>อนุมัติที่เลือก</button>
+            </div>
+          </div>
+          <div class="row g-3 mb-2" id="todoStatus"></div>
+          <div class="table-responsive" style="max-height: 360px">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead><tr><th style="width:36px"><input type="checkbox" class="form-check-input" id="todoCheckAll" aria-label="เลือกทั้งหมด"></th><th>ประเภท</th><th>พนักงาน</th><th>รายละเอียด</th></tr></thead>
+              <tbody id="todoTableBody"><tr><td colspan="4" class="text-center text-muted py-3">กำลังโหลด...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
         <div class="card card-custom p-3 p-md-4 mb-4">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
@@ -2301,7 +2321,7 @@
           getOvertimeLogs: 1, getMyOvertimeLogs: 1, getOvertimeTeamOptions: 1, getPositionsList: 1,
           getEmployeeAttendance: 1, getMemberProfileDetails: 1, getLeaveOptions: 1, getHolidays: 1,
           getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1,
-          getTimeCorrections: 1, getMyTimeCorrections: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1
+          getTimeCorrections: 1, getMyTimeCorrections: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
         };
         const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1 };
         const store = {};
@@ -3424,6 +3444,7 @@
             currentUser = res.user;
             setupUserProfileUI();
             showView('view-admin-analytics');
+            loadAdminTodo();
             loadAnalyticsDashboard();
             showLoginSuccessNotice('สิทธิ์การใช้งาน: ' + currentUser.role);
           } else {
@@ -5590,6 +5611,7 @@ function handleAddMemberToTeam(e) {
         }, 30);
       } else if (tabName === 'admin-analytics') {
         showView('view-admin-analytics');
+        loadAdminTodo();
         loadAnalyticsDashboard();
       } else if (tabName === 'admin-upload') {
         showView('view-admin-upload');
@@ -6969,6 +6991,80 @@ function handleSavePositions() {
         });
       });
     }
+
+    /* ---------- Admin: to do today ---------- */
+    let adminTodoCache = null;
+    const TODO_KIND_LABELS = { LEAVE: 'วันลา', CORRECTION: 'แก้เวลา', OT: 'OT' };
+
+    function loadAdminTodo() {
+      if (!currentUser || currentUser.userType !== 'Admin') return;
+      google.script.run.withSuccessHandler(function(res) {
+        adminTodoCache = res && res.success ? res : null;
+        renderAdminTodo();
+      }).withFailureHandler(function() {
+        $('#todoSummary').text('โหลดรายการไม่สำเร็จ กดปุ่มโหลดใหม่');
+      }).getAdminTodo(currentUser);
+    }
+
+    function renderAdminTodo() {
+      const res = adminTodoCache;
+      const $body = $('#todoTableBody').empty();
+      $('#todoCheckAll').prop('checked', false);
+      updateTodoButtons();
+      if (!res) { $('#todoSummary').text('โหลดรายการไม่สำเร็จ'); $body.append('\x3Ctr>\x3Ctd colspan="4" class="text-center text-muted py-3">-\x3C/td>\x3C/tr>'); return; }
+      const total = res.items.length;
+      $('#todoSummary').text(total ? 'รออนุมัติ ' + total + ' รายการ (ลา ' + res.counts.leave + ' · แก้เวลา ' + res.counts.correction + ' · OT ' + res.counts.ot + ')' : 'ไม่มีคำขอค้างอนุมัติ');
+      const scanText = res.lastScanDate ? res.lastScanDate + (res.daysSinceScan > 1 ? ' (' + res.daysSinceScan + ' วันก่อน)' : '') : 'ยังไม่มี';
+      const scanWarn = res.daysSinceScan == null || res.daysSinceScan > 2;
+      const backupText = res.lastBackupError ? 'ผิดพลาด' : (res.lastBackupAt || 'ยังไม่เคยสำรอง');
+      const tile = function(label, value, warn, note) {
+        return '\x3Cdiv class="col-12 col-md-4">\x3Cdiv class="border rounded p-3 h-100">\x3Cdiv class="small text-muted">' + escapeHtml(label) + '\x3C/div>\x3Cdiv class="fs-6 ' + (warn ? 'text-warning' : '') + '">' + escapeHtml(value) + '\x3C/div>' + (note ? '\x3Cdiv class="small text-muted">' + escapeHtml(note) + '\x3C/div>' : '') + '\x3C/div>\x3C/div>';
+      };
+      const missing = res.missingOut || [];
+      $('#todoStatus').html(
+        tile('นำเข้าไฟล์สแกนล่าสุด', scanText, scanWarn, scanWarn ? 'ควรนำเข้าไฟล์ล่าสุด' : '') +
+        tile('ไม่มีเวลาออก (วันที่นำเข้าล่าสุด)', missing.length + ' คน', missing.length > 0, missing.slice(0, 4).map(function(m) { return m.stgeName; }).join(', ') + (missing.length > 4 ? ' ...' : '')) +
+        tile('สำรองข้อมูลล่าสุด', backupText, !!res.lastBackupError || !res.lastBackupAt, res.lastBackupError ? res.lastBackupError.slice(0, 80) : ''));
+      if (!total) { $body.append('\x3Ctr>\x3Ctd colspan="4" class="text-center text-muted py-3">เรียบร้อย ไม่มีงานค้าง\x3C/td>\x3C/tr>'); return; }
+      res.items.forEach(function(item, index) {
+        $body.append('\x3Ctr>\x3Ctd>\x3Cinput type="checkbox" class="form-check-input todo-check" data-index="' + index + '" aria-label="เลือก">\x3C/td>' +
+          '\x3Ctd>\x3Cspan class="badge bg-light">' + escapeHtml(TODO_KIND_LABELS[item.kind] || item.kind) + '\x3C/span>\x3C/td>' +
+          '\x3Ctd>\x3Cstrong>' + escapeHtml(item.stgeName) + '\x3C/strong>\x3Cdiv class="small text-muted">' + escapeHtml(item.team) + '\x3C/div>\x3C/td>' +
+          '\x3Ctd>\x3Cdiv>' + escapeHtml(item.title) + '\x3C/div>\x3Cdiv class="small text-muted">' + escapeHtml(item.detail) + '\x3C/div>\x3C/td>\x3C/tr>');
+      });
+    }
+
+    function selectedTodoItems() {
+      if (!adminTodoCache) return [];
+      return $('.todo-check:checked').map(function() { const item = adminTodoCache.items[Number($(this).data('index'))]; return item ? { kind: item.kind, id: item.id } : null; }).get().filter(Boolean);
+    }
+
+    function updateTodoButtons() {
+      const count = $('.todo-check:checked').length;
+      $('#btnTodoApprove').prop('disabled', !count).html('\x3Ci class="fa-solid fa-check me-1">\x3C/i>อนุมัติที่เลือก' + (count ? ' (' + count + ')' : ''));
+      $('#btnTodoReject').prop('disabled', !count);
+    }
+
+    function reviewSelectedTodo(decision) {
+      const items = selectedTodoItems();
+      if (!items.length) return;
+      const verb = decision === 'Approved' ? 'อนุมัติ' : 'ไม่อนุมัติ';
+      showModalConfirm(verb + ' ' + items.length + ' รายการ?', 'ระบบจะ' + verb + 'คำขอที่เลือกทั้งหมด', function() {
+        callServer('reviewRequestsBulk', [items.slice(0, 50), decision, currentUser, clientIp], function(res) {
+          showModalAlert(res && res.success ? 'เรียบร้อย' : 'ดำเนินการไม่สำเร็จ', (res && res.message) || '', res && res.success && !(res.failed || []).length ? 'success' : 'warning');
+          loadAdminTodo();
+          if (typeof updateLeavePendingBadge === 'function') updateLeavePendingBadge();
+        }, 'กำลัง' + verb + '...');
+      });
+    }
+
+    $(document).ready(function() {
+      $(document).on('change', '.todo-check', updateTodoButtons);
+      $('#todoCheckAll').on('change', function() { $('.todo-check').prop('checked', this.checked); updateTodoButtons(); });
+      $('#btnRefreshTodo').on('click', loadAdminTodo);
+      $('#btnTodoApprove').on('click', function() { reviewSelectedTodo('Approved'); });
+      $('#btnTodoReject').on('click', function() { reviewSelectedTodo('Rejected'); });
+    });
 
     function updateLeavePendingBadge() {
       if (!currentUser || currentUser.userType !== 'Admin') return;
