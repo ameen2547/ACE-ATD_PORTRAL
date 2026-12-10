@@ -1922,8 +1922,8 @@
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <script>
@@ -2273,6 +2273,10 @@
         .getEmployeeLoginNameOptions();
     }
 
+    // Login list values are "Stage Name|||Team" so people who share a Stage Name in
+    // different teams sign in to their own account. Typed names have no team part.
+    const EMP_LOGIN_TEAM_SEPARATOR = '|||';
+
     function setupEmployeeLoginNameSelect(candidates) {
       const $select = $('#selectEmpName');
       $select.empty().append(new Option('', '', false, false));
@@ -2281,7 +2285,8 @@
         if (!stageName) return;
         const details = [item.position, item.team].map(value => String(value || '').trim()).filter(Boolean);
         const label = stageName + (details.length ? ' · ' + details.join(' · ') : '');
-        $select.append(new Option(label, stageName, false, false));
+        const team = String(item.team || '').trim();
+        $select.append(new Option(label, team ? stageName + EMP_LOGIN_TEAM_SEPARATOR + team : stageName, false, false));
       });
       if (!$select.hasClass('select2-hidden-accessible')) {
         $select.select2({
@@ -2894,7 +2899,10 @@
 
     function handleEmpLogin(e) {
       e.preventDefault();
-      const stgeName = $('#selectEmpName').val();
+      const loginValue = String($('#selectEmpName').val() || '');
+      const separatorAt = loginValue.lastIndexOf(EMP_LOGIN_TEAM_SEPARATOR);
+      const stgeName = separatorAt >= 0 ? loginValue.slice(0, separatorAt) : loginValue;
+      const loginTeam = separatorAt >= 0 ? loginValue.slice(separatorAt + EMP_LOGIN_TEAM_SEPARATOR.length) : '';
       const pass = $('#inputEmpPass').val();
 
       if (!stgeName) {
@@ -2917,7 +2925,7 @@
             showModalAlert('เข้าสู่ระบบไม่ได้', res.message, 'error');
           }
         })
-        .loginEmployee(stgeName, pass, clientIp);
+        .loginEmployee(stgeName, pass, clientIp, loginTeam);
     }
 
     function updatePasswordCheck(passwordSelector, confirmSelector, messageSelector, allowEmpty) {
@@ -3996,7 +4004,7 @@ function exportReportsToExcel() {
       });
     }
 
-    function openEmployeeProfileModal(stgeName) {
+    function openEmployeeProfileModal(stgeName, team, employeeId) {
       showModalLoading('กำลังดึงข้อมูลโปรไฟล์พนักงาน...');
       google.script.run
         .withSuccessHandler(function(res) {
@@ -4049,7 +4057,7 @@ function exportReportsToExcel() {
             showModalAlert('ข้อผิดพลาด', res.message, 'error');
           }
         })
-        .getMemberProfileDetails(stgeName, currentUser);
+        .getMemberProfileDetails(stgeName, currentUser, team || '', employeeId || '');
     }
 
     function renderPositionBadges() {
@@ -4318,22 +4326,23 @@ function renderMembersListTable() {
 
     let deleteBtnHtml = isSuperAdmin ? '\x3Cbutton class="btn btn-sm btn-outline-danger btn-delete-member" data-stge="' + escapeHtml(m.stgeName) + '" data-team="' + escapeHtml(m.team || '') + '" data-role="' + escapeHtml(m.role || m.position || '') + '" title="ลบพนักงานตามชื่อ ทีม และตำแหน่ง">\x3Ci class="fa-solid fa-trash me-1">\x3C/i> ลบ\x3C/button>' : '';
 
+    const memberAttrs = ' data-stge="' + escapeHtml(m.stgeName) + '" data-team="' + escapeHtml(m.team || '') + '" data-empid="' + escapeHtml(m.employeeId || '') + '"';
     tableRowsHtml +=
       '\x3Ctr>' +
-        '\x3Ctd>\x3Cinput type="checkbox" class="form-check-input chk-member-item" value="' + escapeHtml(m.stgeName) + '">\x3C/td>' +
-        '\x3Ctd>\x3Cimg src="' + avatarUrl + '" class="avatar-sm open-emp-modal" data-stge="' + escapeHtml(m.stgeName) + '" title="คลิกดูโปรไฟล์">\x3C/td>' +
-        '\x3Ctd>\x3Cspan class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(m.stgeName) + '">' + escapeHtml(m.stgeName) + '\x3C/span>\x3C/td>' +
+        '\x3Ctd>\x3Cinput type="checkbox" class="form-check-input chk-member-item" value="' + escapeHtml(m.stgeName) + '"' + memberAttrs + '>\x3C/td>' +
+        '\x3Ctd>\x3Cimg src="' + avatarUrl + '" class="avatar-sm open-emp-modal"' + memberAttrs + ' title="คลิกดูโปรไฟล์">\x3C/td>' +
+        '\x3Ctd>\x3Cspan class="clickable-stge open-emp-modal"' + memberAttrs + '>' + escapeHtml(m.stgeName) + '\x3C/span>\x3C/td>' +
         '\x3Ctd>\x3Ccode class="text-primary fw-bold">' + escapeHtml(m.employeeId || '-') + '\x3C/code>\x3C/td>' +
         '\x3Ctd>' + escapeHtml(m.fullName || m.name || '-') + '\x3C/td>' +
         '\x3Ctd>\x3Cspan class="badge bg-light text-dark border">' + escapeHtml(m.role || m.position || 'พนักงาน') + '\x3C/span>\x3C/td>' +
-        '\x3Ctd>\x3Cselect class="form-select form-select-sm select-single-team" data-stge="' + escapeHtml(m.stgeName) + '">' + optionsHtml + '\x3C/select>\x3C/td>' +
+        '\x3Ctd>\x3Cselect class="form-select form-select-sm select-single-team"' + memberAttrs + '>' + optionsHtml + '\x3C/select>\x3C/td>' +
         '\x3Ctd>\x3Csmall class="text-muted">' + escapeHtml(m.idTikTok || '-') + '\x3C/small>\x3C/td>' +
         '\x3Ctd>' + empBadge + '\x3C/td>' +
         '\x3Ctd>' + accBadge + '\x3C/td>' +
         '\x3Ctd class="text-center">' +
           '\x3Cdiv class="btn-group btn-group-sm" role="group">' +
-            '\x3Cbutton class="btn btn-sm ' + empBtnClass + ' btn-toggle-empstatus me-1" data-stge="' + escapeHtml(m.stgeName) + '" data-status="' + (isResigned ? 'Active' : 'Resigned') + '">' + empBtnText + '\x3C/button>' +
-            '\x3Cbutton class="btn btn-sm btn-outline-primary btn-edit-member me-1" data-stge="' + escapeHtml(m.stgeName) + '">\x3Ci class="fa-solid fa-pen-to-square me-1">\x3C/i> แก้ไข\x3C/button>' +
+            '\x3Cbutton class="btn btn-sm ' + empBtnClass + ' btn-toggle-empstatus me-1"' + memberAttrs + ' data-status="' + (isResigned ? 'Active' : 'Resigned') + '">' + empBtnText + '\x3C/button>' +
+            '\x3Cbutton class="btn btn-sm btn-outline-primary btn-edit-member me-1"' + memberAttrs + '>\x3Ci class="fa-solid fa-pen-to-square me-1">\x3C/i> แก้ไข\x3C/button>' +
             deleteBtnHtml +
           '\x3C/div>' +
         '\x3C/td>' +
@@ -4341,10 +4350,10 @@ function renderMembersListTable() {
   });
 
   tbody.html(tableRowsHtml);
-  $('.open-emp-modal').on('click', function() { openEmployeeProfileModal($(this).data('stge')); });
-  $('.select-single-team').on('change', function() { handleSingleTeamChange($(this).data('stge'), $(this).val()); });
-  $('.btn-toggle-empstatus').on('click', function() { handleToggleEmpStatus($(this).data('stge'), $(this).data('status')); });
-  $('.btn-edit-member').on('click', function() { openEditMemberModal($(this).data('stge')); });
+  $('.open-emp-modal').on('click', function() { openEmployeeProfileModal(String($(this).data('stge')), String($(this).data('team') || ''), String($(this).data('empid') || '')); });
+  $('.select-single-team').on('change', function() { handleSingleTeamChange(memberIdentityFrom($(this)), $(this).val()); });
+  $('.btn-toggle-empstatus').on('click', function() { handleToggleEmpStatus(memberIdentityFrom($(this)), $(this).data('status')); });
+  $('.btn-edit-member').on('click', function() { openEditMemberModal(String($(this).data('stge')), String($(this).data('empid') || ''), String($(this).data('team') || '')); });
   $('.btn-delete-member').on('click', function() { handleDeleteMember($(this).data('stge'), $(this).data('team'), $(this).data('role')); });
   $('.chk-member-item').on('change', updateSelectedCount);
 }
@@ -4453,7 +4462,11 @@ function downloadEmployeeRosterCsv() {
       $('#selectedMembersCount').text('เลือกแล้ว ' + cnt + ' คน');
     }
 
-    function handleSingleTeamChange(stgeName, newTeam) {
+    function memberIdentityFrom($el) {
+      return { stgeName: String($el.data('stge')), team: String($el.data('team') || ''), employeeId: String($el.data('empid') || '') };
+    }
+
+    function handleSingleTeamChange(member, newTeam) {
       showModalLoading('กำลังเปลี่ยนทีมพนักงาน...');
       google.script.run
         .withSuccessHandler(function(res) {
@@ -4461,12 +4474,12 @@ function downloadEmployeeRosterCsv() {
           if (res.success) { showModalAlert('สำเร็จ', res.message, 'success'); }
           else { showModalAlert('ข้อผิดพลาด', res.message, 'error'); loadMembersList(); }
         })
-        .updateMembersTeamBulk([stgeName], newTeam, currentUser, clientIp);
+        .updateMembersTeamBulk([member], newTeam, currentUser, clientIp);
     }
 
     function handleBulkTeamChange() {
       const selected = [];
-      $('.chk-member-item:checked').each(function() { selected.push($(this).val()); });
+      $('.chk-member-item:checked').each(function() { selected.push(memberIdentityFrom($(this))); });
 
       if (selected.length === 0) {
         showModalAlert('กรุณาเลือกพนักงาน', 'โปรดเลือกพนักงานอย่างน้อย 1 คนที่ต้องการย้ายทีม', 'warning');
@@ -4490,7 +4503,8 @@ function downloadEmployeeRosterCsv() {
       });
     }
 
-    function handleToggleEmpStatus(stgeName, newStatus) {
+    function handleToggleEmpStatus(member, newStatus) {
+      const stgeName = member.stgeName;
       const actionText = newStatus === 'Resigned' ? 'ปรับเป็นพ้นสภาพ (จะไม่สามารถเข้าสู่ระบบได้)' : 'เปิดสิทธิ์เข้าระบบ (ทำงานอยู่)';
       showModalConfirm('ยืนยันเปลี่ยนสถานะ?', 'คุณต้องการ ' + actionText + ' ของ ' + stgeName + ' ใช่หรือไม่?', function() {
         showModalLoading('กำลังปรับสถานะการทำงาน...');
@@ -4504,7 +4518,7 @@ function downloadEmployeeRosterCsv() {
               showModalAlert('ข้อผิดพลาด', res.message, 'error');
             }
           })
-          .toggleEmploymentStatus(stgeName, newStatus, currentUser, clientIp);
+          .toggleEmploymentStatus(stgeName, newStatus, currentUser, clientIp, member.team, member.employeeId);
       });
     }
 
@@ -4527,6 +4541,7 @@ function downloadEmployeeRosterCsv() {
     }
 
     function openAddMemberModal() {
+      editingMemberOriginal = null;
       $('#modalMemberTitle').html('\x3Ci class="fa-solid fa-user-plus me-2">\x3C/i>เพิ่มพนักงานใหม่');
       $('#newMemberStgeName').val('').prop('readonly', false);
       $('#newMemberEmployeeId').val('').prop('readonly', true);
@@ -4547,10 +4562,17 @@ function downloadEmployeeRosterCsv() {
       $('#addMemberModal').modal('show');
     }
 
-function openEditMemberModal(stgeName) {
-  // ใส่ String() ครอบตัวแประก่อนเปรียบเทียบค่า
-  const member = allMembersCache.find(m => String(m.stgeName || '').toLowerCase() === String(stgeName || '').toLowerCase());
+// The member being edited (original Employee ID and team), sent with the save so the
+// server updates that exact person even if another team uses the same Stage Name.
+let editingMemberOriginal = null;
+
+function openEditMemberModal(stgeName, employeeId, team) {
+  const sameName = m => String(m.stgeName || '').toLowerCase() === String(stgeName || '').toLowerCase();
+  const member = (employeeId && allMembersCache.find(m => String(m.employeeId || '') === employeeId))
+    || allMembersCache.find(m => sameName(m) && (!team || String(m.team || '') === team))
+    || allMembersCache.find(sameName);
   if (!member) return;
+  editingMemberOriginal = { employeeId: String(member.employeeId || ''), team: String(member.team || '') };
 
   $('#modalMemberTitle').text('แก้ไขข้อมูลพนักงาน: ' + member.stgeName);
   $('#newMemberStgeName').val(member.stgeName).prop('readonly', true);
@@ -4637,6 +4659,11 @@ function handleAddMemberToTeam(e) {
       memberObj[f.key] = String(val).trim();
     }
   });
+
+  if (editingMemberOriginal) {
+    memberObj.originalEmployeeId = editingMemberOriginal.employeeId;
+    memberObj.originalTeam = editingMemberOriginal.team;
+  }
 
   // แสดง Modal สถานะกำลังบันทึกข้อมูล
   showModalLoading('กำลังบันทึกข้อมูลพนักงานเข้าสู่ระบบ... กรุณารอสักครู่');

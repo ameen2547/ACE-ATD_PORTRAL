@@ -196,16 +196,160 @@ function assignEmployeeIdsToRows_(rows) {
   for (let r = 1; r < rows.length; r++) { if (String(rows[r][idIndex] || '').trim() || (nameIndex >= 0 && !String(rows[r][nameIndex] || '').trim())) continue; const prefix = employeeIdPrefix_(roleIndex >= 0 ? rows[r][roleIndex] : ''); counters[prefix] = (counters[prefix] || 0) + 1; rows[r][idIndex] = prefix + '-' + String(counters[prefix]).padStart(4, '0'); changed = true; }
   return { idIndex: idIndex, changed: changed };
 }
+// Fill in missing employee IDs. Reads first and only takes the lock when something
+// must be written, and never waits long for it: the roster sync assigns IDs anyway,
+// so a busy lock (import or sync running) must not block the caller.
 function ensureEmployeeIds_(sheet) {
   if (!sheet) return false;
-  const lock = LockService.getScriptLock(); lock.waitLock(10000);
-  try { const rows = sheet.getDataRange().getValues(); if (!rows.length) return false; const result = assignEmployeeIdsToRows_(rows); sheet.getRange(1, result.idIndex + 1).setValue('EMPLOYEE ID'); if (rows.length > 1) sheet.getRange(2, result.idIndex + 1, rows.length - 1, 1).setValues(rows.slice(1).map(row => [row[result.idIndex] || ''])); return result.changed; }
+  const preview = sheet.getDataRange().getValues();
+  if (!preview.length) return false;
+  const previewHeaders = preview[0].map(value => String(value == null ? '' : value).trim());
+  if (!assignEmployeeIdsToRows_(preview).changed && findRosterHeaderIndex_(previewHeaders, ['EMPLOYEE ID']) >= 0) return false;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return false;
+  try { const rows = sheet.getDataRange().getValues(); if (!rows.length) return false; const result = assignEmployeeIdsToRows_(rows); if (!result.changed && String(rows[0][result.idIndex] || '') === 'EMPLOYEE ID') return false; sheet.getRange(1, result.idIndex + 1).setValue('EMPLOYEE ID'); if (rows.length > 1) sheet.getRange(2, result.idIndex + 1, rows.length - 1, 1).setValues(rows.slice(1).map(row => [row[result.idIndex] || ''])); return result.changed; }
   finally { lock.releaseLock(); }
 }
-function reserveEmployeeId_(sheet, role, team, rowIndex) {
-  const lock = LockService.getScriptLock(); lock.waitLock(10000);
-  try { const idIndex = ensureColumnHeader(sheet, 'EMPLOYEE ID'), rows = sheet.getDataRange().getValues(), prefix = employeeIdPrefix_(role); let max = 0; for (let r = 1; r < rows.length; r++) { const id = String(rows[r][idIndex] || '').trim(), marker = prefix + '-'; if (!id.toUpperCase().startsWith(marker.toUpperCase())) continue; const suffix = id.slice(marker.length); if (/^\d+$/.test(suffix)) max = Math.max(max, Number(suffix)); } const id = prefix + '-' + String(max + 1).padStart(4, '0'); sheet.getRange(rowIndex, idIndex + 1).setValue(id); return id; }
-  finally { lock.releaseLock(); }
+// Next free ID for a role prefix, from rows already read (caller holds the script lock).
+function nextEmployeeId_(rows, role) {
+  const idIndex = rows && rows.length ? rosterFieldIndexes_(rows[0]).employeeId : -1;
+  const prefix = employeeIdPrefix_(role), marker = (prefix + '-').toUpperCase();
+  let max = 0;
+  for (let r = 1; idIndex >= 0 && r < rows.length; r++) {
+    const id = String(rows[r][idIndex] || '').trim();
+    if (!id.toUpperCase().startsWith(marker)) continue;
+    const suffix = id.slice(marker.length);
+    if (/^\d+$/.test(suffix)) max = Math.max(max, Number(suffix));
+  }
+  return prefix + '-' + String(max + 1).padStart(4, '0');
+}
+
+// ---------------------------------------------------------------------------
+// Roster member identity and writes
+// The same Stage Name can exist in several teams, so a member is identified by
+// Employee ID first, then Stage Name + team (+ role), and by Stage Name alone
+// only when that name is unique.
+// ---------------------------------------------------------------------------
+const ROSTER_FIELD_ALIASES_ = {
+  fullName: ['NAME', 'FULL NAME', 'EMPLOYEE NAME', 'STAFF NAME', 'ชื่อ', 'ชื่อพนักงาน', 'ชื่อ-สกุล'],
+  stgeName: ['STGE NAME', 'STAGE NAME', 'STAGE', 'STGE', 'NICKNAME', 'ชื่อเวที', 'ชื่อสเตจ', 'ชื่อเล่น'],
+  team: ['TEAM', 'TEAM NAME', 'DEPARTMENT', 'DEPT', 'ทีม', 'แผนก', 'สังกัด'],
+  role: ['ROLE', 'POSITION', 'JOB TITLE', 'ตำแหน่ง', 'บทบาท'],
+  workStart: ['WORK START', 'START TIME', 'เวลาเข้างาน', 'เวลาเริ่มงาน'],
+  workTime: ['WORK TIME', 'SERVICE LENGTH', 'อายุงาน'],
+  password: ['PASSWORD', 'PASS', 'รหัสผ่าน'],
+  idTikTok: ['IDTIKTOK', 'TIKTOK ID', 'TIKTOK', 'ID TIKTOK'],
+  shift: ['SHIFT', 'SHIFT NAME', 'กะ'],
+  status: ['STATUS', 'ACCOUNT STATUS', 'สถานะบัญชี'],
+  employmentStatus: ['EMPLOYMENT_STATUS', 'EMPLOYMENT STATUS', 'WORK STATUS', 'สถานะพนักงาน'],
+  employeeId: ['EMPLOYEE ID', 'EMPLOYEE CODE', 'STAFF ID', 'รหัสพนักงาน']
+};
+const ROSTER_FIELD_HEADERS_ = { fullName: 'NAME', stgeName: 'STGE NAME', team: 'TEAM', role: 'ROLE', workStart: 'WORK START', workTime: 'WORK TIME', password: 'PASSWORD', idTikTok: 'IDTIKTOK', shift: 'SHIFT', status: 'STATUS', employmentStatus: 'EMPLOYMENT_STATUS', employeeId: 'EMPLOYEE ID' };
+// When the source roster has no column for these, the sync keeps the database value,
+// so they are written to the database only instead of adding a column to the source.
+const ROSTER_FIELDS_KEPT_BY_SYNC_ = { team: true, role: true, password: true, status: true, employmentStatus: true };
+
+function rosterFieldIndexes_(headerRow) {
+  const headers = (headerRow || []).map(value => String(value == null ? '' : value).trim());
+  const idx = {};
+  Object.keys(ROSTER_FIELD_ALIASES_).forEach(function(key) { idx[key] = findRosterHeaderIndex_(headers, ROSTER_FIELD_ALIASES_[key]); });
+  return idx;
+}
+
+function rosterMemberIdentity_(value) {
+  const ident = value || {};
+  return {
+    employeeId: String(ident.employeeId || '').trim(),
+    stgeName: String(ident.stgeName || '').trim(),
+    team: ident.team == null ? '' : String(ident.team).trim(),
+    role: ident.role == null ? '' : String(ident.role).trim()
+  };
+}
+
+// Returns the 1-based row numbers of roster rows that match the identity.
+function findRosterMemberRows_(rows, identity) {
+  if (!rows || rows.length < 2) return [];
+  const ident = rosterMemberIdentity_(identity);
+  const idx = rosterFieldIndexes_(rows[0]);
+  const norm = value => String(value == null ? '' : value).trim().toLowerCase();
+  const stageOf = row => (idx.stgeName >= 0 ? row[idx.stgeName] : '') || (idx.fullName >= 0 ? row[idx.fullName] : '');
+  if (ident.employeeId && idx.employeeId >= 0) {
+    const byId = [];
+    for (let i = 1; i < rows.length; i++) if (norm(rows[i][idx.employeeId]) === norm(ident.employeeId)) byId.push(i + 1);
+    if (byId.length) return byId;
+  }
+  if (!ident.stgeName) return [];
+  const matches = [];
+  for (let i = 1; i < rows.length; i++) {
+    if (norm(stageOf(rows[i])) !== norm(ident.stgeName)) continue;
+    if (ident.team && idx.team >= 0 && norm(rows[i][idx.team] || 'DEFAULT') !== norm(ident.team)) continue;
+    if (ident.role && idx.role >= 0 && norm(rows[i][idx.role] || 'Employee') !== norm(ident.role)) continue;
+    matches.push(i + 1);
+  }
+  return matches;
+}
+
+function openSourceRosterSheet_() {
+  if (!SOURCE_SPREADSHEET_ID) return null;
+  const sourceSs = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
+  return sourceSs.getSheetByName('vj mc all') || sourceSs.getSheets()[0];
+}
+
+function writeRosterMemberRow_(sheet, identity, changes, options) {
+  const opts = options || {};
+  const rows = sheet.getDataRange().getValues();
+  if (!rows.length) throw new Error('ชีตพนักงานว่างเปล่า');
+  const matches = findRosterMemberRows_(rows, identity);
+  if (matches.length > 1) return { status: 'ambiguous' };
+  let rowNumber = matches[0] || -1;
+  if (rowNumber < 0) {
+    if (!opts.allowCreate) return { status: 'missing' };
+    rowNumber = sheet.getLastRow() + 1;
+  }
+  let idx = rosterFieldIndexes_(rows[0]);
+  const keys = Object.keys(changes).filter(key => Object.prototype.hasOwnProperty.call(ROSTER_FIELD_HEADERS_, key) && changes[key] != null);
+  keys.forEach(function(key) {
+    if (idx[key] >= 0) return;
+    if (opts.isSource && ROSTER_FIELDS_KEPT_BY_SYNC_[key]) return;
+    const column = ensureColumnHeader(sheet, ROSTER_FIELD_HEADERS_[key]);
+    idx[key] = column;
+  });
+  keys.forEach(function(key) {
+    if (idx[key] < 0) return;
+    const value = key === 'password' ? String(changes[key]) : safeImportCellText_(changes[key]);
+    sheet.getRange(rowNumber, idx[key] + 1).setValue(value);
+  });
+  return { status: matches.length ? 'updated' : 'added', row: rowNumber };
+}
+
+// Writes a member change to the source roster first (it is authoritative and the
+// sync rewrites the database from it), then to the database. If the source write
+// fails the database is left unchanged, so nothing is silently reverted later.
+function applyRosterMemberChange_(identity, changes, options) {
+  const opts = options || {};
+  const ss = getDatabase();
+  const dbSheet = ss.getSheetByName('vj mc all');
+  if (!dbSheet) return { success: false, message: 'ไม่พบชีตข้อมูลพนักงาน (vj mc all)' };
+  const dbRows = dbSheet.getDataRange().getValues();
+  const dbMatches = findRosterMemberRows_(dbRows, identity);
+  if (dbMatches.length > 1) return { success: false, message: 'พบพนักงานชื่อนี้มากกว่า 1 คน กรุณาระบุทีมหรือรหัสพนักงาน' };
+  if (!dbMatches.length && !opts.allowCreate) return { success: false, message: 'ไม่พบพนักงานที่เลือก กรุณาโหลดรายชื่อใหม่' };
+  let sourceResult = null;
+  if (SOURCE_SPREADSHEET_ID) {
+    try {
+      const sourceSheet = openSourceRosterSheet_();
+      if (!sourceSheet) throw new Error('ไม่พบชีตพนักงานในไฟล์ต้นฉบับ');
+      sourceResult = writeRosterMemberRow_(sourceSheet, identity, changes, { allowCreate: !!opts.allowCreate && !dbMatches.length, isSource: true });
+    } catch (e) {
+      return { success: false, message: 'บันทึกลงไฟล์ต้นฉบับไม่สำเร็จ จึงยังไม่เปลี่ยนข้อมูล (ระบบซิงค์จะเขียนทับจากไฟล์ต้นฉบับ): ' + (e && e.message ? e.message : e) };
+    }
+    if (sourceResult.status === 'ambiguous') return { success: false, message: 'ไฟล์ต้นฉบับมีพนักงานชื่อนี้ซ้ำในทีมเดียวกัน กรุณาแก้ไฟล์ต้นฉบับก่อน' };
+    if (sourceResult.status === 'missing') return { success: false, message: 'ไม่พบพนักงานคนนี้ในไฟล์ต้นฉบับ กรุณากดซิงค์รายชื่อแล้วลองใหม่' };
+  }
+  const dbResult = writeRosterMemberRow_(dbSheet, identity, changes, { allowCreate: !!opts.allowCreate });
+  if (dbResult.status === 'ambiguous' || dbResult.status === 'missing') return { success: false, message: 'ไม่พบพนักงานที่เลือก กรุณาโหลดรายชื่อใหม่' };
+  CacheService.getScriptCache().remove('EMPLOYEE_LOGIN_NAME_OPTIONS_V2');
+  return { success: true, status: dbResult.status, row: dbResult.row };
 }
 
 // Refresh the full employee roster and the downstream Team/Position masters.
@@ -568,72 +712,6 @@ function getEmployeeTeamMap(ss) {
   return teamMap;
 }
 
-/**
- * Helper: เพิ่มหรืออัปเดตข้อมูลพนักงานในชีต
- */
-function upsertMemberToSheet(sheet, memberObj) {
-  ensureColumnHeader(sheet, 'STATUS', 'Active');
-  ensureColumnHeader(sheet, 'EMPLOYMENT_STATUS', 'Active');
-  ensureColumnHeader(sheet, 'ROLE', 'Employee');
-  
-  const data = sheet.getDataRange().getValues();
-  if (data.length === 0) return 'error';
-
-  const headers = data[0].map(h => String(h).trim().toUpperCase());
-  const idx = {
-    name: headers.indexOf('NAME') !== -1 ? headers.indexOf('NAME') : 0,
-    stge: headers.indexOf('STGE NAME') !== -1 ? headers.indexOf('STGE NAME') : 1,
-    team: headers.indexOf('TEAM') !== -1 ? headers.indexOf('TEAM') : 2,
-    role: headers.indexOf('ROLE') !== -1 ? headers.indexOf('ROLE') : 3,
-    workStart: headers.indexOf('WORK START') !== -1 ? headers.indexOf('WORK START') : 4,
-    workTime: headers.indexOf('WORK TIME') !== -1 ? headers.indexOf('WORK TIME') : 5,
-    pass: headers.indexOf('PASSWORD') !== -1 ? headers.indexOf('PASSWORD') : 6,
-    tiktok: headers.indexOf('IDTIKTOK') !== -1 ? headers.indexOf('IDTIKTOK') : 7,
-    shift: headers.indexOf('SHIFT') !== -1 ? headers.indexOf('SHIFT') : 8,
-    status: headers.indexOf('STATUS') !== -1 ? headers.indexOf('STATUS') : 9,
-    empStatus: headers.indexOf('EMPLOYMENT_STATUS') !== -1 ? headers.indexOf('EMPLOYMENT_STATUS') : 10
-  };
-
-  const targetStge = String(memberObj.stgeName).trim().toLowerCase();
-  if (memberObj.password && !isValidPasswordLength_(memberObj.password)) throw new Error('รหัสผ่านต้องมีความยาว 5–8 ตัวอักษร');
-  let foundRow = -1;
-
-  for (let i = 1; i < data.length; i++) {
-    const curStge = String(data[i][idx.stge] || data[i][idx.name]).trim().toLowerCase();
-    if (curStge === targetStge) {
-      foundRow = i + 1;
-      break;
-    }
-  }
-
-  if (foundRow !== -1) {
-    if (memberObj.fullName !== undefined && idx.name !== -1) sheet.getRange(foundRow, idx.name + 1).setValue(memberObj.fullName || memberObj.stgeName);
-    if (memberObj.stgeName !== undefined && idx.stge !== -1) sheet.getRange(foundRow, idx.stge + 1).setValue(memberObj.stgeName);
-    if (memberObj.team !== undefined && idx.team !== -1) sheet.getRange(foundRow, idx.team + 1).setValue(memberObj.team);
-    if (memberObj.role !== undefined && idx.role !== -1) sheet.getRange(foundRow, idx.role + 1).setValue(memberObj.role);
-    if (memberObj.password && idx.pass !== -1) sheet.getRange(foundRow, idx.pass + 1).setValue(String(memberObj.password));
-    if (memberObj.idTikTok !== undefined && idx.tiktok !== -1) sheet.getRange(foundRow, idx.tiktok + 1).setValue(memberObj.idTikTok);
-    if (memberObj.status !== undefined && idx.status !== -1) sheet.getRange(foundRow, idx.status + 1).setValue(memberObj.status);
-    if (memberObj.employmentStatus !== undefined && idx.empStatus !== -1) sheet.getRange(foundRow, idx.empStatus + 1).setValue(memberObj.employmentStatus);
-    return 'updated';
-  } else {
-    if (!isValidPasswordLength_(memberObj.password)) throw new Error('บัญชีพนักงานใหม่ต้องกำหนดรหัสผ่าน 5–8 ตัวอักษร');
-    sheet.appendRow([
-      memberObj.fullName || memberObj.stgeName,
-      memberObj.stgeName,
-      memberObj.team || 'DEFAULT',
-      memberObj.role || 'Employee',
-      '08:30:00',
-      '8.0',
-      String(memberObj.password),
-      memberObj.idTikTok || '',
-      'กะปกติ',
-      memberObj.status || 'Active',
-      memberObj.employmentStatus || 'Active'
-    ]);
-    return 'added';
-  }
-}
 
 /**
  * 2. ดึงรายชื่อ Stage Name พนักงาน (เฉพาะผู้ที่ยังทำงานอยู่ Active)
@@ -681,7 +759,6 @@ function getEmployeeLoginNameOptions() {
 
     const sheet = getDatabase().getSheetByName('vj mc all');
     if (!sheet) return [];
-    ensureEmployeeIds_(sheet);
     const data = sheet.getDataRange().getDisplayValues();
     if (data.length <= 1) return [];
     const headers = data[0].map(function(value) { return String(value).trim().toUpperCase(); });
@@ -770,35 +847,16 @@ function recordLoginFailure_(attempt) {
   if (attempt && attempt.key) CacheService.getScriptCache().put(attempt.key, String(attempt.attempts + 1), 600);
 }
 
-function migrateEmployeePasswordToSource_(stgeName, storedPassword) {
-  try {
-    if (!SOURCE_SPREADSHEET_ID) return;
-    const sourceSs = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
-    const sourceSheet = sourceSs.getSheetByName('vj mc all') || sourceSs.getSheets()[0];
-    const data = sourceSheet.getDataRange().getValues();
-    if (data.length <= 1) return;
-    const headers = data[0].map(function(value) { return String(value).trim().toUpperCase(); });
-    const passwordColumn = headers.indexOf('PASSWORD');
-    let stgeColumn = headers.indexOf('STGE NAME');
-    if (stgeColumn < 0) stgeColumn = headers.indexOf('NAME');
-    if (passwordColumn < 0 || stgeColumn < 0) return;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][stgeColumn] || '').trim().toLowerCase() === String(stgeName).trim().toLowerCase()) {
-        sourceSheet.getRange(i + 1, passwordColumn + 1).setValue(storedPassword);
-        return;
-      }
-    }
-  } catch (e) {}
-}
 
-function loginEmployee(stgeName, password, clientIp) {
+// team is optional: the login list sends it so people who share a Stage Name
+// in different teams sign in to their own account.
+function loginEmployee(stgeName, password, clientIp, team) {
   try {
     if (String(stgeName || '').length > 120 || !String(password || '') || String(password).length > 256) return { success: false, message: 'Stage Name หรือรหัสผ่านไม่ถูกต้อง' };
     const loginAttempt = checkLoginAttempt_('EMPLOYEE', stgeName, clientIp);
     if (!loginAttempt.allowed) return { success: false, message: 'ลองเข้าสู่ระบบหลายครั้งเกินไป กรุณารอ 10 นาทีแล้วลองใหม่' };
     const ss = getDatabase();
     const sheet = ss.getSheetByName('vj mc all');
-    ensureEmployeeIds_(sheet);
     ensureColumnHeader(sheet, 'STATUS', 'Active');
     ensureColumnHeader(sheet, 'EMPLOYMENT_STATUS', 'Active');
     
@@ -826,7 +884,8 @@ function loginEmployee(stgeName, password, clientIp) {
       const userStatus = idx.status !== -1 ? String(row[idx.status]).trim() : 'Active';
       const employmentStatus = idx.empStatus !== -1 && row[idx.empStatus] ? String(row[idx.empStatus]).trim() : 'Active';
 
-      const passwordCheck = idx.password >= 0 && curStge.toLowerCase() === String(stgeName).trim().toLowerCase() ? storedPasswordMatches_(empPass, String(password).trim()) : { success: false };
+      const teamMatches = !String(team || '').trim() || idx.team < 0 || String(row[idx.team] || '').trim().toLowerCase() === String(team).trim().toLowerCase();
+      const passwordCheck = idx.password >= 0 && teamMatches && curStge.toLowerCase() === String(stgeName).trim().toLowerCase() ? storedPasswordMatches_(empPass, String(password).trim()) : { success: false };
       if (passwordCheck.success) {
         if (employmentStatus === 'Resigned') {
           logSystemAction_('Employee', curStge, 'LOGIN_BLOCKED_RESIGNED', clientIp, 'พยายามเข้าสู่ระบบแต่พ้นสภาพการทำงาน (Resigned)');
@@ -1188,7 +1247,7 @@ function getHistoricalAnalyticsData(targetYear, targetTeam, currentUser) {
 /**
  * 8. ดึงข้อมูลโปรไฟล์พนักงานแบบรายละเอียด
  */
-function getMemberProfileDetails(stgeName, currentUser) {
+function getMemberProfileDetails(stgeName, currentUser, team, employeeId) {
   try {
     if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูล' };
     const ss = getDatabase();
@@ -1212,9 +1271,11 @@ function getMemberProfileDetails(stgeName, currentUser) {
     };
 
     let member = null;
+    const profileMatches = findRosterMemberRows_(empData, { stgeName: stgeName, team: team, employeeId: employeeId });
+    if (profileMatches.length > 1) return { success: false, message: 'พบพนักงานชื่อนี้หลายทีม กรุณาเปิดโปรไฟล์จากหน้ารายชื่อพนักงาน' };
     for (let i = 1; i < empData.length; i++) {
       const curStge = String(empData[i][idx.stge] || empData[i][idx.name]).trim();
-      if (curStge.toLowerCase() === String(stgeName).trim().toLowerCase()) {
+      if (profileMatches[0] === i + 1) {
         const teamName = empData[i][idx.team] ? String(empData[i][idx.team]).trim() : 'DEFAULT';
         const shiftConfig = getTeamShiftConfig_(ss, teamName);
 
@@ -1236,7 +1297,7 @@ function getMemberProfileDetails(stgeName, currentUser) {
 
     if (!member) return { success: false, message: 'ไม่พบข้อมูลพนักงาน' };
 
-    const logs = getEmployeeAttendance(member.fullName, member.stgeName, null, currentUser);
+    const logs = getEmployeeAttendance(member.fullName, member.stgeName, null, currentUser, member.team);
     let totalDays = logs.length;
     let normalDays = 0;
     let lateDays = 0;
@@ -1267,34 +1328,21 @@ function getMemberProfileDetails(stgeName, currentUser) {
 /**
  * 9. ปรับเปลี่ยนสถานะการทำงาน (Active / Resigned)
  */
-function toggleEmploymentStatus(stgeName, newEmpStatus, currentUser, clientIp) {
+function toggleEmploymentStatus(stgeName, newEmpStatus, currentUser, clientIp, team, employeeId) {
   try {
     const authUser = isAuthorizedUser_(currentUser, 'Admin');
     if (!authUser) return { success: false, message: 'คุณไม่มีสิทธิ์ดำเนินการนี้' };
-    if (!currentUser || (currentUser.role !== 'Admin' && currentUser.role !== 'Super Admin')) {
-      return { success: false, message: 'คุณไม่มีสิทธิ์ดำเนินการนี้' };
-    }
-
     if (newEmpStatus !== 'Active' && newEmpStatus !== 'Resigned') return { success: false, message: 'สถานะการทำงานไม่ถูกต้อง' };
     if (!String(stgeName || '').trim() || String(stgeName).length > 150) return { success: false, message: 'ชื่อพนักงานไม่ถูกต้อง' };
-    const memberObj = { stgeName: stgeName, employmentStatus: newEmpStatus };
-
-    const ss = getDatabase();
-    const curSheet = ss.getSheetByName('vj mc all');
-    upsertMemberToSheet(curSheet, memberObj);
-
-    try {
-      const sourceSs = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
-      const sourceSheet = sourceSs.getSheetByName('vj mc all') || sourceSs.getSheets()[0];
-      upsertMemberToSheet(sourceSheet, memberObj);
-    } catch (e) {}
-
+    const identity = { stgeName: stgeName, team: team, employeeId: employeeId };
+    const result = applyRosterMemberChange_(identity, { employmentStatus: newEmpStatus });
+    if (!result.success) return result;
     if (newEmpStatus !== 'Active') revokeUserSessions_('Employee', stgeName);
     const actionText = newEmpStatus === 'Active' ? 'เปิดสิทธิ์เข้าใช้งาน (ทำงานอยู่)' : 'ระงับการเข้าใช้งาน (พ้นสภาพการทำงาน)';
-    logSystemAction_('Admin', authUser.name, 'TOGGLE_EMPLOYMENT_STATUS', clientIp, actionText + ': ' + stgeName);
-    return { 
-      success: true, 
-      message: 'ปรับสถานะการทำงานของ ' + stgeName + ' เป็น ' + (newEmpStatus === 'Active' ? 'ทำงานอยู่ (Active)' : 'พ้นสภาพ (Resigned)') + ' เรียบร้อยแล้ว' 
+    logSystemAction_('Admin', authUser.name, 'TOGGLE_EMPLOYMENT_STATUS', clientIp, actionText + ': ' + stgeName + (team ? ' / ' + team : ''));
+    return {
+      success: true,
+      message: 'ปรับสถานะการทำงานของ ' + stgeName + ' เป็น ' + (newEmpStatus === 'Active' ? 'ทำงานอยู่ (Active)' : 'พ้นสภาพ (Resigned)') + ' เรียบร้อยแล้ว'
     };
   } catch (e) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + e.toString() };
@@ -1304,34 +1352,21 @@ function toggleEmploymentStatus(stgeName, newEmpStatus, currentUser, clientIp) {
 /**
  * 9.1 ปรับเปลี่ยนสถานะบัญชี (Active / Locked)
  */
-function toggleAccountLockStatus(stgeName, newStatus, currentUser, clientIp) {
+function toggleAccountLockStatus(stgeName, newStatus, currentUser, clientIp, team, employeeId) {
   try {
     const authUser = isAuthorizedUser_(currentUser, 'Admin');
     if (!authUser) return { success: false, message: 'คุณไม่มีสิทธิ์ดำเนินการนี้' };
-    if (!currentUser || (currentUser.role !== 'Admin' && currentUser.role !== 'Super Admin')) {
-      return { success: false, message: 'คุณไม่มีสิทธิ์ดำเนินการนี้' };
-    }
-
     if (newStatus !== 'Active' && newStatus !== 'Locked') return { success: false, message: 'สถานะบัญชีไม่ถูกต้อง' };
     if (!String(stgeName || '').trim() || String(stgeName).length > 150) return { success: false, message: 'ชื่อพนักงานไม่ถูกต้อง' };
-    const memberObj = { stgeName: stgeName, status: newStatus };
-
-    const ss = getDatabase();
-    const curSheet = ss.getSheetByName('vj mc all');
-    upsertMemberToSheet(curSheet, memberObj);
-
-    try {
-      const sourceSs = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
-      const sourceSheet = sourceSs.getSheetByName('vj mc all') || sourceSs.getSheets()[0];
-      upsertMemberToSheet(sourceSheet, memberObj);
-    } catch (e) {}
-
+    const identity = { stgeName: stgeName, team: team, employeeId: employeeId };
+    const result = applyRosterMemberChange_(identity, { status: newStatus });
+    if (!result.success) return result;
     if (newStatus === 'Locked') revokeUserSessions_('Employee', stgeName);
     const actionText = newStatus === 'Locked' ? 'ล็อกบัญชีผู้ใช้งาน' : 'ปลดล็อกบัญชีผู้ใช้งาน';
-    logSystemAction_('Admin', authUser.name, 'TOGGLE_ACCOUNT_LOCK', clientIp, actionText + ': ' + stgeName);
-    return { 
-      success: true, 
-      message: 'ปรับสถานะบัญชีของ ' + stgeName + ' เป็น ' + (newStatus === 'Locked' ? 'ถูกล็อค (Locked)' : 'ปกติ (Active)') + ' เรียบร้อยแล้ว' 
+    logSystemAction_('Admin', authUser.name, 'TOGGLE_ACCOUNT_LOCK', clientIp, actionText + ': ' + stgeName + (team ? ' / ' + team : ''));
+    return {
+      success: true,
+      message: 'ปรับสถานะบัญชีของ ' + stgeName + ' เป็น ' + (newStatus === 'Locked' ? 'ถูกล็อค (Locked)' : 'ปกติ (Active)') + ' เรียบร้อยแล้ว'
     };
   } catch (e) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + e.toString() };
@@ -1398,152 +1433,110 @@ function getAllMembersWithTeams(currentUser, skipSync) {
 }
 
 /**
- * บันทึกหรืออัปเดตข้อมูลพนักงานตามตำแหน่งคอลัมน์ที่กำหนดเท่านั้น:
- * Column A (1)  : Name
- * Column B (2)  : STGE NAME
- * Column C (3)  : TEAM
- * Column D (4)  : ROLE
- * Column E (5)  : WORK START
- * Column F (6)  : WORK TIME (คำนวณ Auto)
- * Column G (7)  : PASSWORD
- * Column H (8)  : IDTIKTOK
- * Column I (9)  : Shift
- * Column L (12) : STATUS
- * Column M (13) : EMPLOYMENT_STATUS
+ * บันทึกหรืออัปเดตข้อมูลพนักงาน โดยหาคอลัมน์จากหัวตาราง (NAME, STGE NAME, TEAM, ROLE,
+ * WORK START, WORK TIME, PASSWORD, IDTIKTOK, SHIFT, STATUS, EMPLOYMENT_STATUS, EMPLOYEE ID)
+ * เขียนลงไฟล์ต้นฉบับก่อน แล้วจึงเขียนลงฐานข้อมูล
  */
 function addNewMemberToTeam(memberObj, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  if (!memberObj || typeof memberObj !== 'object') return { success: false, message: 'ข้อมูลพนักงานไม่ถูกต้อง' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
   try {
-    const authUser = isAuthorizedUser_(currentUser, 'Admin');
-    if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
     const ss = getDatabase();
     const sheet = ss.getSheetByName('vj mc all');
-    
-    if (!sheet) {
-      return { success: false, message: 'ไม่พบชีตข้อมูลพนักงาน (vj mc all)' };
-    }
+    if (!sheet) return { success: false, message: 'ไม่พบชีตข้อมูลพนักงาน (vj mc all)' };
 
-    const stgeName = memberObj.stgeName;
-    if (!stgeName || String(stgeName).trim() === '') {
-      return { success: false, message: 'กรุณาระบุ Stage Name (คอลัมน์ B)' };
-    }
+    const stgeName = String(memberObj.stgeName || '').trim();
+    if (!stgeName) return { success: false, message: 'กรุณาระบุ Stage Name (คอลัมน์ B)' };
+    if (stgeName.length > 150) return { success: false, message: 'Stage Name ยาวเกิน 150 ตัวอักษร' };
     if (memberObj.password && !isValidPasswordLength_(memberObj.password)) return { success: false, message: 'รหัสผ่านต้องมีความยาว 5–8 ตัวอักษร' };
+    if (memberObj.status && memberObj.status !== 'Active' && memberObj.status !== 'Locked') return { success: false, message: 'สถานะบัญชีไม่ถูกต้อง' };
+    if (memberObj.employmentStatus && memberObj.employmentStatus !== 'Active' && memberObj.employmentStatus !== 'Resigned') return { success: false, message: 'สถานะการทำงานไม่ถูกต้อง' };
 
     // คำนวณจำนวนวันทำงาน Auto หากมีการส่ง WORK START มา แต่ไม่มี WORK TIME
     if (memberObj.workStart && (!memberObj.workTime || String(memberObj.workTime).trim() === '')) {
-      try {
-        var startDate = new Date(memberObj.workStart);
-        var today = new Date();
+      const startDate = new Date(memberObj.workStart);
+      if (!isNaN(startDate.getTime())) {
+        const today = new Date();
         startDate.setHours(0, 0, 0, 0);
         today.setHours(0, 0, 0, 0);
-        var diffDays = Math.floor((today - startDate) / (1000 * 60 * 60 * 24));
+        const diffDays = Math.floor((today - startDate) / (1000 * 60 * 60 * 24));
         memberObj.workTime = (diffDays >= 0 ? (diffDays + 1) : 0) + ' วัน';
-      } catch (e) {}
-    }
-
-    ensureEmployeeIds_(sheet);
-    const employeeIdColumn = ensureColumnHeader(sheet, 'EMPLOYEE ID') + 1;
-    const data = sheet.getDataRange().getValues();
-    let rowIndex = -1;
-
-    // ค้นหาแถวพนักงานเดิมจาก Stage Name (คอลัมน์ B) หรือ Name (คอลัมน์ A)
-    for (let i = 1; i < data.length; i++) {
-      const colB = String(data[i][1] || '').toLowerCase().trim();
-      const colA = String(data[i][0] || '').toLowerCase().trim();
-      const target = String(stgeName).toLowerCase().trim();
-      if (colB === target || colA === target) {
-        rowIndex = i + 1; // 1-indexed row ใน Google Sheets
-        break;
       }
     }
 
-    // หากเป็นพนักงานใหม่ เพิ่มต่อท้ายแถวล่าสุด โดยบังคับรหัสผ่านที่แข็งแรง
-    if (rowIndex === -1) {
-      if (!isValidPasswordLength_(memberObj.password)) return { success: false, message: 'พนักงานใหม่ต้องกำหนดรหัสผ่าน 5–8 ตัวอักษร' };
-      rowIndex = sheet.getLastRow() + 1;
-    }
+    // ensureEmployeeIds_ is not called here: it takes and releases the script lock,
+    // which would release the lock this function holds.
+    const rows = sheet.getDataRange().getValues();
+    if (!rows.length) return { success: false, message: 'ชีตข้อมูลพนักงานว่างเปล่า' };
+    const idx = rosterFieldIndexes_(rows[0]);
+    // Editing: the form sends the member's original Employee ID / team so a renamed team
+    // or a Stage Name shared with another team never updates the wrong person.
+    const identity = memberObj.originalEmployeeId || memberObj.originalTeam != null
+      ? { employeeId: memberObj.originalEmployeeId, stgeName: stgeName, team: memberObj.originalTeam }
+      : { stgeName: stgeName, team: memberObj.team || '' };
+    const matches = findRosterMemberRows_(rows, identity);
+    if (matches.length > 1) return { success: false, message: 'พบพนักงานชื่อนี้มากกว่า 1 คนในทีมเดียวกัน กรุณาแก้ไขในไฟล์ต้นฉบับ' };
+    if (!matches.length && memberObj.originalEmployeeId) return { success: false, message: 'ไม่พบพนักงานที่กำลังแก้ไข กรุณาโหลดรายชื่อใหม่' };
+    const isNew = !matches.length;
+    if (isNew && !isValidPasswordLength_(memberObj.password)) return { success: false, message: 'พนักงานใหม่ต้องกำหนดรหัสผ่าน 5–8 ตัวอักษร' };
+    const oldRow = isNew ? [] : rows[matches[0] - 1];
+    const oldValue = key => (idx[key] >= 0 && oldRow[idx[key]] != null ? String(oldRow[idx[key]]).trim() : '');
 
-    // กำหนดดัชนีคอลัมน์แบบเจาะจง (1-indexed)
-    const colMapping = {
-      name: 1,              // Column A
-      fullName: 1,          // Column A
-      stgeName: 2,          // Column B
-      team: 3,              // Column C
-      role: 4,              // Column D
-      workStart: 5,         // Column E
-      workTime: 6,          // Column F
-      password: 7,          // Column G
-      idTikTok: 8,          // Column H
-      shift: 9,             // Column I
-      status: 12,           // Column L
-      employmentStatus: 13, // Column M
-      employeeId: employeeIdColumn
-    };
-    const oldRow = data[rowIndex - 1] || [];
-    const oldEmployeeId = String(oldRow[employeeIdColumn - 1] || '').trim();
-    const employeeRole = memberObj.role || oldRow[3] || 'Employee';
+    const oldEmployeeId = oldValue('employeeId');
+    const employeeRole = String(memberObj.role || oldValue('role') || 'Employee');
     let employeeId = String(memberObj.employeeId || '').trim() || oldEmployeeId;
     if (!employeeId || (employeeId === oldEmployeeId && !isValidEmployeeId_(employeeId, employeeRole))) {
-      employeeId = reserveEmployeeId_(sheet, employeeRole, memberObj.team || oldRow[2] || 'DEFAULT', rowIndex);
+      employeeId = nextEmployeeId_(rows, employeeRole);
     } else if (!isValidEmployeeId_(employeeId, employeeRole)) {
       return { success: false, message: 'รหัสพนักงานต้องอยู่ในรูปแบบ ' + employeeIdPrefix_(employeeRole) + '-ตัวเลข เช่น ' + employeeIdPrefix_(employeeRole) + '-0001' };
     }
-    const duplicateEmployeeId = data.some(function(row, index) {
-      return index !== rowIndex - 1 && String(row[employeeIdColumn - 1] || '').trim().toLowerCase() === employeeId.toLowerCase();
+    const duplicateEmployeeId = idx.employeeId >= 0 && rows.some(function(row, index) {
+      return index > 0 && index !== matches[0] - 1 && String(row[idx.employeeId] || '').trim().toLowerCase() === employeeId.toLowerCase();
     });
     if (duplicateEmployeeId) return { success: false, message: 'รหัสพนักงานนี้ถูกใช้แล้ว กรุณาระบุรหัสอื่น' };
-    memberObj.employeeId = employeeId;
 
-    // บันทึกเฉพาะคอลัมน์ที่มีข้อมูลส่งมาเท่านั้น (หากไม่มีค่าให้ข้าม)
-    Object.keys(memberObj).forEach(function(key) {
-      if (colMapping[key] !== undefined && memberObj[key] !== null && String(memberObj[key]).trim() !== '') {
-        sheet.getRange(rowIndex, colMapping[key]).setValue(String(memberObj[key]).trim());
-      }
+    // บันทึกเฉพาะช่องที่มีข้อมูลส่งมาเท่านั้น (หากไม่มีค่าให้ข้าม)
+    const changes = { employeeId: employeeId };
+    ['fullName', 'stgeName', 'team', 'role', 'workStart', 'workTime', 'password', 'idTikTok', 'shift', 'status', 'employmentStatus'].forEach(function(key) {
+      const value = memberObj[key];
+      if (value !== null && value !== undefined && String(value).trim() !== '') changes[key] = String(value).trim();
     });
+    if (isNew) {
+      if (!changes.fullName) changes.fullName = stgeName;
+      if (!changes.role) changes.role = 'Employee';
+      if (!changes.team) changes.team = 'DEFAULT';
+      if (!changes.status) changes.status = 'Active';
+      if (!changes.employmentStatus) changes.employmentStatus = 'Active';
+    }
+    const result = applyRosterMemberChange_(isNew ? { stgeName: stgeName, team: changes.team } : { employeeId: oldEmployeeId, stgeName: stgeName, team: oldValue('team') }, changes, { allowCreate: isNew });
+    if (!result.success) return result;
 
-    // อัปเดตไปยังไฟล์ Spreadsheet ต้นฉบับ (ถ้ามี)
-    try {
-      if (typeof SOURCE_SPREADSHEET_ID !== 'undefined' && SOURCE_SPREADSHEET_ID) {
-        const sourceSs = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
-        const sourceSheet = sourceSs.getSheetByName('vj mc all') || sourceSs.getSheets()[0];
-        if (sourceSheet) {
-          let srcRowIndex = -1;
-          const srcData = sourceSheet.getDataRange().getValues();
-          for (let s = 1; s < srcData.length; s++) {
-            const sColB = String(srcData[s][1] || '').toLowerCase().trim();
-            const sColA = String(srcData[s][0] || '').toLowerCase().trim();
-            if (sColB === String(stgeName).toLowerCase().trim() || sColA === String(stgeName).toLowerCase().trim()) {
-              srcRowIndex = s + 1;
-              break;
-            }
-          }
-          if (srcRowIndex === -1) srcRowIndex = sourceSheet.getLastRow() + 1;
-          const sourceColMapping = Object.assign({}, colMapping, { employeeId: ensureColumnHeader(sourceSheet, 'EMPLOYEE ID') + 1 });
-          Object.keys(memberObj).forEach(function(key) {
-            if (sourceColMapping[key] !== undefined && memberObj[key] !== null && String(memberObj[key]).trim() !== '') {
-              sourceSheet.getRange(srcRowIndex, sourceColMapping[key]).setValue(String(memberObj[key]).trim());
-            }
-          });
-        }
-      }
-    } catch (e) {}
+    // A new password, a lock or a resignation must end the member's current sessions.
+    const revoked = !isNew && (changes.password || changes.status === 'Locked' || changes.employmentStatus === 'Resigned');
+    if (revoked) revokeUserSessions_('Employee', oldValue('stgeName') || stgeName);
 
-    // บันทึก Log การทำงาน
-    logSystemAction_('Admin', currentUser ? (currentUser.name || currentUser.username) : 'ADMIN', 'UPDATE_MEMBER', clientIp, 'บันทึกข้อมูลพนักงาน: ' + stgeName);
+    // บันทึก Log การทำงาน (ใช้ชื่อจาก session ที่ตรวจสอบแล้ว ไม่ใช้ค่าจากเบราว์เซอร์)
+    logSystemAction_('Admin', authUser.name || authUser.username, isNew ? 'ADD_MEMBER' : 'UPDATE_MEMBER', clientIp,
+      (isNew ? 'เพิ่มพนักงาน: ' : 'บันทึกข้อมูลพนักงาน: ') + stgeName + ' (' + employeeId + ')' + (changes.password ? ' | เปลี่ยนรหัสผ่าน' : '') + (revoked ? ' | ออกจากระบบทุกอุปกรณ์' : ''));
 
-    return { 
-      success: true, 
+    return {
+      success: true,
       message: 'บันทึกข้อมูลพนักงาน ' + stgeName + ' เรียบร้อยแล้ว (' + employeeId + ')',
       employeeId: employeeId
     };
-
   } catch (err) {
     return { success: false, message: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์: ' + err.toString() };
+  } finally {
+    lock.releaseLock();
   }
 }
 /**
  * 11. ดึงประวัติการลงเวลาพนักงาน (รองรับการกรองตามงวดเดือน targetMonth: YYYY-MM)
  */
-function getEmployeeAttendance(empName, stgeName, targetMonth, currentUser) {
+function getEmployeeAttendance(empName, stgeName, targetMonth, currentUser, team) {
   try {
     const sessionUser = getAuthenticatedSession_(currentUser);
     if (!sessionUser) return [];
@@ -1553,7 +1546,9 @@ function getEmployeeAttendance(empName, stgeName, targetMonth, currentUser) {
       // Employees may only read their own records: never trust the client-supplied full name.
       stgeName = sessionUser.stgeName;
       empName = sessionUser.name || sessionUser.stgeName;
+      team = sessionUser.team;
     }
+    const teamFilter = String(team || '').trim().toLowerCase();
     const ss = getDatabase();
     const sheet = ss.getSheetByName('Attendance_Logs');
     const data = sheet.getDataRange().getValues();
@@ -1564,6 +1559,9 @@ function getEmployeeAttendance(empName, stgeName, targetMonth, currentUser) {
       const recName = String(data[i][1]).trim();
       const recDate = formatDateString(data[i][2]);
 
+      // Logs record the team (Dept); skip same-named people from other teams.
+      const recTeam = String(data[i][10] == null ? '' : data[i][10]).trim().toLowerCase();
+      if (teamFilter && recTeam && recTeam !== teamFilter) continue;
       if (recName === String(empName).trim() || recName === String(stgeName).trim()) {
         
         // กรองตามงวดเดือน (หากมีการระบุ targetMonth)
@@ -2027,47 +2025,45 @@ function saveShiftSettings(settingsArray, currentUser, clientIp) {
   }
 }
 
-function updateMembersTeamBulk(stgeNameArray, newTeam, currentUser, clientIp) {
+// Accepts Stage Names, or { stgeName, team, employeeId } objects so people who share
+// a Stage Name in different teams are moved individually.
+function updateMembersTeamBulk(members, newTeam, currentUser, clientIp) {
   try {
     const authUser = isAuthorizedUser_(currentUser, 'Admin');
     if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
     const team = String(newTeam || '').trim();
     if (!team || team.length > 100) return { success: false, message: 'กรุณาเลือกทีมปลายทางที่ถูกต้อง' };
-    if (!Array.isArray(stgeNameArray) || !stgeNameArray.length || stgeNameArray.length > 500) return { success: false, message: 'กรุณาเลือกพนักงาน 1–500 คน' };
-    const names = Array.from(new Set(stgeNameArray.map(function(value) { return String(value || '').trim(); }).filter(Boolean)));
-    if (!names.length || names.some(function(value) { return value.length > 150; })) return { success: false, message: 'รายชื่อพนักงานไม่ถูกต้อง' };
-    const ss = getDatabase();
-    const curSheet = ss.getSheetByName('vj mc all');
-    // Only move people who already exist; upsert would otherwise try to create a new account.
-    const existing = {};
-    const rosterRows = curSheet.getDataRange().getValues();
-    const rosterHeaders = (rosterRows[0] || []).map(function(value) { return String(value).trim().toUpperCase(); });
-    const nameCol = rosterHeaders.indexOf('NAME') !== -1 ? rosterHeaders.indexOf('NAME') : 0;
-    const stgeCol = rosterHeaders.indexOf('STGE NAME') !== -1 ? rosterHeaders.indexOf('STGE NAME') : 1;
-    rosterRows.slice(1).forEach(function(row) {
-      const key = String(row[stgeCol] || row[nameCol] || '').trim().toLowerCase();
-      if (key) existing[key] = true;
-    });
-    const missing = names.filter(function(value) { return !existing[value.toLowerCase()]; });
-    if (missing.length) return { success: false, message: 'ไม่พบพนักงาน: ' + missing.slice(0, 5).join(', ') };
+    if (!Array.isArray(members) || !members.length || members.length > 500) return { success: false, message: 'กรุณาเลือกพนักงาน 1–500 คน' };
+    const seen = {};
+    const identities = [];
+    for (let i = 0; i < members.length; i++) {
+      const ident = rosterMemberIdentity_(typeof members[i] === 'object' && members[i] ? members[i] : { stgeName: members[i] });
+      if (!ident.stgeName || ident.stgeName.length > 150 || ident.employeeId.length > 80 || ident.team.length > 150) return { success: false, message: 'รายชื่อพนักงานไม่ถูกต้อง' };
+      const key = (ident.employeeId || (ident.stgeName + '|' + ident.team)).toLowerCase();
+      if (seen[key]) continue;
+      seen[key] = true;
+      identities.push(ident);
+    }
 
-    let sourceSheet = null;
-    try {
-      const sourceSs = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
-      sourceSheet = sourceSs.getSheetByName('vj mc all') || sourceSs.getSheets()[0];
-    } catch (e) {}
-
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
     let updatedCount = 0;
-    names.forEach(function(stge) {
-      const memberObj = { stgeName: stge, team: safeImportCellText_(team) };
-      upsertMemberToSheet(curSheet, memberObj);
-      if (sourceSheet) upsertMemberToSheet(sourceSheet, memberObj);
-      updatedCount++;
-    });
+    const failed = [];
+    try {
+      identities.forEach(function(ident) {
+        const result = applyRosterMemberChange_(ident, { team: team });
+        if (result.success) updatedCount++;
+        else failed.push(ident.stgeName + ': ' + result.message);
+      });
+    } finally {
+      lock.releaseLock();
+    }
 
-    autoSyncTeamsFromSheet(currentUser);
-
-    logSystemAction_('Admin', authUser.name, 'BULK_UPDATE_TEAM', clientIp, 'ย้ายพนักงาน ' + updatedCount + ' คน เข้าทีม: ' + team);
+    if (updatedCount) {
+      autoSyncTeamsFromSheet(currentUser);
+      logSystemAction_('Admin', authUser.name, 'BULK_UPDATE_TEAM', clientIp, 'ย้ายพนักงาน ' + updatedCount + ' คน เข้าทีม: ' + team);
+    }
+    if (failed.length) return { success: updatedCount > 0, message: 'ย้ายทีมสำเร็จ ' + updatedCount + ' คน ไม่สำเร็จ ' + failed.length + ' คน: ' + failed.slice(0, 5).join(' | ') };
     return { success: true, message: 'ย้ายทีมสำเร็จ ' + updatedCount + ' คน' };
   } catch (e) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + e.toString() };
@@ -2368,15 +2364,19 @@ function deleteMember(stgeName, currentUser, clientIp, team, role) {
     if (!stageName || stageName.length > 150) return { success: false, message: 'ชื่อพนักงานไม่ถูกต้อง' };
     const ss = getDatabase();
     const curSheet = ss.getSheetByName('vj mc all');
-    const deleted = deleteMemberFromSheet(curSheet, stageName, team, role);
-    if (!deleted) return { success: false, message: 'ไม่พบพนักงาน หรือมีชื่อซ้ำจนระบุทีม/ตำแหน่งไม่ได้ จึงยังไม่ลบข้อมูล' };
+    if (!curSheet || findRosterMemberRows_(curSheet.getDataRange().getValues(), { stgeName: stageName, team: team, role: role }).length !== 1) {
+      return { success: false, message: 'ไม่พบพนักงาน หรือมีชื่อซ้ำจนระบุทีม/ตำแหน่งไม่ได้ จึงยังไม่ลบข้อมูล' };
+    }
+    // Delete from the source roster first; otherwise the next sync would bring the member back.
+    if (SOURCE_SPREADSHEET_ID) {
+      let sourceDeleted = false;
+      try { sourceDeleted = deleteMemberFromSheet(openSourceRosterSheet_(), stageName, team, role); }
+      catch (e) { return { success: false, message: 'ลบจากไฟล์ต้นฉบับไม่สำเร็จ จึงยังไม่ลบข้อมูล: ' + (e && e.message ? e.message : e) }; }
+      if (!sourceDeleted) return { success: false, message: 'ไม่พบพนักงานคนนี้ในไฟล์ต้นฉบับ (หรือมีชื่อซ้ำ) จึงยังไม่ลบข้อมูล กรุณาซิงค์รายชื่อแล้วลองใหม่' };
+    }
+    deleteMemberFromSheet(curSheet, stageName, team, role);
     revokeUserSessions_('Employee', stageName);
-
-    try {
-      const sourceSs = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
-      const sourceSheet = sourceSs.getSheetByName('vj mc all') || sourceSs.getSheets()[0];
-      deleteMemberFromSheet(sourceSheet, stageName, team, role);
-    } catch (e) {}
+    CacheService.getScriptCache().remove('EMPLOYEE_LOGIN_NAME_OPTIONS_V2');
 
     logSystemAction_('Super Admin', authUser.name, 'DELETE_MEMBER', clientIp, 'ลบพนักงาน: ' + stageName + ' | ' + String(team || '-') + ' | ' + String(role || '-'));
     return { success: true, message: 'ลบพนักงาน ' + stageName + (team ? ' ทีม ' + team : '') + (role ? ' ตำแหน่ง ' + role : '') + ' สำเร็จ' };
@@ -2640,26 +2640,10 @@ function setUserPassword(targetType, targetUsername, newPassword, currentUserInf
     const team = String(row[idx.team] || '');
     const role = String(row[idx.role] || 'Employee');
     if (stageName !== username || team !== String(targetTeam || '') || role !== String(targetRole || 'Employee')) return { success: false, message: 'ข้อมูลพนักงานเปลี่ยนแปลงแล้ว กรุณาค้นหาใหม่' };
-    employeeSheet.getRange(rowIndex, idx.password + 1).setValue(password);
+    // Source roster first, then the database; a failed source write leaves both unchanged.
+    const passwordResult = applyRosterMemberChange_({ stgeName: stageName, team: team, role: role }, { password: password });
+    if (!passwordResult.success) return passwordResult;
     revokeUserSessions_('Employee', stageName);
-
-    // Sync the source roster only when there is exactly one matching identity.
-    try {
-      if (SOURCE_SPREADSHEET_ID) {
-        const sourceSheet = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID).getSheetByName('vj mc all');
-        if (sourceSheet) {
-          const sourceRows = sourceSheet.getDataRange().getValues();
-          const sourceHeaders = sourceRows[0].map(value => String(value || '').trim().toUpperCase());
-          const sourceIdx = { name: sourceHeaders.indexOf('NAME') >= 0 ? sourceHeaders.indexOf('NAME') : 0, stage: sourceHeaders.indexOf('STGE NAME') >= 0 ? sourceHeaders.indexOf('STGE NAME') : 1, team: sourceHeaders.indexOf('TEAM') >= 0 ? sourceHeaders.indexOf('TEAM') : 2, role: sourceHeaders.indexOf('ROLE') >= 0 ? sourceHeaders.indexOf('ROLE') : 3, password: sourceHeaders.indexOf('PASSWORD') >= 0 ? sourceHeaders.indexOf('PASSWORD') : 6 };
-          const matches = [];
-          for (let i = 1; i < sourceRows.length; i++) {
-            const sourceStage = String(sourceRows[i][sourceIdx.stage] || sourceRows[i][sourceIdx.name] || '').trim();
-            if (sourceStage === username && String(sourceRows[i][sourceIdx.team] || '') === team && String(sourceRows[i][sourceIdx.role] || 'Employee') === role) matches.push(i + 1);
-          }
-          if (matches.length === 1) sourceSheet.getRange(matches[0], sourceIdx.password + 1).setValue(password);
-        }
-      }
-    } catch (syncError) {}
     logSystemAction_('Super Admin', authUser.username, 'SET_EMPLOYEE_PASSWORD', clientIp, 'ตั้งรหัสผ่านพนักงาน: ' + username + ' / ' + team + ' / ' + role);
     return { success: true, message: 'ตั้งรหัสผ่านพนักงานเรียบร้อยแล้ว' };
   } catch (e) {
@@ -2680,9 +2664,16 @@ function logSystemAction_Direct_(spreadsheetObj, userType, username, action, ip,
     if (sheet) {
       const logId = 'LOG-' + Utilities.getUuid().substring(0, 8).toUpperCase();
       const timestamp = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
-      sheet.appendRow([logId, timestamp, userType || 'Unknown', username || 'Anonymous', action, ip || '-', details || '']);
+      sheet.appendRow([logId, timestamp, userType || 'Unknown', username || 'Anonymous', action, ip || '-', details || ''].map(safeLogCellText_));
     }
   } catch (e) {}
+}
+
+// Log values can come from unauthenticated input (for example a login username).
+// Keep them as plain text so Sheets never evaluates them as a formula.
+function safeLogCellText_(value) {
+  const text = String(value == null ? '' : value).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(0, 1000);
+  return /^[=+\-@\t\r]/.test(text) ? "'" + text : text;
 }
 
 function formatDateString(val) {
