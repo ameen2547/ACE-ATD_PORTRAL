@@ -53,6 +53,7 @@ function createAuthSession_(user) {
     username: user.username || user.stgeName || user.name,
     name: user.name || user.stgeName || user.username,
     stgeName: user.stgeName || '',
+    employeeId: user.employeeId || '',
     team: user.team || '',
     role: user.role || '',
     issuedAt: Date.now()
@@ -1408,6 +1409,7 @@ function getAllMembersWithTeams(currentUser, skipSync) {
     const empStatusIdx = headers.indexOf('EMPLOYMENT_STATUS') !== -1 ? headers.indexOf('EMPLOYMENT_STATUS') : 12; // Column M
 
     const members = [];
+    const scheduleMap = getEmployeeScheduleMap_(ss);
     for (let i = 1; i < data.length; i++) {
       const stge = data[i][stgeIdx] || data[i][nameIdx];
       if (!stge) continue;
@@ -1423,7 +1425,8 @@ function getAllMembersWithTeams(currentUser, skipSync) {
         idTikTok: tiktokIdx !== -1 ? String(data[i][tiktokIdx] || '') : '',
         shift: shiftIdx !== -1 ? String(data[i][shiftIdx] || '') : '',
         status: statusIdx !== -1 && data[i][statusIdx] ? String(data[i][statusIdx]).trim() : 'Active',
-        employmentStatus: empStatusIdx !== -1 && data[i][empStatusIdx] ? String(data[i][empStatusIdx]).trim() : 'Active'
+        employmentStatus: empStatusIdx !== -1 && data[i][empStatusIdx] ? String(data[i][empStatusIdx]).trim() : 'Active',
+        workDays: employeeIdIdx >= 0 ? (scheduleMap[String(data[i][employeeIdIdx] || '').trim().toUpperCase()] || '') : ''
       });
     }
     return { success: true, members: members, syncSuccess: !!syncResult.success, message: syncResult.success ? '' : 'แสดงข้อมูลเดิมจากฐานข้อมูล แต่ซิงค์ไฟล์ต้นฉบับไม่สำเร็จ: ' + (syncResult.message || 'ไม่ทราบสาเหตุ') };
@@ -1452,7 +1455,7 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
     if (!stgeName) return { success: false, message: 'กรุณาระบุ Stage Name (คอลัมน์ B)' };
     if (stgeName.length > 150) return { success: false, message: 'Stage Name ยาวเกิน 150 ตัวอักษร' };
     if (memberObj.password && !isValidPasswordLength_(memberObj.password)) return { success: false, message: 'รหัสผ่านต้องมีความยาว 5–8 ตัวอักษร' };
-    if (memberObj.status && memberObj.status !== 'Active' && memberObj.status !== 'Locked') return { success: false, message: 'สถานะบัญชีไม่ถูกต้อง' };
+    if (memberObj.status && ['Active', 'Normal', 'Locked'].indexOf(memberObj.status) < 0) return { success: false, message: 'สถานะบัญชีไม่ถูกต้อง' };
     if (memberObj.employmentStatus && memberObj.employmentStatus !== 'Active' && memberObj.employmentStatus !== 'Resigned') return { success: false, message: 'สถานะการทำงานไม่ถูกต้อง' };
 
     // คำนวณจำนวนวันทำงาน Auto หากมีการส่ง WORK START มา แต่ไม่มี WORK TIME
@@ -1513,6 +1516,8 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
     }
     const result = applyRosterMemberChange_(isNew ? { stgeName: stgeName, team: changes.team } : { employeeId: oldEmployeeId, stgeName: stgeName, team: oldValue('team') }, changes, { allowCreate: isNew });
     if (!result.success) return result;
+    // Personal work days (empty = use the team's work days).
+    if (memberObj.workDays !== undefined) saveEmployeeWorkDays_(ss, employeeId, stgeName, changes.team || oldValue('team'), memberObj.workDays, authUser.name || authUser.username);
 
     // A new password, a lock or a resignation must end the member's current sessions.
     const revoked = !isNew && (changes.password || changes.status === 'Locked' || changes.employmentStatus === 'Resigned');
@@ -1756,6 +1761,7 @@ function saveOvertimeLog(item, currentUser, clientIp) {
   const team = safeImportCellText_(person.team);
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  let notify = null;
   try {
     const sheet = ensureOvertimeSheet_(getDatabase());
     const records = sheet.getDataRange().getValues();
@@ -1769,11 +1775,13 @@ function saveOvertimeLog(item, currentUser, clientIp) {
     const otId = 'OT-' + Utilities.getUuid().substring(0, 8).toUpperCase();
     sheet.appendRow([otId, date, name, team, startTime, endTime, breakMinutes, hours.toFixed(2), reason, 'Pending', recordedBy, recordedAt, safeImportCellText_(person.role || ''), coverTeam]);
     logSystemAction_(employeeSession ? 'Employee' : 'Admin', recordedBy, 'CREATE_OVERTIME_LOG', clientIp, otId + ' ' + name + ' ' + date + ' ' + hours.toFixed(2) + ' ชม.');
+    if (employeeSession) notify = { name: name, team: team, date: date, startTime: startTime, endTime: endTime, hours: hours.toFixed(2), reason: reason };
     return { success: true, message: 'บันทึก OT ' + hours.toFixed(2) + ' ชั่วโมงแล้ว (รออนุมัติ)', otId: otId };
   } catch (e) {
     return { success: false, message: 'บันทึก OT ไม่สำเร็จ: ' + e.toString() };
   } finally {
     lock.releaseLock();
+    if (notify) notifyOvertimeRequested_(notify);
   }
 }
 
@@ -1947,6 +1955,7 @@ function getShiftSettings(currentUser) {
     if (!sheet) return [];
 
     const data = sheet.getDataRange().getValues();
+    const workDaysIdx = (data[0] || []).map(value => String(value || '').trim().toUpperCase()).indexOf('WORK_DAYS');
     const settings = [];
     for (let i = 1; i < data.length; i++) {
       if (data[i][0]) {
@@ -1955,7 +1964,8 @@ function getShiftSettings(currentUser) {
           workStart: formatDateOrTime(data[i][1]),
           workEnd: formatDateOrTime(data[i][2]),
           lateThreshold: formatDateOrTime(data[i][3]),
-          note: data[i][4] || ''
+          note: data[i][4] || '',
+          workDays: normalizeWorkDays_(workDaysIdx >= 0 ? data[i][workDaysIdx] : '') || DEFAULT_WORK_DAYS_
         });
       }
     }
@@ -2001,7 +2011,9 @@ function saveShiftSettings(settingsArray, currentUser, clientIp) {
     if (!workStart || workStart === '-' || !workEnd || workEnd === '-' || !lateThreshold || lateThreshold === '-') {
       return { success: false, message: 'เวลาของทีม ' + team + ' ไม่ถูกต้อง (ใช้รูปแบบ HH:MM)' };
     }
-    rows.push([safeImportCellText_(team), workStart, workEnd, lateThreshold, safeImportCellText_(String(item.note || '').slice(0, 300))]);
+    const workDays = item.workDays == null ? DEFAULT_WORK_DAYS_ : normalizeWorkDays_(item.workDays);
+    if (!workDays) return { success: false, message: 'ทีม ' + team + ' ต้องมีวันทำงานอย่างน้อย 1 วัน' };
+    rows.push([safeImportCellText_(team), workStart, workEnd, lateThreshold, safeImportCellText_(String(item.note || '').slice(0, 300)), workDays]);
   }
 
   const lock = LockService.getScriptLock();
@@ -2011,10 +2023,10 @@ function saveShiftSettings(settingsArray, currentUser, clientIp) {
     let sheet = ss.getSheetByName('Shift_Settings');
     if (!sheet) sheet = ss.insertSheet('Shift_Settings');
     else sheet.clearContents();
-    const output = [['TEAM', 'WORK_START', 'WORK_END', 'LATE_THRESHOLD', 'Note']].concat(rows);
+    const output = [['TEAM', 'WORK_START', 'WORK_END', 'LATE_THRESHOLD', 'Note', 'WORK_DAYS']].concat(rows);
     // Keep times as text so they compare correctly with imported HH:mm:ss values.
-    sheet.getRange(1, 1, output.length, 5).setNumberFormat('@');
-    sheet.getRange(1, 1, output.length, 5).setValues(output);
+    sheet.getRange(1, 1, output.length, 6).setNumberFormat('@');
+    sheet.getRange(1, 1, output.length, 6).setValues(output);
 
     logSystemAction_('Admin', authUser.name, 'UPDATE_SHIFT_SETTINGS', clientIp, 'อัปเดตการตั้งค่าเวลางานตามทีม (' + rows.length + ' ทีม)');
     return { success: true, message: 'บันทึกการตั้งค่าทีมและกะเวลาเรียบร้อยแล้ว' };
@@ -2741,4 +2753,804 @@ function savePositionsList(positionsArray, currentUser, clientIp) {
   } catch (e) {
     return { success: false, message: 'เกิดข้อผิดพลาดในการบันทึกตำแหน่ง: ' + e.toString() };
   }
+}
+
+/**
+ * ============================================================================
+ * Leave, holidays, work days, attendance exceptions, backups and e-mail alerts
+ * ============================================================================
+ */
+const LEAVE_SHEET_ = 'Leave_Requests';
+const LEAVE_HEADERS_ = ['LeaveID', 'EmployeeID', 'StageName', 'Team', 'LeaveType', 'StartDate', 'EndDate', 'Portion', 'Days', 'Reason', 'Status', 'RequestedBy', 'RequestedAt', 'ReviewedBy', 'ReviewedAt', 'ReviewNote'];
+const HOLIDAY_SHEET_ = 'Holidays';
+const HOLIDAY_HEADERS_ = ['Date', 'Name', 'Team', 'CreatedBy', 'CreatedAt'];
+const SCHEDULE_SHEET_ = 'Employee_Schedules';
+const SCHEDULE_HEADERS_ = ['EmployeeID', 'StageName', 'Team', 'WorkDays', 'UpdatedBy', 'UpdatedAt'];
+const LEAVE_TYPES_ = [
+  { code: 'SICK', label: 'ลาป่วย', defaultQuota: 30 },
+  { code: 'PERSONAL', label: 'ลากิจ', defaultQuota: 6 },
+  { code: 'VACATION', label: 'ลาพักร้อน', defaultQuota: 6 },
+  { code: 'OTHER', label: 'ลาอื่น ๆ', defaultQuota: 0 }
+];
+const DEFAULT_WORK_DAYS_ = '1,2,3,4,5,6'; // ISO weekday numbers: 1 = Monday ... 7 = Sunday
+const NOTIFY_SETTINGS_KEY_ = 'NOTIFY_SETTINGS_V1';
+const BACKUP_PREFIX_ = 'ACE_Attendance_Backup_';
+
+function nowText_() { return Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'); }
+function todayKey_() { return Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'); }
+function dateFromKey_(key) { const p = String(key).split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])); }
+function keyFromUtcDate_(date) { return date.getUTCFullYear() + '-' + String(date.getUTCMonth() + 1).padStart(2, '0') + '-' + String(date.getUTCDate()).padStart(2, '0'); }
+function addDaysToKey_(key, days) { const d = dateFromKey_(key); d.setUTCDate(d.getUTCDate() + days); return keyFromUtcDate_(d); }
+function isoWeekday_(key) { return dateFromKey_(key).getUTCDay() || 7; }
+function monthLastDay_(yearMonth) { const p = yearMonth.split('-').map(Number); return keyFromUtcDate_(new Date(Date.UTC(p[0], p[1], 0))); }
+
+function normalizeWorkDays_(value) {
+  const days = String(value == null ? '' : value).split(/[^0-9]+/).map(Number).filter(n => n >= 1 && n <= 7);
+  return Array.from(new Set(days)).sort().join(',');
+}
+
+// Creates the sheet with its header when missing, and adds any missing header columns.
+function ensureSheetWithHeaders_(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    return sheet;
+  }
+  headers.forEach(header => ensureColumnHeader(sheet, header));
+  return sheet;
+}
+
+function appendTextRow_(sheet, values) {
+  const row = sheet.getLastRow() + 1;
+  const range = sheet.getRange(row, 1, 1, values.length);
+  range.setNumberFormat('@');
+  range.setValues([values.map(value => (typeof value === 'number' ? String(value) : safeImportCellText_(value)))]);
+  return row;
+}
+
+function sheetObjects_(sheet) {
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const rows = sheet.getDataRange().getValues();
+  const headers = rows[0].map(value => String(value || '').trim());
+  return rows.slice(1).map(function(row, index) {
+    const item = { _row: index + 2 };
+    headers.forEach(function(header, column) { if (header) item[header] = row[column]; });
+    return item;
+  });
+}
+
+function setSheetCell_(sheet, rowNumber, header, value) {
+  const column = ensureColumnHeader(sheet, header) + 1;
+  const range = sheet.getRange(rowNumber, column);
+  range.setNumberFormat('@');
+  range.setValue(typeof value === 'number' ? String(value) : safeImportCellText_(value));
+}
+
+// --------------------------- Work days and holidays -------------------------
+
+function getTeamWorkDaysMap_(ss) {
+  const map = {};
+  const sheet = ss.getSheetByName('Shift_Settings');
+  if (!sheet || sheet.getLastRow() < 2) return map;
+  const rows = sheet.getDataRange().getValues();
+  const headers = rows[0].map(value => String(value || '').trim().toUpperCase());
+  const workDaysIdx = headers.indexOf('WORK_DAYS');
+  for (let i = 1; i < rows.length; i++) {
+    const team = String(rows[i][0] || '').trim();
+    if (!team) continue;
+    map[team.toUpperCase()] = {
+      workDays: workDaysIdx >= 0 ? normalizeWorkDays_(rows[i][workDaysIdx]) : '',
+      workStart: normalizeImportTime_(formatDateOrTime(rows[i][1])) || '',
+      workEnd: normalizeImportTime_(formatDateOrTime(rows[i][2])) || ''
+    };
+  }
+  return map;
+}
+
+function getEmployeeScheduleMap_(ss) {
+  const map = {};
+  sheetObjects_(ss.getSheetByName(SCHEDULE_SHEET_)).forEach(function(item) {
+    const key = String(item.EmployeeID || '').trim().toUpperCase();
+    const workDays = normalizeWorkDays_(item.WorkDays);
+    if (key && workDays) map[key] = workDays;
+  });
+  return map;
+}
+
+function resolveWorkDays_(person, teamMap, scheduleMap) {
+  const own = scheduleMap[String(person.employeeId || '').toUpperCase()];
+  if (own) return own;
+  const team = teamMap[String(person.team || '').toUpperCase()];
+  if (team && team.workDays) return team.workDays;
+  const fallback = teamMap.DEFAULT;
+  return (fallback && fallback.workDays) || DEFAULT_WORK_DAYS_;
+}
+
+function saveEmployeeWorkDays_(ss, employeeId, stageName, team, workDays, updatedBy) {
+  const id = String(employeeId || '').trim();
+  if (!id) return;
+  const days = normalizeWorkDays_(workDays);
+  const sheet = ensureSheetWithHeaders_(ss, SCHEDULE_SHEET_, SCHEDULE_HEADERS_);
+  const existing = sheetObjects_(sheet).filter(item => String(item.EmployeeID || '').trim().toUpperCase() === id.toUpperCase());
+  if (!days) {
+    existing.reverse().forEach(item => sheet.deleteRow(item._row));
+    return;
+  }
+  if (existing.length) {
+    setSheetCell_(sheet, existing[0]._row, 'StageName', stageName);
+    setSheetCell_(sheet, existing[0]._row, 'Team', team);
+    setSheetCell_(sheet, existing[0]._row, 'WorkDays', days);
+    setSheetCell_(sheet, existing[0]._row, 'UpdatedBy', updatedBy);
+    setSheetCell_(sheet, existing[0]._row, 'UpdatedAt', nowText_());
+  } else {
+    appendTextRow_(sheet, [id, stageName, team, days, updatedBy, nowText_()]);
+  }
+}
+
+function readHolidays_(ss) {
+  return sheetObjects_(ss.getSheetByName(HOLIDAY_SHEET_)).map(function(item) {
+    return { row: item._row, date: attendanceDateKey_(item.Date), name: String(item.Name || ''), team: String(item.Team || 'ALL').trim() || 'ALL', createdBy: String(item.CreatedBy || '') };
+  }).filter(item => /^\d{4}-\d{2}-\d{2}$/.test(item.date));
+}
+
+function holidayLookup_(holidays) {
+  const map = {};
+  holidays.forEach(function(item) {
+    if (!map[item.date]) map[item.date] = [];
+    map[item.date].push(item);
+  });
+  return function(dateKey, team) {
+    const list = map[dateKey] || [];
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].team.toUpperCase() === 'ALL' || list[i].team.toUpperCase() === String(team || '').toUpperCase()) return list[i];
+    }
+    return null;
+  };
+}
+
+function getHolidays(year, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin') && !isAuthorizedUser_(currentUser, 'Employee')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล', holidays: [] };
+  const y = String(year || '').trim();
+  if (!/^\d{4}$/.test(y)) return { success: false, message: 'ปีไม่ถูกต้อง', holidays: [] };
+  const holidays = readHolidays_(getDatabase()).filter(item => item.date.slice(0, 4) === y).sort((a, b) => a.date.localeCompare(b.date));
+  return { success: true, holidays: holidays };
+}
+
+function saveHoliday(item, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  item = item || {};
+  const date = normalizeImportDate_(item.date);
+  const name = String(item.name || '').trim();
+  const team = String(item.team || 'ALL').trim() || 'ALL';
+  if (!date) return { success: false, message: 'กรุณาเลือกวันที่ให้ถูกต้อง' };
+  if (!name || name.length > 150 || team.length > 150) return { success: false, message: 'กรุณาระบุชื่อวันหยุด (ไม่เกิน 150 ตัวอักษร)' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    const sheet = ensureSheetWithHeaders_(ss, HOLIDAY_SHEET_, HOLIDAY_HEADERS_);
+    if (readHolidays_(ss).some(h => h.date === date && h.team.toUpperCase() === team.toUpperCase())) return { success: false, message: 'มีวันหยุดวันนี้สำหรับกลุ่มนี้อยู่แล้ว' };
+    appendTextRow_(sheet, [date, name, team, authUser.name || authUser.username, nowText_()]);
+    logSystemAction_('Admin', authUser.name, 'ADD_HOLIDAY', clientIp, date + ' ' + name + ' (' + team + ')');
+    return { success: true, message: 'เพิ่มวันหยุด ' + name + ' (' + date + ') แล้ว' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteHoliday(date, team, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  const key = normalizeImportDate_(date);
+  const group = String(team || 'ALL').trim() || 'ALL';
+  if (!key) return { success: false, message: 'วันที่ไม่ถูกต้อง' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    const sheet = ss.getSheetByName(HOLIDAY_SHEET_);
+    const matches = readHolidays_(ss).filter(h => h.date === key && h.team.toUpperCase() === group.toUpperCase());
+    if (!sheet || !matches.length) return { success: false, message: 'ไม่พบวันหยุดที่เลือก' };
+    matches.sort((a, b) => b.row - a.row).forEach(h => sheet.deleteRow(h.row));
+    logSystemAction_('Admin', authUser.name, 'DELETE_HOLIDAY', clientIp, key + ' (' + group + ')');
+    return { success: true, message: 'ลบวันหยุดแล้ว' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// --------------------------------- Roster -----------------------------------
+
+function readActiveRoster_(ss) {
+  const sheet = ss.getSheetByName('vj mc all');
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const rows = sheet.getDataRange().getValues();
+  const idx = rosterFieldIndexes_(rows[0]);
+  const people = [];
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
+    const stage = String((idx.stgeName >= 0 ? row[idx.stgeName] : '') || (idx.fullName >= 0 ? row[idx.fullName] : '') || '').trim();
+    if (!stage) continue;
+    const employment = idx.employmentStatus >= 0 ? String(row[idx.employmentStatus] || 'Active').trim() : 'Active';
+    if (employment === 'Resigned') continue;
+    const startRaw = idx.workStart >= 0 ? row[idx.workStart] : '';
+    const startKey = startRaw instanceof Date ? attendanceDateKey_(startRaw) : (normalizeImportDate_(String(startRaw || '').slice(0, 10)) || '');
+    people.push({
+      employeeId: idx.employeeId >= 0 ? String(row[idx.employeeId] || '').trim() : '',
+      stgeName: stage,
+      fullName: idx.fullName >= 0 ? String(row[idx.fullName] || '').trim() : '',
+      team: idx.team >= 0 ? String(row[idx.team] || '').trim() || 'DEFAULT' : 'DEFAULT',
+      role: idx.role >= 0 ? String(row[idx.role] || '').trim() || 'Employee' : 'Employee',
+      startDate: startKey
+    });
+  }
+  return people;
+}
+
+function findRosterPersonForSession_(ss, session) {
+  const people = readActiveRoster_(ss).filter(p => p.stgeName.toLowerCase() === String(session.stgeName || '').trim().toLowerCase());
+  const byId = session.employeeId ? people.filter(p => p.employeeId && p.employeeId === session.employeeId) : [];
+  if (byId.length === 1) return byId[0];
+  const byTeam = people.filter(p => !session.team || p.team.toLowerCase() === String(session.team).trim().toLowerCase());
+  return byTeam.length === 1 ? byTeam[0] : null;
+}
+
+// --------------------------------- Leave ------------------------------------
+
+function leaveTypeByCode_(code) { return LEAVE_TYPES_.find(type => type.code === String(code || '').toUpperCase()) || null; }
+
+function getLeaveQuotas_() {
+  let saved = {};
+  try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty('LEAVE_QUOTAS_V1') || '{}'); } catch (e) {}
+  const quotas = {};
+  LEAVE_TYPES_.forEach(type => { const value = Number(saved[type.code]); quotas[type.code] = isFinite(value) && value >= 0 ? value : type.defaultQuota; });
+  return quotas;
+}
+
+function readLeaves_(ss) {
+  return sheetObjects_(ss.getSheetByName(LEAVE_SHEET_)).map(function(item) {
+    return {
+      row: item._row,
+      leaveId: String(item.LeaveID || ''),
+      employeeId: String(item.EmployeeID || '').trim(),
+      stgeName: String(item.StageName || '').trim(),
+      team: String(item.Team || '').trim(),
+      type: String(item.LeaveType || '').toUpperCase(),
+      typeLabel: (leaveTypeByCode_(item.LeaveType) || { label: String(item.LeaveType || '') }).label,
+      startDate: attendanceDateKey_(item.StartDate),
+      endDate: attendanceDateKey_(item.EndDate),
+      portion: String(item.Portion || 'FULL').toUpperCase(),
+      days: Number(item.Days) || 0,
+      reason: String(item.Reason || ''),
+      status: String(item.Status || 'Pending'),
+      requestedBy: String(item.RequestedBy || ''),
+      requestedAt: formatDateString(item.RequestedAt),
+      reviewedBy: String(item.ReviewedBy || ''),
+      reviewedAt: item.ReviewedAt ? formatDateString(item.ReviewedAt) : '',
+      reviewNote: String(item.ReviewNote || '')
+    };
+  }).filter(item => item.leaveId);
+}
+
+function leaveBelongsTo_(leave, person) {
+  if (leave.employeeId && person.employeeId) return leave.employeeId.toUpperCase() === person.employeeId.toUpperCase();
+  return leave.stgeName.toLowerCase() === person.stgeName.toLowerCase() && leave.team.toLowerCase() === person.team.toLowerCase();
+}
+
+// Work days (after holidays) a leave covers for this person; half days count 0.5.
+function countLeaveDays_(person, startDate, endDate, portion, context) {
+  const workDays = resolveWorkDays_(person, context.teamMap, context.scheduleMap).split(',');
+  let days = 0;
+  for (let key = startDate; key <= endDate; key = addDaysToKey_(key, 1)) {
+    if (workDays.indexOf(String(isoWeekday_(key))) < 0) continue;
+    if (context.isHoliday(key, person.team)) continue;
+    days += 1;
+  }
+  return portion === 'FULL' ? days : days * 0.5;
+}
+
+function leaveContext_(ss) {
+  return { teamMap: getTeamWorkDaysMap_(ss), scheduleMap: getEmployeeScheduleMap_(ss), isHoliday: holidayLookup_(readHolidays_(ss)) };
+}
+
+function leaveBalances_(person, leaves, year) {
+  const quotas = getLeaveQuotas_();
+  return LEAVE_TYPES_.map(function(type) {
+    let used = 0, pending = 0;
+    leaves.forEach(function(leave) {
+      if (leave.type !== type.code || leave.startDate.slice(0, 4) !== String(year) || !leaveBelongsTo_(leave, person)) return;
+      if (leave.status === 'Approved') used += leave.days;
+      else if (leave.status === 'Pending') pending += leave.days;
+    });
+    const quota = quotas[type.code];
+    return { code: type.code, label: type.label, quota: quota, used: used, pending: pending, remaining: quota > 0 ? Math.max(0, quota - used - pending) : null };
+  });
+}
+
+function getLeaveOptions(currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin') && !isAuthorizedUser_(currentUser, 'Employee')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const quotas = getLeaveQuotas_();
+  return { success: true, types: LEAVE_TYPES_.map(type => ({ code: type.code, label: type.label, quota: quotas[type.code] })) };
+}
+
+function saveLeaveQuotas(quotas, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  const output = {};
+  for (let i = 0; i < LEAVE_TYPES_.length; i++) {
+    const code = LEAVE_TYPES_[i].code;
+    const value = Number(quotas && quotas[code]);
+    if (!isFinite(value) || value < 0 || value > 365 || Math.round(value * 2) !== value * 2) return { success: false, message: 'โควตา ' + LEAVE_TYPES_[i].label + ' ต้องเป็น 0–365 วัน (ทีละครึ่งวัน)' };
+    output[code] = value;
+  }
+  PropertiesService.getScriptProperties().setProperty('LEAVE_QUOTAS_V1', JSON.stringify(output));
+  logSystemAction_('Admin', authUser.name, 'UPDATE_LEAVE_QUOTAS', clientIp, JSON.stringify(output));
+  return { success: true, message: 'บันทึกโควตาวันลาแล้ว (0 = ไม่จำกัด)' };
+}
+
+function submitLeaveRequest(request, currentUser, clientIp) {
+  const adminUser = isAuthorizedUser_(currentUser, 'Admin');
+  const employeeSession = isAuthorizedUser_(currentUser, 'Employee');
+  if (!adminUser && !employeeSession) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  request = request || {};
+  const type = leaveTypeByCode_(request.type);
+  const startDate = normalizeImportDate_(request.startDate);
+  const endDate = normalizeImportDate_(request.endDate || request.startDate);
+  const portion = ['FULL', 'AM', 'PM'].indexOf(String(request.portion || 'FULL').toUpperCase()) >= 0 ? String(request.portion || 'FULL').toUpperCase() : '';
+  const reason = String(request.reason || '').trim();
+  if (!type) return { success: false, message: 'กรุณาเลือกประเภทการลา' };
+  if (!startDate || !endDate || endDate < startDate) return { success: false, message: 'กรุณาเลือกวันที่เริ่มและสิ้นสุดให้ถูกต้อง' };
+  if (!portion || (portion !== 'FULL' && startDate !== endDate)) return { success: false, message: 'ลาครึ่งวันได้เฉพาะการลาวันเดียว' };
+  if (reason.length > 500) return { success: false, message: 'เหตุผลยาวเกิน 500 ตัวอักษร' };
+  const today = todayKey_();
+  if (startDate < addDaysToKey_(today, -60) || endDate > addDaysToKey_(today, 366) || addDaysToKey_(startDate, 60) < endDate) return { success: false, message: 'ช่วงวันลาต้องไม่เกิน 60 วัน และอยู่ในช่วง 60 วันย้อนหลังถึง 1 ปีข้างหน้า' };
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  let notify = null;
+  try {
+    const ss = getDatabase();
+    let person = null;
+    if (employeeSession) {
+      person = findRosterPersonForSession_(ss, employeeSession);
+      if (!person) return { success: false, message: 'ไม่สามารถยืนยันข้อมูลพนักงานได้ กรุณาออกจากระบบแล้วเข้าใหม่' };
+    } else {
+      const roster = readActiveRoster_(ss);
+      const ident = rosterMemberIdentity_(request);
+      const matches = roster.filter(p => (ident.employeeId ? p.employeeId === ident.employeeId : (p.stgeName.toLowerCase() === ident.stgeName.toLowerCase() && (!ident.team || p.team.toLowerCase() === ident.team.toLowerCase()))));
+      if (matches.length !== 1) return { success: false, message: 'กรุณาเลือกพนักงานจากรายชื่อ (ระบุทีมหากชื่อซ้ำ)' };
+      person = matches[0];
+    }
+    const context = leaveContext_(ss);
+    const days = countLeaveDays_(person, startDate, endDate, portion, context);
+    if (days <= 0) return { success: false, message: 'ช่วงที่เลือกไม่มีวันทำงาน (เป็นวันหยุดทั้งหมด)' };
+
+    const leaves = readLeaves_(ss);
+    const overlap = leaves.find(l => leaveBelongsTo_(l, person) && (l.status === 'Pending' || l.status === 'Approved') && l.startDate <= endDate && l.endDate >= startDate &&
+      !(startDate === endDate && l.startDate === l.endDate && portion !== 'FULL' && l.portion !== 'FULL' && portion !== l.portion));
+    if (overlap) return { success: false, message: 'มีคำขอลาช่วงนี้อยู่แล้ว (' + overlap.startDate + (overlap.endDate !== overlap.startDate ? ' ถึง ' + overlap.endDate : '') + ' ' + overlap.status + ')' };
+
+    const balance = leaveBalances_(person, leaves, startDate.slice(0, 4)).find(b => b.code === type.code);
+    if (employeeSession && balance.quota > 0 && balance.used + balance.pending + days > balance.quota) {
+      return { success: false, message: type.label + ' เหลือ ' + balance.remaining + ' วัน แต่ขอ ' + days + ' วัน กรุณาติดต่อผู้ดูแล' };
+    }
+
+    const sheet = ensureSheetWithHeaders_(ss, LEAVE_SHEET_, LEAVE_HEADERS_);
+    const leaveId = 'LV-' + Utilities.getUuid().substring(0, 8).toUpperCase();
+    const actor = employeeSession ? person.stgeName : (adminUser.name || adminUser.username);
+    const status = adminUser ? 'Approved' : 'Pending';
+    appendTextRow_(sheet, [leaveId, person.employeeId, person.stgeName, person.team, type.code, startDate, endDate, portion, days, reason, status, actor, nowText_(),
+      adminUser ? actor : '', adminUser ? nowText_() : '', adminUser ? 'บันทึกโดยผู้ดูแล' : '']);
+    logSystemAction_(employeeSession ? 'Employee' : 'Admin', actor, 'CREATE_LEAVE', clientIp, leaveId + ' ' + person.stgeName + ' ' + type.label + ' ' + startDate + (endDate !== startDate ? '..' + endDate : '') + ' ' + days + ' วัน');
+    if (employeeSession) notify = { person: person, type: type, startDate: startDate, endDate: endDate, days: days, reason: reason, portion: portion };
+    const overQuota = balance.quota > 0 && balance.used + balance.pending + days > balance.quota;
+    return { success: true, leaveId: leaveId, message: (adminUser ? 'บันทึกการลา (อนุมัติแล้ว) ' : 'ส่งคำขอลาแล้ว รอผู้ดูแลอนุมัติ ') + days + ' วัน' + (overQuota ? ' (เกินโควตา ' + type.label + ')' : '') };
+  } catch (e) {
+    return { success: false, message: 'บันทึกการลาไม่สำเร็จ: ' + e.toString() };
+  } finally {
+    lock.releaseLock();
+    if (notify) notifyLeaveRequested_(notify);
+  }
+}
+
+function getMyLeaveRequests(year, currentUser) {
+  const session = isAuthorizedUser_(currentUser, 'Employee');
+  if (!session) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const y = /^\d{4}$/.test(String(year || '')) ? String(year) : todayKey_().slice(0, 4);
+  const ss = getDatabase();
+  const person = findRosterPersonForSession_(ss, session);
+  if (!person) return { success: false, message: 'ไม่สามารถยืนยันข้อมูลพนักงานได้ กรุณาออกจากระบบแล้วเข้าใหม่' };
+  const leaves = readLeaves_(ss);
+  const mine = leaves.filter(l => leaveBelongsTo_(l, person) && (l.startDate.slice(0, 4) === y || l.endDate.slice(0, 4) === y))
+    .sort((a, b) => b.startDate.localeCompare(a.startDate));
+  return { success: true, year: y, leaves: mine.map(stripRow_), balances: leaveBalances_(person, leaves, y) };
+}
+
+function stripRow_(item) { const copy = Object.assign({}, item); delete copy.row; return copy; }
+
+function getLeaveRequests(filter, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล', leaves: [] };
+  filter = filter || {};
+  const period = String(filter.period || '').trim();
+  const status = String(filter.status || 'ALL');
+  const team = String(filter.team || 'ALL');
+  const leaves = readLeaves_(getDatabase()).filter(function(l) {
+    if (/^\d{4}-\d{2}$/.test(period) && !(l.startDate.slice(0, 7) <= period && l.endDate.slice(0, 7) >= period)) return false;
+    if (/^\d{4}$/.test(period) && !(l.startDate.slice(0, 4) <= period && l.endDate.slice(0, 4) >= period)) return false;
+    if (status !== 'ALL' && l.status !== status) return false;
+    if (team !== 'ALL' && l.team.toLowerCase() !== team.toLowerCase()) return false;
+    return true;
+  }).sort((a, b) => (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1) || b.startDate.localeCompare(a.startDate));
+  return { success: true, leaves: leaves.map(stripRow_), pending: leaves.filter(l => l.status === 'Pending').length };
+}
+
+function reviewLeaveRequest(leaveId, decision, note, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  if (decision !== 'Approved' && decision !== 'Rejected') return { success: false, message: 'ผลการพิจารณาไม่ถูกต้อง' };
+  const reviewNote = String(note || '').trim();
+  if (reviewNote.length > 500) return { success: false, message: 'หมายเหตุยาวเกิน 500 ตัวอักษร' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    const sheet = ss.getSheetByName(LEAVE_SHEET_);
+    const leave = readLeaves_(ss).find(l => l.leaveId === String(leaveId || ''));
+    if (!sheet || !leave) return { success: false, message: 'ไม่พบคำขอลา' };
+    if (leave.status !== 'Pending') return { success: false, message: 'คำขอนี้ถูกพิจารณาไปแล้ว (' + leave.status + ')' };
+    setSheetCell_(sheet, leave.row, 'Status', decision);
+    setSheetCell_(sheet, leave.row, 'ReviewedBy', authUser.name || authUser.username);
+    setSheetCell_(sheet, leave.row, 'ReviewedAt', nowText_());
+    setSheetCell_(sheet, leave.row, 'ReviewNote', reviewNote);
+    logSystemAction_('Admin', authUser.name, decision === 'Approved' ? 'APPROVE_LEAVE' : 'REJECT_LEAVE', clientIp, leave.leaveId + ' ' + leave.stgeName + ' ' + leave.startDate);
+    return { success: true, message: (decision === 'Approved' ? 'อนุมัติ' : 'ไม่อนุมัติ') + 'การลาของ ' + leave.stgeName + ' แล้ว' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function cancelLeaveRequest(leaveId, currentUser, clientIp) {
+  const adminUser = isAuthorizedUser_(currentUser, 'Admin');
+  const employeeSession = isAuthorizedUser_(currentUser, 'Employee');
+  if (!adminUser && !employeeSession) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    const sheet = ss.getSheetByName(LEAVE_SHEET_);
+    const leave = readLeaves_(ss).find(l => l.leaveId === String(leaveId || ''));
+    if (!sheet || !leave) return { success: false, message: 'ไม่พบคำขอลา' };
+    if (employeeSession) {
+      const person = findRosterPersonForSession_(ss, employeeSession);
+      if (!person || !leaveBelongsTo_(leave, person)) return { success: false, message: 'ไม่พบคำขอลา' };
+      if (leave.status !== 'Pending') return { success: false, message: 'ยกเลิกได้เฉพาะคำขอที่รออนุมัติ หากอนุมัติแล้วกรุณาติดต่อผู้ดูแล' };
+    } else if (leave.status === 'Cancelled' || leave.status === 'Rejected') {
+      return { success: false, message: 'คำขอนี้ไม่ได้อยู่ในสถานะที่ยกเลิกได้' };
+    }
+    const actor = employeeSession ? employeeSession.stgeName : (adminUser.name || adminUser.username);
+    setSheetCell_(sheet, leave.row, 'Status', 'Cancelled');
+    setSheetCell_(sheet, leave.row, 'ReviewedBy', actor);
+    setSheetCell_(sheet, leave.row, 'ReviewedAt', nowText_());
+    logSystemAction_(employeeSession ? 'Employee' : 'Admin', actor, 'CANCEL_LEAVE', clientIp, leave.leaveId + ' ' + leave.stgeName + ' ' + leave.startDate);
+    return { success: true, message: 'ยกเลิกการลาแล้ว' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// --------------------------- Attendance exceptions --------------------------
+
+// For each active person: work days, present, late, early leave, missing clock-out,
+// approved leave and absences. Days after the last imported scan date are not judged,
+// because the scanner files may not have been imported yet.
+function computeAttendanceExceptions_(ss, yearMonth, teamFilter, options) {
+  const opts = options || {};
+  const monthEnd = monthLastDay_(yearMonth);
+  const monthStart = yearMonth + '-01';
+  const context = leaveContext_(ss);
+  const leaves = readLeaves_(ss).filter(l => l.status === 'Approved' && l.startDate <= monthEnd && l.endDate >= monthStart);
+  let people = readActiveRoster_(ss);
+  if (teamFilter && teamFilter !== 'ALL') people = people.filter(p => p.team.toLowerCase() === String(teamFilter).toLowerCase());
+  if (opts.person) people = [opts.person];
+
+  const logSheet = ss.getSheetByName('Attendance_Logs');
+  const logs = logSheet && logSheet.getLastRow() > 1 ? logSheet.getDataRange().getValues() : [];
+  const byPerson = {};
+  let lastScanDate = '';
+  for (let i = 1; i < logs.length; i++) {
+    const date = attendanceDateKey_(logs[i][2]);
+    if (date.slice(0, 7) !== yearMonth) continue;
+    if (date > lastScanDate) lastScanDate = date;
+    const key = String(logs[i][1] || '').trim().toLowerCase() + '|' + String(logs[i][10] || '').trim().toLowerCase();
+    const record = { timeIn: normalizeImportTime_(formatDateOrTime(logs[i][3])) || '-', timeOut: normalizeImportTime_(formatDateOrTime(logs[i][4])) || '-', status: String(logs[i][6] || '') };
+    // Logs without a team (older imports) are matched on the name alone.
+    if (!byPerson[key]) byPerson[key] = {};
+    if (!byPerson[key][date]) byPerson[key][date] = record;
+  }
+  const today = todayKey_();
+  const judgeUntil = opts.judgeUntil || (lastScanDate ? [lastScanDate, monthEnd, today].sort()[0] : '');
+
+  const results = people.map(function(person) {
+    const workDays = resolveWorkDays_(person, context.teamMap, context.scheduleMap).split(',');
+    const shift = context.teamMap[person.team.toUpperCase()] || context.teamMap.DEFAULT || {};
+    const overnight = shift.workStart && shift.workEnd && shift.workEnd <= shift.workStart;
+    const nameKey = person.stgeName.toLowerCase();
+    const personLogs = byPerson[nameKey + '|' + person.team.toLowerCase()] || byPerson[nameKey + '|'] || {};
+    const row = { employeeId: person.employeeId, stgeName: person.stgeName, fullName: person.fullName, team: person.team, workDays: workDays.join(','),
+      scheduledDays: 0, presentDays: 0, lateDays: 0, earlyDays: 0, missingOutDays: 0, leaveDays: 0, absentDays: 0, holidayDays: 0, details: [] };
+    if (!judgeUntil || judgeUntil < monthStart) return row;
+    for (let key = monthStart; key <= judgeUntil; key = addDaysToKey_(key, 1)) {
+      if (person.startDate && key < person.startDate) continue;
+      const log = personLogs[key];
+      const isWorkDay = workDays.indexOf(String(isoWeekday_(key))) >= 0;
+      const holiday = context.isHoliday(key, person.team);
+      const leave = leaves.find(l => leaveBelongsTo_(l, person) && l.startDate <= key && l.endDate >= key);
+      if (log) {
+        row.presentDays++;
+        if (log.status === 'สาย') { row.lateDays++; row.details.push({ date: key, type: 'LATE', label: 'มาสาย', time: log.timeIn }); }
+        if (log.timeOut === '-') { row.missingOutDays++; row.details.push({ date: key, type: 'NO_OUT', label: 'ไม่มีเวลาออก', time: log.timeIn }); }
+        else if (!overnight && shift.workEnd && log.timeOut < shift.workEnd && !(leave && leave.portion === 'PM')) { row.earlyDays++; row.details.push({ date: key, type: 'EARLY', label: 'ออกก่อนเวลา', time: log.timeOut + ' (เลิก ' + shift.workEnd.slice(0, 5) + ')' }); }
+      }
+      if (!isWorkDay) continue;
+      if (holiday) { row.holidayDays++; continue; }
+      row.scheduledDays++;
+      if (leave) { row.leaveDays += leave.portion === 'FULL' ? 1 : 0.5; if (!log) row.details.push({ date: key, type: 'LEAVE', label: leave.typeLabel, time: '' }); continue; }
+      if (!log) { row.absentDays++; row.details.push({ date: key, type: 'ABSENT', label: 'ขาดงาน', time: '' }); }
+    }
+    row.details.sort((a, b) => a.date.localeCompare(b.date));
+    return row;
+  });
+  return { judgeUntil: judgeUntil && judgeUntil >= monthStart ? judgeUntil : '', lastScanDate: lastScanDate, rows: results };
+}
+
+function getAttendanceExceptions(yearMonth, team, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const month = String(yearMonth || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือนในรูปแบบ YYYY-MM' };
+  try {
+    const result = computeAttendanceExceptions_(getDatabase(), month, String(team || 'ALL'));
+    result.success = true;
+    return result;
+  } catch (e) {
+    return { success: false, message: 'คำนวณไม่สำเร็จ: ' + e.toString() };
+  }
+}
+
+function getMyAttendanceExceptions(yearMonth, currentUser) {
+  const session = isAuthorizedUser_(currentUser, 'Employee');
+  if (!session) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const month = String(yearMonth || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือน' };
+  const ss = getDatabase();
+  const person = findRosterPersonForSession_(ss, session);
+  if (!person) return { success: false, message: 'ไม่สามารถยืนยันข้อมูลพนักงานได้' };
+  const result = computeAttendanceExceptions_(ss, month, 'ALL', { person: person });
+  return { success: true, judgeUntil: result.judgeUntil, row: result.rows[0] };
+}
+
+// ------------------------------- E-mail alerts -------------------------------
+
+function getNotifySettings_() {
+  let saved = {};
+  try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty(NOTIFY_SETTINGS_KEY_) || '{}'); } catch (e) {}
+  return {
+    emails: Array.isArray(saved.emails) ? saved.emails.filter(isValidEmail_) : [],
+    onLeave: saved.onLeave !== false,
+    onOvertime: saved.onOvertime !== false,
+    dailyDigest: saved.dailyDigest !== false,
+    digestHour: Number.isInteger(saved.digestHour) && saved.digestHour >= 0 && saved.digestHour <= 23 ? saved.digestHour : 9
+  };
+}
+
+function isValidEmail_(value) { return /^[^\s@<>(),;:"]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/.test(String(value || '')); }
+
+function sendAdminEmail_(subject, lines) {
+  const settings = getNotifySettings_();
+  if (!settings.emails.length) return { success: false, message: 'ยังไม่ได้ตั้งค่าอีเมลผู้รับ' };
+  try {
+    if (MailApp.getRemainingDailyQuota() < 1) return { success: false, message: 'โควตาอีเมลของวันนี้หมดแล้ว' };
+    MailApp.sendEmail({ to: settings.emails.join(','), subject: '[ACE Attendance] ' + subject, body: lines.join('\n') + '\n\n-- ส่งอัตโนมัติจากระบบ ACE Work Attendance', name: 'ACE Work Attendance' });
+    return { success: true };
+  } catch (e) {
+    console.warn('E-mail failed: ' + e);
+    return { success: false, message: 'ส่งอีเมลไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  }
+}
+
+function notifyLeaveRequested_(info) {
+  try {
+    if (!getNotifySettings_().onLeave) return;
+    const portion = info.portion === 'AM' ? ' (ครึ่งเช้า)' : info.portion === 'PM' ? ' (ครึ่งบ่าย)' : '';
+    sendAdminEmail_('คำขอลาใหม่: ' + info.person.stgeName + ' (' + info.person.team + ')', [
+      'มีคำขอลารออนุมัติ',
+      'พนักงาน: ' + info.person.stgeName + ' / ทีม ' + info.person.team + (info.person.employeeId ? ' / ' + info.person.employeeId : ''),
+      'ประเภท: ' + info.type.label + portion,
+      'วันที่: ' + info.startDate + (info.endDate !== info.startDate ? ' ถึง ' + info.endDate : '') + ' (' + info.days + ' วันทำงาน)',
+      'เหตุผล: ' + (info.reason || '-'),
+      '',
+      'เข้าระบบเพื่ออนุมัติได้ที่เมนู "วันลา & วันหยุด"'
+    ]);
+  } catch (e) {}
+}
+
+function notifyOvertimeRequested_(info) {
+  try {
+    if (!getNotifySettings_().onOvertime) return;
+    sendAdminEmail_('คำขอ OT ใหม่: ' + info.name + ' (' + info.team + ')', [
+      'มีรายการ OT รออนุมัติ',
+      'พนักงาน: ' + info.name + ' / ทีม ' + info.team,
+      'วันที่: ' + info.date + ' เวลา ' + info.startTime.slice(0, 5) + '–' + info.endTime.slice(0, 5) + ' (' + info.hours + ' ชม.)',
+      'หมายเหตุ: ' + (info.reason || '-'),
+      '',
+      'เข้าระบบเพื่ออนุมัติได้ที่เมนู "บันทึก OT รายเดือน"'
+    ]);
+  } catch (e) {}
+}
+
+function buildDailyDigest_(ss, dateKey) {
+  const result = computeAttendanceExceptions_(ss, dateKey.slice(0, 7), 'ALL', { judgeUntil: dateKey });
+  const lines = ['สรุปการลงเวลาวันที่ ' + dateKey, ''];
+  if (result.lastScanDate < dateKey) {
+    lines.push('ยังไม่มีข้อมูลสแกนนิ้วของวันที่ ' + dateKey + ' ในระบบ (นำเข้าล่าสุด: ' + (result.lastScanDate || 'ยังไม่มีในเดือนนี้') + ')');
+  } else {
+    const pick = type => result.rows.map(r => ({ r: r, d: r.details.find(d => d.date === dateKey && d.type === type) })).filter(x => x.d);
+    const section = function(title, items, withTime) {
+      lines.push(title + ' (' + items.length + ' คน)');
+      items.slice(0, 100).forEach(x => lines.push('  - ' + x.r.stgeName + ' / ' + x.r.team + (withTime && x.d.time ? ' : ' + x.d.time : '')));
+      if (items.length > 100) lines.push('  ... และอีก ' + (items.length - 100) + ' คน');
+      lines.push('');
+    };
+    section('ขาดงาน', pick('ABSENT'), false);
+    section('มาสาย', pick('LATE'), true);
+    section('ออกก่อนเวลา', pick('EARLY'), true);
+    section('ไม่มีเวลาออก', pick('NO_OUT'), true);
+    section('ลา', pick('LEAVE').map(x => ({ r: x.r, d: { time: x.d.label } })), true);
+  }
+  const pendingLeave = readLeaves_(ss).filter(l => l.status === 'Pending').length;
+  let pendingOt = 0;
+  const otSheet = ss.getSheetByName('Overtime_Logs');
+  if (otSheet && otSheet.getLastRow() > 1) pendingOt = otSheet.getDataRange().getValues().slice(1).filter(r => String(r[9] || '') === 'Pending').length;
+  lines.push('รออนุมัติ: วันลา ' + pendingLeave + ' รายการ / OT ' + pendingOt + ' รายการ');
+  return lines;
+}
+
+// ------------------------------ Backups & triggers ---------------------------
+
+function getBackupFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('BACKUP_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const folder = DriveApp.createFolder('ACE Attendance Backups');
+  props.setProperty('BACKUP_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+function backupDatabase_() {
+  const props = PropertiesService.getScriptProperties();
+  try {
+    const db = getDatabase();
+    const folder = getBackupFolder_();
+    const name = BACKUP_PREFIX_ + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd_HHmm');
+    DriveApp.getFileById(db.getId()).makeCopy(name, folder);
+    const keepDays = Math.max(7, Math.min(Number(props.getProperty('BACKUP_KEEP_DAYS')) || 30, 365));
+    const cutoff = Date.now() - keepDays * 86400000;
+    const backups = [];
+    const files = folder.getFiles();
+    while (files.hasNext()) { const file = files.next(); if (String(file.getName()).indexOf(BACKUP_PREFIX_) === 0) backups.push(file); }
+    backups.sort((a, b) => b.getDateCreated().getTime() - a.getDateCreated().getTime());
+    let removed = 0;
+    backups.forEach(function(file, index) { if (index >= 3 && file.getDateCreated().getTime() < cutoff) { file.setTrashed(true); removed++; } });
+    props.setProperty('LAST_BACKUP_AT', nowText_());
+    props.setProperty('LAST_BACKUP_NAME', name);
+    props.deleteProperty('LAST_BACKUP_ERROR');
+    return { success: true, name: name, kept: backups.length - removed, removed: removed, folderUrl: folder.getUrl() };
+  } catch (e) {
+    props.setProperty('LAST_BACKUP_ERROR', nowText_() + ' ' + String(e && e.message ? e.message : e).slice(0, 300));
+    return { success: false, message: 'สำรองข้อมูลไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  }
+}
+
+// Trigger handlers are public so time-based triggers can call them; they only run when
+// the event comes from one of this project's own triggers, not from the web page.
+function isFromProjectTrigger_(e) {
+  if (!e || !e.triggerUid) return false;
+  return ScriptApp.getProjectTriggers().some(t => String(t.getUniqueId()) === String(e.triggerUid));
+}
+
+function nightlyBackupTrigger(e) {
+  if (!isFromProjectTrigger_(e)) return;
+  const result = backupDatabase_();
+  if (!result.success) sendAdminEmail_('สำรองข้อมูลไม่สำเร็จ', [result.message]);
+}
+
+function dailyDigestTrigger(e) {
+  if (!isFromProjectTrigger_(e)) return;
+  if (!getNotifySettings_().dailyDigest) return;
+  const yesterday = addDaysToKey_(todayKey_(), -1);
+  sendAdminEmail_('สรุปการลงเวลา ' + yesterday, buildDailyDigest_(getDatabase(), yesterday));
+}
+
+function installAutomationTriggers_() {
+  const handlers = ['nightlyBackupTrigger', 'dailyDigestTrigger'];
+  ScriptApp.getProjectTriggers().forEach(t => { if (handlers.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('nightlyBackupTrigger').timeBased().everyDays(1).atHour(2).inTimezone('Asia/Bangkok').create();
+  ScriptApp.newTrigger('dailyDigestTrigger').timeBased().everyDays(1).atHour(getNotifySettings_().digestHour).inTimezone('Asia/Bangkok').create();
+  PropertiesService.getScriptProperties().setProperty('AUTOMATION_INSTALLED_AT', nowText_());
+}
+
+function getAutomationStatus(currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Super Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const props = PropertiesService.getScriptProperties();
+  const handlers = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction());
+  let folderUrl = '';
+  try { const id = props.getProperty('BACKUP_FOLDER_ID'); if (id) folderUrl = DriveApp.getFolderById(id).getUrl(); } catch (e) {}
+  let quota = null;
+  try { quota = MailApp.getRemainingDailyQuota(); } catch (e) {}
+  return {
+    success: true,
+    backupScheduled: handlers.indexOf('nightlyBackupTrigger') >= 0,
+    digestScheduled: handlers.indexOf('dailyDigestTrigger') >= 0,
+    lastBackupAt: props.getProperty('LAST_BACKUP_AT') || '',
+    lastBackupName: props.getProperty('LAST_BACKUP_NAME') || '',
+    lastBackupError: props.getProperty('LAST_BACKUP_ERROR') || '',
+    keepDays: Math.max(7, Math.min(Number(props.getProperty('BACKUP_KEEP_DAYS')) || 30, 365)),
+    folderUrl: folderUrl,
+    notify: getNotifySettings_(),
+    mailQuota: quota
+  };
+}
+
+function runBackupNow(currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Super Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  const result = backupDatabase_();
+  logSystemAction_('Super Admin', authUser.name, 'BACKUP_NOW', clientIp, result.success ? result.name : result.message);
+  if (result.success) result.message = 'สำรองข้อมูลแล้ว: ' + result.name + (result.removed ? ' (ลบไฟล์เก่า ' + result.removed + ' ไฟล์)' : '');
+  return result;
+}
+
+function saveAutomationSettings(settings, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Super Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  settings = settings || {};
+  const emails = String(settings.emails || '').split(/[\s,;]+/).map(v => v.trim()).filter(Boolean);
+  if (emails.length > 10) return { success: false, message: 'ใส่อีเมลได้ไม่เกิน 10 รายการ' };
+  const invalid = emails.filter(v => !isValidEmail_(v));
+  if (invalid.length) return { success: false, message: 'อีเมลไม่ถูกต้อง: ' + invalid.slice(0, 3).join(', ') };
+  const digestHour = Number(settings.digestHour);
+  if (!Number.isInteger(digestHour) || digestHour < 0 || digestHour > 23) return { success: false, message: 'เวลาส่งสรุปรายวันต้องเป็น 0–23 นาฬิกา' };
+  const keepDays = Number(settings.keepDays);
+  if (!Number.isInteger(keepDays) || keepDays < 7 || keepDays > 365) return { success: false, message: 'เก็บไฟล์สำรองได้ 7–365 วัน' };
+  const value = { emails: Array.from(new Set(emails)), onLeave: !!settings.onLeave, onOvertime: !!settings.onOvertime, dailyDigest: !!settings.dailyDigest, digestHour: digestHour };
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty(NOTIFY_SETTINGS_KEY_, JSON.stringify(value));
+  props.setProperty('BACKUP_KEEP_DAYS', String(keepDays));
+  try {
+    installAutomationTriggers_();
+  } catch (e) {
+    return { success: false, message: 'บันทึกการตั้งค่าแล้ว แต่ตั้งเวลาอัตโนมัติไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  }
+  logSystemAction_('Super Admin', authUser.name, 'UPDATE_AUTOMATION', clientIp, 'อีเมล ' + value.emails.length + ' รายการ, สรุปรายวัน ' + (value.dailyDigest ? digestHour + ':00' : 'ปิด') + ', เก็บสำรอง ' + keepDays + ' วัน');
+  return { success: true, message: 'บันทึกแล้ว ระบบจะสำรองข้อมูลทุกคืนเวลา 02:00' + (value.dailyDigest ? ' และส่งสรุปรายวันเวลา ' + String(digestHour).padStart(2, '0') + ':00' : '') };
+}
+
+function sendTestEmail(currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Super Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  const yesterday = addDaysToKey_(todayKey_(), -1);
+  const result = sendAdminEmail_('ทดสอบการแจ้งเตือน (ตัวอย่างสรุปวันที่ ' + yesterday + ')', ['นี่คืออีเมลทดสอบจาก ' + (authUser.name || authUser.username), ''].concat(buildDailyDigest_(getDatabase(), yesterday)));
+  logSystemAction_('Super Admin', authUser.name, 'TEST_EMAIL', clientIp, result.success ? 'ส่งสำเร็จ' : result.message);
+  return result.success ? { success: true, message: 'ส่งอีเมลทดสอบแล้ว กรุณาตรวจกล่องจดหมาย (รวมถึงสแปม)' } : result;
+}
+
+// Run once from the Apps Script editor (select "authorizeAutomation" and press Run) after
+// updating the code, so Google asks the owner to allow Drive (backups), Gmail (alerts) and
+// triggers. It only reads harmless values, so it is safe to leave public.
+function authorizeAutomation() {
+  DriveApp.getRootFolder().getName();
+  MailApp.getRemainingDailyQuota();
+  ScriptApp.getProjectTriggers();
+  return 'ok';
 }
