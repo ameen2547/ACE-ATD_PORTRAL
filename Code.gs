@@ -3419,11 +3419,29 @@ function computeAttendanceExceptions_(ss, yearMonth, teamFilter, options) {
     if (date.slice(0, 7) !== yearMonth) continue;
     if (date > lastScanDate) lastScanDate = date;
     const key = String(logs[i][1] || '').trim().toLowerCase() + '|' + String(logs[i][10] || '').trim().toLowerCase();
-    const record = { timeIn: normalizeImportTime_(formatDateOrTime(logs[i][3])) || '-', timeOut: normalizeImportTime_(formatDateOrTime(logs[i][4])) || '-', status: String(logs[i][6] || '') };
+    const record = { timeIn: normalizeImportTime_(formatDateOrTime(logs[i][3])) || '-', timeOut: normalizeImportTime_(formatDateOrTime(logs[i][4])) || '-', status: String(logs[i][6] || ''), hours: parseFloat(logs[i][5]) || 0 };
     // Logs without a team (older imports) are matched on the name alone.
     if (!byPerson[key]) byPerson[key] = {};
     if (!byPerson[key][date]) byPerson[key][date] = record;
   }
+  // Approved overtime hours per person for the month (payroll summary).
+  const otByPerson = {};
+  const otSheet = ss.getSheetByName('Overtime_Logs');
+  if (otSheet && otSheet.getLastRow() > 1) {
+    const otRows = otSheet.getDataRange().getValues();
+    const h = otRows[0].map(value => String(value || '').trim().toUpperCase());
+    const col = name => h.indexOf(name);
+    const cDate = col('DATE'), cName = col('NAME'), cTeam = col('TEAM'), cHours = col('HOURS'), cStatus = col('STATUS');
+    if (cDate >= 0 && cName >= 0 && cHours >= 0 && cStatus >= 0) {
+      for (let i = 1; i < otRows.length; i++) {
+        if (String(otRows[i][cStatus] || '') !== 'Approved' || attendanceDateKey_(otRows[i][cDate]).slice(0, 7) !== yearMonth) continue;
+        const key = String(otRows[i][cName] || '').trim().toLowerCase() + '|' + (cTeam >= 0 ? String(otRows[i][cTeam] || '').trim().toLowerCase() : '');
+        otByPerson[key] = (otByPerson[key] || 0) + (parseFloat(otRows[i][cHours]) || 0);
+      }
+    }
+  }
+  const minutesOf = t => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+
   const today = todayKey_();
   const judgeUntil = opts.judgeUntil || (lastScanDate ? [lastScanDate, monthEnd, today].sort()[0] : '');
 
@@ -3434,7 +3452,9 @@ function computeAttendanceExceptions_(ss, yearMonth, teamFilter, options) {
     const nameKey = person.stgeName.toLowerCase();
     const personLogs = byPerson[nameKey + '|' + person.team.toLowerCase()] || byPerson[nameKey + '|'] || {};
     const row = { employeeId: person.employeeId, stgeName: person.stgeName, fullName: person.fullName, team: person.team, workDays: workDays.join(','),
-      scheduledDays: 0, presentDays: 0, lateDays: 0, earlyDays: 0, missingOutDays: 0, leaveDays: 0, absentDays: 0, holidayDays: 0, details: [] };
+      scheduledDays: 0, presentDays: 0, lateDays: 0, earlyDays: 0, missingOutDays: 0, leaveDays: 0, absentDays: 0, holidayDays: 0, details: [],
+      role: person.role || '', lateMinutes: 0, earlyMinutes: 0, workHours: 0, leaveByType: {},
+      otHours: otByPerson[nameKey + '|' + person.team.toLowerCase()] || otByPerson[nameKey + '|'] || 0 };
     if (!judgeUntil || judgeUntil < monthStart) return row;
     for (let key = monthStart; key <= judgeUntil; key = addDaysToKey_(key, 1)) {
       if (person.startDate && key < person.startDate) continue;
@@ -3444,17 +3464,24 @@ function computeAttendanceExceptions_(ss, yearMonth, teamFilter, options) {
       const leave = leaves.find(l => leaveBelongsTo_(l, person) && l.startDate <= key && l.endDate >= key);
       if (log) {
         row.presentDays++;
+        row.workHours += log.hours || 0;
+        if (log.status === 'สาย') {
+          const late = minutesOf(log.timeIn) - minutesOf(shift.workStart);
+          if (shift.workStart && late > 0 && late < 720) row.lateMinutes += late;
+        }
         if (log.status === 'สาย') { row.lateDays++; row.details.push({ date: key, type: 'LATE', label: 'มาสาย', time: log.timeIn }); }
         if (log.timeOut === '-') { row.missingOutDays++; row.details.push({ date: key, type: 'NO_OUT', label: 'ไม่มีเวลาออก', time: log.timeIn }); }
-        else if (!overnight && shift.workEnd && log.timeOut < shift.workEnd && !(leave && leave.portion === 'PM')) { row.earlyDays++; row.details.push({ date: key, type: 'EARLY', label: 'ออกก่อนเวลา', time: log.timeOut + ' (เลิก ' + shift.workEnd.slice(0, 5) + ')' }); }
+        else if (!overnight && shift.workEnd && log.timeOut < shift.workEnd && !(leave && leave.portion === 'PM')) { row.earlyMinutes += Math.max(0, minutesOf(shift.workEnd) - minutesOf(log.timeOut)); row.earlyDays++; row.details.push({ date: key, type: 'EARLY', label: 'ออกก่อนเวลา', time: log.timeOut + ' (เลิก ' + shift.workEnd.slice(0, 5) + ')' }); }
       }
       if (!isWorkDay) continue;
       if (holiday) { row.holidayDays++; continue; }
       row.scheduledDays++;
-      if (leave) { row.leaveDays += leave.portion === 'FULL' ? 1 : 0.5; if (!log) row.details.push({ date: key, type: 'LEAVE', label: leave.typeLabel, time: '' }); continue; }
+      if (leave) { const portionDays = leave.portion === 'FULL' ? 1 : 0.5; row.leaveByType[leave.type] = (row.leaveByType[leave.type] || 0) + portionDays; row.leaveDays += portionDays; if (!log) row.details.push({ date: key, type: 'LEAVE', label: leave.typeLabel, time: '' }); continue; }
       if (!log) { row.absentDays++; row.details.push({ date: key, type: 'ABSENT', label: 'ขาดงาน', time: '' }); }
     }
     row.details.sort((a, b) => a.date.localeCompare(b.date));
+    row.workHours = Math.round(row.workHours * 100) / 100;
+    row.otHours = Math.round(row.otHours * 100) / 100;
     return row;
   });
   return { judgeUntil: judgeUntil && judgeUntil >= monthStart ? judgeUntil : '', lastScanDate: lastScanDate, rows: results };

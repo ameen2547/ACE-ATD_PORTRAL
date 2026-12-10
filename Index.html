@@ -1596,6 +1596,7 @@
               <div class="form-check mb-1"><input class="form-check-input" type="checkbox" id="excOnlyIssues" checked><label class="form-check-label small" for="excOnlyIssues">เฉพาะคนที่มีรายการ</label></div>
               <button type="button" class="btn btn-primary btn-sm" id="btnLoadExceptions"><i class="fa-solid fa-magnifying-glass me-1"></i>แสดง</button>
               <button type="button" class="btn btn-outline-success btn-sm" id="btnExportExceptions"><i class="fa-solid fa-file-excel me-1"></i>Excel</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnExportPayroll" title="สรุปรายคนสำหรับทำเงินเดือน: วันทำงาน สาย ขาด ลาแยกประเภท ชั่วโมงงาน และ OT ที่อนุมัติแล้ว"><i class="fa-solid fa-file-invoice-dollar me-1"></i>สรุปทำเงินเดือน</button>
             </div>
           </div>
           <div class="alert alert-light border small mb-3" id="excInfo">เลือกเดือนแล้วกด "แสดง" ระบบตัดสินเฉพาะวันที่มีข้อมูลสแกนนำเข้าแล้ว วันทำงานตั้งได้ที่หน้า "ตั้งค่ากะเวลา" (ทีม) หรือหน้าแก้ไขพนักงาน (รายคน)</div>
@@ -7071,6 +7072,30 @@ function handleSavePositions() {
       });
     }
 
+    function exportPayrollSummary() {
+      if (typeof XLSX === 'undefined') { showModalAlert('ยังโหลดไม่เสร็จ', 'กรุณารอสักครู่แล้วลองใหม่', 'warning'); return; }
+      const month = $('#excMonth').val() || currentMonthValue();
+      callServer('getAttendanceExceptions', [month, $('#excTeam').val() || 'ALL', currentUser], function(res) {
+        if (!res || !res.success) { showModalAlert('สร้างสรุปไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', 'error'); return; }
+        const leaveTypes = [['SICK', 'ลาป่วย'], ['PERSONAL', 'ลากิจ'], ['VACATION', 'ลาพักร้อน'], ['OTHER', 'ลาอื่น ๆ']];
+        const header = ['รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ทีม', 'ตำแหน่ง', 'วันทำงานตามตาราง', 'มาทำงาน (วัน)', 'ขาด (วัน)', 'มาสาย (ครั้ง)', 'สายรวม (นาที)', 'ออกก่อน (ครั้ง)', 'ออกก่อนรวม (นาที)', 'ไม่มีเวลาออก (ครั้ง)']
+          .concat(leaveTypes.map(function(t) { return t[1] + ' (วัน)'; })).concat(['ลารวม (วัน)', 'วันหยุด (วัน)', 'ชั่วโมงทำงานรวม', 'OT อนุมัติ (ชม.)']);
+        const rows = [header];
+        res.rows.slice().sort(function(a, b) { return a.team.localeCompare(b.team) || a.stgeName.localeCompare(b.stgeName); }).forEach(function(r) {
+          const byType = r.leaveByType || {};
+          rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.role || '', r.scheduledDays, r.presentDays, r.absentDays, r.lateDays, r.lateMinutes || 0, r.earlyDays, r.earlyMinutes || 0, r.missingOutDays]
+            .concat(leaveTypes.map(function(t) { return byType[t[0]] || 0; })).concat([r.leaveDays, r.holidayDays, r.workHours || 0, r.otHours || 0]));
+        });
+        const note = [['สรุปเงินเดือน ACE - Work Attendance เดือน ' + month], ['ข้อมูลสแกนถึงวันที่ ' + (res.judgeUntil || '-') + ' · วันหลังจากนี้ยังไม่นับ'], ['สร้างเมื่อ ' + new Date().toLocaleString('th-TH')]];
+        const sheet = XLSX.utils.aoa_to_sheet(rows);
+        sheet['!cols'] = header.map(function(h, i) { return { wch: i < 5 ? 16 : 12 }; });
+        const book = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(book, sheet, 'สรุปเงินเดือน');
+        XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(note), 'หมายเหตุ');
+        XLSX.writeFile(book, 'ACE_Payroll_Summary_' + month + '.xlsx');
+      }, 'กำลังสร้างสรุปเงินเดือน...');
+    }
+
     function exportExceptions() {
       if (!exceptionsCache || typeof XLSX === 'undefined') { showModalAlert('ยังไม่มีข้อมูล', 'กด "แสดง" ก่อน แล้วจึง Export', 'warning'); return; }
       const summary = [['รหัสพนักงาน', 'Stage Name', 'ชื่อ', 'ทีม', 'วันทำงาน', 'มาทำงาน', 'ขาด', 'สาย', 'ออกก่อน', 'ไม่มีเวลาออก', 'ลา', 'วันหยุด']];
@@ -7214,6 +7239,7 @@ function handleSavePositions() {
       $('#btnLoadExceptions').on('click', loadExceptions);
       $('#excOnlyIssues').on('change', renderExceptions);
       $('#btnExportExceptions').on('click', exportExceptions);
+      $('#btnExportPayroll').on('click', exportPayrollSummary);
       $('#btnBackupNow').on('click', function() {
         callServer('runBackupNow', [currentUser, clientIp], function(res) {
           showModalAlert(res.success ? 'สำรองข้อมูลแล้ว' : 'สำรองข้อมูลไม่สำเร็จ', res.message, res.success ? 'success' : 'error');
