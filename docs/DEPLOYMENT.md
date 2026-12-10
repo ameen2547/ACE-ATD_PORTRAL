@@ -49,6 +49,11 @@
 - ถ้าแก้ข้อมูลในชีตด้วยมือ หน้าเว็บจะเห็นค่าใหม่ภายใน 10 นาที หรือกดปุ่มรีเฟรชในหน้านั้น
 - รายชื่อพนักงานซิงค์จากไฟล์ต้นฉบับเมื่อแก้ไฟล์ต้นฉบับ ทุก 15 นาที และเมื่อเปิดหน้าพนักงาน (ไม่เกินทุก 3 นาที) ถ้าไม่มีอะไรเปลี่ยนจะไม่เขียนทับชีต
 
+### ย้ายข้อมูลเก่าไปเก็บ
+
+- เมนู "สำรองข้อมูล & แจ้งเตือน" (Super Admin) > "ย้ายข้อมูลเก่าไปเก็บ" ย้ายบันทึกเวลาที่เก่ากว่า N เดือนไปชีต `Attendance_Archive` หลังสำรองทั้งไฟล์แล้ว
+- รายงาน กราฟรายปี และหน้าขาดงานของช่วงที่ย้ายไปแล้วยังอ่านจากชีตเก็บได้ ส่วนไฟล์สแกนของวันที่ย้ายแล้วจะไม่นำเข้าซ้ำ
+
 ## English
 
 ### Requirements
@@ -97,3 +102,8 @@ Do this each time new code is merged into `main` on GitHub.
 - Report, chart and absence results are cached by the script and cleared as soon as data changes through the app (imports, approvals, edits).
 - Hand edits in the spreadsheet show up within 10 minutes, or straight away with the page's refresh button.
 - The roster syncs from the source file on source edits, every 15 minutes, and when the members page opens (at most every 3 minutes); a sync that finds no change does not rewrite the sheet.
+
+### Archiving old attendance
+
+- Super Admin > "สำรองข้อมูล & แจ้งเตือน" > "ย้ายข้อมูลเก่าไปเก็บ" moves attendance rows older than N months to the `Attendance_Archive` sheet, after a full backup.
+- Reports, yearly charts and the absence report still read the archive for archived periods; scanner rows for archived days are not imported again.

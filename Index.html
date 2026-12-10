@@ -1847,6 +1847,18 @@
               </div>
             </div>
           </div>
+          <div class="col-12">
+            <div class="card card-custom p-3 p-md-4">
+              <h5 class="fw-bold mb-1"><i class="fa-solid fa-box-archive me-2"></i>ย้ายข้อมูลเก่าไปเก็บ</h5>
+              <p class="text-muted small mb-3">ย้ายบันทึกเวลาที่เก่ากว่าที่กำหนดจากชีต Attendance_Logs ไปชีต Attendance_Archive ในไฟล์เดียวกัน ทุกหน้าจะโหลดเร็วขึ้นเพราะอ่านข้อมูลน้อยลง ระบบสำรองข้อมูลทั้งไฟล์ก่อนย้ายทุกครั้ง รายงานและกราฟของเดือนหรือปีที่ย้ายไปแล้วยังดูได้ตามปกติ</p>
+              <div class="row g-3 align-items-end">
+                <div class="col-6 col-md-3"><div class="small text-muted">รายการในชีตหลัก</div><div class="fs-5" id="archLiveRows">-</div></div>
+                <div class="col-6 col-md-3"><div class="small text-muted">รายการที่เก็บแล้ว</div><div class="fs-5" id="archArchiveRows">-</div><div class="small text-muted" id="archCutoff"></div></div>
+                <div class="col-6 col-md-3"><label class="form-label small fw-bold" for="archKeepMonths">เก็บไว้ในชีตหลัก (เดือนล่าสุด)</label><input type="number" id="archKeepMonths" class="form-control form-control-sm" min="3" max="60" value="12"></div>
+                <div class="col-6 col-md-3"><button type="button" class="btn btn-primary w-100" id="btnArchiveNow"><i class="fa-solid fa-box-archive me-1"></i>ย้ายข้อมูลเก่าตอนนี้</button></div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -7298,8 +7310,29 @@ function handleSavePositions() {
         $('#autoDailyDigest').prop('checked', res.notify.dailyDigest);
         $('#autoDigestHour').val(res.notify.digestHour);
         $('#autoKeepDays').val(res.keepDays);
+        loadArchiveStatus();
         $('#autoMailQuota').text((res.digestScheduled ? 'สรุปรายวันตั้งเวลาไว้แล้ว · ' : 'สรุปรายวันยังไม่ได้ตั้งเวลา · ') + (res.mailQuota != null ? 'โควตาอีเมลวันนี้เหลือ ' + res.mailQuota + ' ฉบับ' : ''));
       }, 'กำลังโหลดสถานะ...');
+    }
+
+    function loadArchiveStatus() {
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res || !res.success) return;
+        $('#archLiveRows').text(Number(res.liveRows).toLocaleString());
+        $('#archArchiveRows').text(Number(res.archiveRows).toLocaleString());
+        $('#archCutoff').text(res.cutoff ? 'เก็บข้อมูลก่อน ' + res.cutoff + (res.lastArchiveAt ? ' · ย้ายล่าสุด ' + res.lastArchiveAt : '') : 'ยังไม่เคยย้าย');
+      }).getArchiveStatus(currentUser);
+    }
+
+    function archiveNow() {
+      const months = Number($('#archKeepMonths').val());
+      if (!Number.isInteger(months) || months < 3 || months > 60) { showModalAlert('จำนวนเดือนไม่ถูกต้อง', 'เลือก 3–60 เดือน', 'warning'); return; }
+      showModalConfirm('ย้ายข้อมูลเก่ากว่า ' + months + ' เดือน?', 'ระบบจะสำรองข้อมูลทั้งไฟล์ก่อน แล้วย้ายบันทึกเวลาเก่าไปชีต Attendance_Archive ไฟล์สแกนของวันที่ย้ายไปแล้วจะนำเข้าซ้ำไม่ได้', function() {
+        callServer('archiveOldAttendance', [months, currentUser, clientIp], function(res) {
+          showModalAlert(res && res.success ? 'เรียบร้อย' : 'ย้ายไม่สำเร็จ', (res && res.message) || '', res && res.success ? 'success' : 'error');
+          loadArchiveStatus();
+        }, 'กำลังสำรองและย้ายข้อมูล (อาจใช้เวลา 1–2 นาที)...');
+      });
     }
 
     function saveAutomation() {
@@ -7311,6 +7344,7 @@ function handleSavePositions() {
     }
 
     $(document).ready(function() {
+      $('#btnArchiveNow').on('click', archiveNow);
       $('#btnReloadMyLeave').on('click', loadMyLeavePage);
       $('#btnSubmitMyLeave').on('click', submitMyLeave);
       $('#empLeaveStart').on('change', function() { if (!$('#empLeaveEnd').val() || $('#empLeaveEnd').val() < this.value) $('#empLeaveEnd').val(this.value); });

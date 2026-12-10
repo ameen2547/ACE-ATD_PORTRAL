@@ -1120,7 +1120,7 @@ function getAllAttendanceLogs(filterOptions, currentUser) {
 function getAllAttendanceLogsUncached_(filterOptions) {
   try {
     const ss = getDatabase();
-    const data = readAttendanceRows_(ss);
+    const data = readAttendanceRowsForPeriod_(ss, filterOptions && filterOptions.month);
     if (data.length <= 1) return [];
 
     const empTeamMap = getEmployeeTeamMap(ss);
@@ -1184,7 +1184,7 @@ function getComprehensiveSummaries(filterOptions, currentUser) {
 function getComprehensiveSummariesUncached_(filterOptions) {
   try {
     const ss = getDatabase();
-    const logData = readAttendanceRows_(ss);
+    const logData = readAttendanceRowsForPeriod_(ss, filterOptions && filterOptions.month);
     const empTeamMap = getEmployeeTeamMap(ss);
 
     const monthlyMap = {};
@@ -1307,7 +1307,7 @@ function getHistoricalAnalyticsDataUncached_(targetYear, targetTeam) {
   try {
     const ss = getDatabase();
     const empTeamMap = getEmployeeTeamMap(ss);
-    const logData = readAttendanceRows_(ss);
+    const logData = readAttendanceRowsForPeriod_(ss, String(targetYear || ''));
 
     const monthlyTrend = Array(12).fill(0).map(() => ({ normal: 0, late: 0, totalHours: 0 }));
     const teamStatsMap = {};
@@ -1699,7 +1699,7 @@ function getEmployeeAttendance(empName, stgeName, targetMonth, currentUser, team
 function getEmployeeAttendanceUncached_(empName, stgeName, targetMonth, team) {
   try {
     const teamFilter = String(team || '').trim().toLowerCase();
-    const data = readAttendanceRows_(getDatabase());
+    const data = readAttendanceRowsForPeriod_(getDatabase(), targetMonth && targetMonth !== 'ALL' ? targetMonth : '');
     if (data.length <= 1) return [];
 
     const logs = [];
@@ -2311,8 +2311,11 @@ function saveAttendanceLogs(logsArray, adminInfo, clientIp, duplicateMode) {
     const ipText = safeImportCellText_(clientIp || '-');
     const newRows = [];
     const updates = {};
-    let insertedCount = 0, updatedCount = 0, skippedCount = 0;
+    let insertedCount = 0, updatedCount = 0, skippedCount = 0, archivedCount = 0;
+    const archivedBefore = archiveCutoff_();
     normalized.forEach(function(item) {
+      // Days already moved to the archive are not imported again (they would be counted twice).
+      if (archivedBefore && item.date < archivedBefore) { archivedCount++; return; }
       const threshold = lateThresholdFor(item.dept);
       const workHours = calculateImportedWorkHours(item.timeIn, item.timeOut);
       const status = item.timeIn !== '-' && item.timeIn > threshold ? 'สาย' : 'ปกติ';
@@ -2357,7 +2360,7 @@ function saveAttendanceLogs(logsArray, adminInfo, clientIp, duplicateMode) {
     if (newRows.length) {
       sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, width).setValues(newRows);
     }
-    const details = 'เพิ่มใหม่ ' + insertedCount + ' รายการ, อัปเดต ' + updatedCount + ' รายการ, ข้าม ' + skippedCount + ' รายการ';
+    const details = 'เพิ่มใหม่ ' + insertedCount + ' รายการ, อัปเดต ' + updatedCount + ' รายการ, ข้าม ' + skippedCount + ' รายการ' + (archivedCount ? ', ไม่นำเข้า ' + archivedCount + ' รายการที่เก่ากว่า ' + archivedBefore + ' (ย้ายไปเก็บแล้ว)' : '');
     logSystemAction_('Admin', importedBy, 'IMPORT_ATTENDANCE', clientIp, details);
     return { success: true, message: 'นำเข้าสำเร็จ: ' + details };
   } catch (error) {
@@ -3411,7 +3414,7 @@ function computeAttendanceExceptions_(ss, yearMonth, teamFilter, options) {
   if (teamFilter && teamFilter !== 'ALL') people = people.filter(p => p.team.toLowerCase() === String(teamFilter).toLowerCase());
   if (opts.person) people = [opts.person];
 
-  const logs = readAttendanceRows_(ss);
+  const logs = readAttendanceRowsForPeriod_(ss, yearMonth);
   const byPerson = {};
   let lastScanDate = '';
   for (let i = 1; i < logs.length; i++) {
@@ -4056,4 +4059,105 @@ function reviewRequestsBulk(items, decision, currentUser, clientIp) {
   const failed = results.filter(r => !r.success);
   return { success: ok > 0, done: ok, failed: failed,
     message: (decision === 'Approved' ? 'อนุมัติ' : 'ไม่อนุมัติ') + 'แล้ว ' + ok + ' รายการ' + (failed.length ? ' · ไม่สำเร็จ ' + failed.length + ' รายการ: ' + failed.slice(0, 3).map(f => f.id + ' (' + f.message + ')').join(', ') : '') };
+}
+
+/**
+ * ============================================================================
+ * Archive: move attendance rows older than N months from Attendance_Logs to
+ * Attendance_Archive (same spreadsheet), so every page reads a smaller sheet.
+ * A backup is taken first; if it fails nothing is moved. Reports for an
+ * archived month or year read the archive as well.
+ * ============================================================================
+ */
+const ARCHIVE_SHEET_ = 'Attendance_Archive';
+
+function archiveCutoff_() { return PropertiesService.getScriptProperties().getProperty('ARCHIVE_CUTOFF') || ''; }
+
+// Rows from Attendance_Archive in the Attendance_Logs layout (header row first), or [] if none.
+function readArchiveRows_(ss) {
+  const sheet = (ss || getDatabase()).getSheetByName(ARCHIVE_SHEET_);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const rows = sheet.getRange(1, 1, sheet.getLastRow(), 11).getValues();
+  return rows;
+}
+
+// Attendance rows, adding the archive when the period asked for is before the cutoff.
+// period: 'YYYY-MM', 'YYYY', or '' (live sheet only).
+function readAttendanceRowsForPeriod_(ss, period) {
+  const live = readAttendanceRows_(ss);
+  const cutoff = archiveCutoff_();
+  const p = String(period || '');
+  if (!cutoff || !p) return live;
+  const needsArchive = p.length === 4 ? p <= cutoff.slice(0, 4) : p < cutoff.slice(0, 7);
+  if (!needsArchive) return live;
+  const archive = readArchiveRows_(ss);
+  return archive.length > 1 ? live.concat(archive.slice(1)) : live;
+}
+
+function getArchiveStatus(currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Super Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const ss = getDatabase();
+  const live = ss.getSheetByName('Attendance_Logs');
+  const archive = ss.getSheetByName(ARCHIVE_SHEET_);
+  const props = PropertiesService.getScriptProperties();
+  return { success: true, liveRows: live ? Math.max(0, live.getLastRow() - 1) : 0, archiveRows: archive ? Math.max(0, archive.getLastRow() - 1) : 0,
+    cutoff: archiveCutoff_(), lastArchiveAt: props.getProperty('LAST_ARCHIVE_AT') || '' };
+}
+
+function archiveOldAttendance(keepMonths, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Super Admin');
+  if (!authUser) return { success: false, message: 'เฉพาะ Super Admin เท่านั้น' };
+  const months = Number(keepMonths);
+  if (!Number.isInteger(months) || months < 3 || months > 60) return { success: false, message: 'เลือกเก็บข้อมูลล่าสุด 3–60 เดือน' };
+  const today = todayKey_();
+  const t = today.split('-').map(Number);
+  const cutoffDate = new Date(Date.UTC(t[0], t[1] - 1 - months, 1));
+  const cutoff = keyFromUtcDate_(cutoffDate); // rows dated before this day are moved
+
+  const backup = backupDatabase_();
+  if (!backup.success) return { success: false, message: 'สำรองข้อมูลก่อนย้ายไม่สำเร็จ จึงยังไม่ย้ายข้อมูล: ' + backup.message };
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    const sheet = ss.getSheetByName('Attendance_Logs');
+    if (!sheet || sheet.getLastRow() < 2) return { success: true, moved: 0, message: 'ไม่มีข้อมูลให้ย้าย' };
+    const width = Math.max(sheet.getLastColumn(), 11);
+    const rows = sheet.getRange(1, 1, sheet.getLastRow(), width).getValues();
+    const moveIdx = [];
+    for (let i = 1; i < rows.length; i++) {
+      const key = attendanceDateKey_(rows[i][2]);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(key) && key < cutoff) moveIdx.push(i);
+    }
+    if (!moveIdx.length) return { success: true, moved: 0, message: 'ไม่มีข้อมูลเก่ากว่า ' + cutoff };
+
+    let archive = ss.getSheetByName(ARCHIVE_SHEET_);
+    if (!archive) archive = ss.insertSheet(ARCHIVE_SHEET_);
+    if (archive.getLastRow() === 0) archive.getRange(1, 1, 1, width).setValues([rows[0].slice(0, width)]);
+    const archiveWidth = Math.max(archive.getLastColumn(), width);
+    const out = moveIdx.map(i => { const r = rows[i].slice(0, width); while (r.length < archiveWidth) r.push(''); return r; });
+    archive.getRange(archive.getLastRow() + 1, 1, out.length, archiveWidth).setValues(out);
+    SpreadsheetApp.flush();
+
+    // Delete moved rows bottom-up in contiguous runs (row number = index + 1).
+    let end = moveIdx.length - 1;
+    while (end >= 0) {
+      let start = end;
+      while (start > 0 && moveIdx[start - 1] === moveIdx[start] - 1) start--;
+      sheet.deleteRows(moveIdx[start] + 1, end - start + 1);
+      end = start - 1;
+    }
+    const props = PropertiesService.getScriptProperties();
+    const previous = archiveCutoff_();
+    if (!previous || cutoff > previous) props.setProperty('ARCHIVE_CUTOFF', cutoff);
+    props.setProperty('LAST_ARCHIVE_AT', nowText_());
+    bumpDataVersion_();
+    logSystemAction_('Super Admin', authUser.name, 'ARCHIVE_ATTENDANCE', clientIp, 'ย้าย ' + moveIdx.length + ' รายการที่เก่ากว่า ' + cutoff + ' ไป ' + ARCHIVE_SHEET_ + ' (สำรองไว้ที่ ' + backup.name + ')');
+    return { success: true, moved: moveIdx.length, cutoff: cutoff, message: 'ย้ายข้อมูลเก่ากว่า ' + cutoff + ' จำนวน ' + moveIdx.length + ' รายการไปชีต ' + ARCHIVE_SHEET_ + ' แล้ว (สำรองก่อนย้าย: ' + backup.name + ')' };
+  } catch (e) {
+    return { success: false, message: 'ย้ายข้อมูลไม่สำเร็จ: ' + (e && e.message ? e.message : e) + ' · ไฟล์สำรองก่อนย้าย: ' + backup.name };
+  } finally {
+    lock.releaseLock();
+  }
 }
