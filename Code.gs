@@ -3083,6 +3083,8 @@ function saveHoliday(item, currentUser, clientIp) {
     appendTextRow_(sheet, [date, name, team, authUser.name || authUser.username, nowText_()]);
     logSystemAction_('Admin', authUser.name, 'ADD_HOLIDAY', clientIp, date + ' ' + name + ' (' + team + ')');
     return { success: true, message: 'เพิ่มวันหยุด ' + name + ' (' + date + ') แล้ว' };
+  } catch (e) {
+    return { success: false, message: 'ดำเนินการไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
   } finally {
     lock.releaseLock();
   }
@@ -3104,6 +3106,8 @@ function deleteHoliday(date, team, currentUser, clientIp) {
     matches.sort((a, b) => b.row - a.row).forEach(h => sheet.deleteRow(h.row));
     logSystemAction_('Admin', authUser.name, 'DELETE_HOLIDAY', clientIp, key + ' (' + group + ')');
     return { success: true, message: 'ลบวันหยุดแล้ว' };
+  } catch (e) {
+    return { success: false, message: 'ดำเนินการไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
   } finally {
     lock.releaseLock();
   }
@@ -3354,6 +3358,8 @@ function reviewLeaveRequest(leaveId, decision, note, currentUser, clientIp) {
     setSheetCell_(sheet, leave.row, 'ReviewNote', reviewNote);
     logSystemAction_('Admin', authUser.name, decision === 'Approved' ? 'APPROVE_LEAVE' : 'REJECT_LEAVE', clientIp, leave.leaveId + ' ' + leave.stgeName + ' ' + leave.startDate);
     return { success: true, message: (decision === 'Approved' ? 'อนุมัติ' : 'ไม่อนุมัติ') + 'การลาของ ' + leave.stgeName + ' แล้ว' };
+  } catch (e) {
+    return { success: false, message: 'ดำเนินการไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
   } finally {
     lock.releaseLock();
   }
@@ -3383,6 +3389,8 @@ function cancelLeaveRequest(leaveId, currentUser, clientIp) {
     setSheetCell_(sheet, leave.row, 'ReviewedAt', nowText_());
     logSystemAction_(employeeSession ? 'Employee' : 'Admin', actor, 'CANCEL_LEAVE', clientIp, leave.leaveId + ' ' + leave.stgeName + ' ' + leave.startDate);
     return { success: true, message: 'ยกเลิกการลาแล้ว' };
+  } catch (e) {
+    return { success: false, message: 'ดำเนินการไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
   } finally {
     lock.releaseLock();
   }
@@ -3613,15 +3621,20 @@ function isFromProjectTrigger_(e) {
 
 function nightlyBackupTrigger(e) {
   if (!isFromProjectTrigger_(e)) return;
-  const result = backupDatabase_();
-  if (!result.success) sendAdminEmail_('สำรองข้อมูลไม่สำเร็จ', [result.message]);
+  let result;
+  try { result = backupDatabase_(); } catch (err) { result = { success: false, message: String(err && err.message ? err.message : err) }; }
+  if (!result.success) sendAdminEmail_('สำรองข้อมูลไม่สำเร็จ', [result.message, '', 'กรุณาเข้าเมนู "สำรองข้อมูล & แจ้งเตือน" แล้วกด "สำรองตอนนี้" เพื่อลองอีกครั้ง']);
 }
 
 function dailyDigestTrigger(e) {
   if (!isFromProjectTrigger_(e)) return;
   if (!getNotifySettings_().dailyDigest) return;
   const yesterday = addDaysToKey_(todayKey_(), -1);
-  sendAdminEmail_('สรุปการลงเวลา ' + yesterday, buildDailyDigest_(getDatabase(), yesterday));
+  let lines;
+  try { lines = buildDailyDigest_(getDatabase(), yesterday); }
+  catch (err) { lines = ['สร้างสรุปรายวันไม่สำเร็จ: ' + (err && err.message ? err.message : err)]; }
+  sendAdminEmail_('สรุปการลงเวลา ' + yesterday, lines);
+  PropertiesService.getScriptProperties().setProperty('LAST_DIGEST_AT', nowText_());
 }
 
 function installAutomationTriggers_() {
@@ -3778,8 +3791,7 @@ function submitTimeCorrection(request, currentUser, clientIp) {
     const ss = getDatabase();
     const person = findRosterPersonForSession_(ss, session);
     if (!person) return { success: false, message: 'ไม่สามารถยืนยันข้อมูลพนักงานได้ กรุณาออกจากระบบแล้วเข้าใหม่' };
-    const logSheet = ss.getSheetByName('Attendance_Logs');
-    const logRows = logSheet && logSheet.getLastRow() > 1 ? logSheet.getDataRange().getValues() : [];
+    const logRows = readAttendanceRows_(ss);
     const logRow = findAttendanceRow_(logRows, person, date);
     const current = logRow > 0 ? logRows[logRow - 1] : null;
     const oldIn = current ? (normalizeImportTime_(formatDateOrTime(current[3])) || '-') : '-';
@@ -3910,6 +3922,8 @@ function cancelTimeCorrection(correctionId, currentUser, clientIp) {
     setSheetCell_(sheet, item.row, 'ReviewedAt', nowText_());
     logSystemAction_('Employee', person.stgeName, 'CANCEL_TIME_CORRECTION', clientIp, item.correctionId + ' ' + item.date);
     return { success: true, message: 'ยกเลิกคำขอแก้เวลาแล้ว' };
+  } catch (e) {
+    return { success: false, message: 'ดำเนินการไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
   } finally {
     lock.releaseLock();
   }
