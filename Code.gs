@@ -3412,7 +3412,8 @@ function buildDailyDigest_(ss, dateKey) {
   let pendingOt = 0;
   const otSheet = ss.getSheetByName('Overtime_Logs');
   if (otSheet && otSheet.getLastRow() > 1) pendingOt = otSheet.getDataRange().getValues().slice(1).filter(r => String(r[9] || '') === 'Pending').length;
-  lines.push('รออนุมัติ: วันลา ' + pendingLeave + ' รายการ / OT ' + pendingOt + ' รายการ');
+  const pendingCorrections = readCorrections_(ss).filter(c => c.status === 'Pending').length;
+  lines.push('รออนุมัติ: วันลา ' + pendingLeave + ' รายการ / OT ' + pendingOt + ' รายการ / แก้เวลา ' + pendingCorrections + ' รายการ');
   return lines;
 }
 
@@ -3553,4 +3554,229 @@ function authorizeAutomation() {
   MailApp.getRemainingDailyQuota();
   ScriptApp.getProjectTriggers();
   return 'ok';
+}
+
+/**
+ * ============================================================================
+ * Time corrections: an employee who forgot to scan asks for a fixed time-in /
+ * time-out with a reason; an admin approves it and the attendance log is updated.
+ * ============================================================================
+ */
+const CORRECTION_SHEET_ = 'Time_Corrections';
+const CORRECTION_HEADERS_ = ['CorrectionID', 'EmployeeID', 'StageName', 'Team', 'Date', 'TimeIn', 'TimeOut', 'Reason', 'Status', 'RequestedBy', 'RequestedAt', 'ReviewedBy', 'ReviewedAt', 'ReviewNote', 'LogID', 'OldTimeIn', 'OldTimeOut'];
+
+function readCorrections_(ss) {
+  return sheetObjects_(ss.getSheetByName(CORRECTION_SHEET_)).map(function(item) {
+    return {
+      row: item._row,
+      correctionId: String(item.CorrectionID || ''),
+      employeeId: String(item.EmployeeID || '').trim(),
+      stgeName: String(item.StageName || '').trim(),
+      team: String(item.Team || '').trim(),
+      date: attendanceDateKey_(item.Date),
+      timeIn: normalizeImportTime_(formatDateOrTime(item.TimeIn)) || '',
+      timeOut: normalizeImportTime_(formatDateOrTime(item.TimeOut)) || '',
+      reason: String(item.Reason || ''),
+      status: String(item.Status || 'Pending'),
+      requestedBy: String(item.RequestedBy || ''),
+      requestedAt: formatDateString(item.RequestedAt),
+      reviewedBy: String(item.ReviewedBy || ''),
+      reviewedAt: item.ReviewedAt ? formatDateString(item.ReviewedAt) : '',
+      reviewNote: String(item.ReviewNote || ''),
+      oldTimeIn: String(item.OldTimeIn || ''),
+      oldTimeOut: String(item.OldTimeOut || '')
+    };
+  }).filter(item => item.correctionId).map(function(item) {
+    if (item.timeIn === '-') item.timeIn = '';
+    if (item.timeOut === '-') item.timeOut = '';
+    return item;
+  });
+}
+
+// The attendance row for a person and day (name + team, or name only for logs without a team).
+function findAttendanceRow_(rows, person, dateKey) {
+  const name = person.stgeName.toLowerCase(), team = person.team.toLowerCase();
+  let fallback = -1;
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][1] || '').trim().toLowerCase() !== name || attendanceDateKey_(rows[i][2]) !== dateKey) continue;
+    const recTeam = String(rows[i][10] == null ? '' : rows[i][10]).trim().toLowerCase();
+    if (recTeam === team) return i + 1;
+    if (!recTeam && fallback < 0) fallback = i + 1;
+  }
+  return fallback;
+}
+
+function submitTimeCorrection(request, currentUser, clientIp) {
+  const session = isAuthorizedUser_(currentUser, 'Employee');
+  if (!session) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  request = request || {};
+  const date = normalizeImportDate_(request.date);
+  const timeIn = request.timeIn ? normalizeImportTime_(request.timeIn) : '-';
+  const timeOut = request.timeOut ? normalizeImportTime_(request.timeOut) : '-';
+  const reason = String(request.reason || '').trim();
+  const today = todayKey_();
+  if (!date || date > today || date < addDaysToKey_(today, -60)) return { success: false, message: 'เลือกวันที่ได้ตั้งแต่ 60 วันย้อนหลังถึงวันนี้' };
+  if (timeIn === null || timeOut === null) return { success: false, message: 'รูปแบบเวลาไม่ถูกต้อง' };
+  if (timeIn === '-' && timeOut === '-') return { success: false, message: 'กรุณาระบุเวลาเข้าหรือเวลาออกอย่างน้อย 1 ช่อง' };
+  if (!reason || reason.length > 500) return { success: false, message: 'กรุณาระบุเหตุผล (ไม่เกิน 500 ตัวอักษร)' };
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  let notify = null;
+  try {
+    const ss = getDatabase();
+    const person = findRosterPersonForSession_(ss, session);
+    if (!person) return { success: false, message: 'ไม่สามารถยืนยันข้อมูลพนักงานได้ กรุณาออกจากระบบแล้วเข้าใหม่' };
+    const logSheet = ss.getSheetByName('Attendance_Logs');
+    const logRows = logSheet && logSheet.getLastRow() > 1 ? logSheet.getDataRange().getValues() : [];
+    const logRow = findAttendanceRow_(logRows, person, date);
+    const current = logRow > 0 ? logRows[logRow - 1] : null;
+    const oldIn = current ? (normalizeImportTime_(formatDateOrTime(current[3])) || '-') : '-';
+    const oldOut = current ? (normalizeImportTime_(formatDateOrTime(current[4])) || '-') : '-';
+    if (!current && timeIn === '-') return { success: false, message: 'วันนี้ยังไม่มีบันทึกเวลา กรุณาระบุเวลาเข้าด้วย' };
+    const finalIn = timeIn !== '-' ? timeIn : oldIn, finalOut = timeOut !== '-' ? timeOut : oldOut;
+    if (finalIn === oldIn && finalOut === oldOut) return { success: false, message: 'เวลาที่ขอแก้ตรงกับที่บันทึกไว้แล้ว' };
+    const mine = readCorrections_(ss).filter(c => leaveBelongsTo_(c, person));
+    if (mine.some(c => c.date === date && c.status === 'Pending')) return { success: false, message: 'มีคำขอแก้เวลาของวันนี้รออนุมัติอยู่แล้ว' };
+    if (mine.filter(c => c.status === 'Pending').length >= 10) return { success: false, message: 'มีคำขอรออนุมัติครบ 10 รายการแล้ว กรุณารอผู้ดูแลตรวจสอบ' };
+
+    const sheet = ensureSheetWithHeaders_(ss, CORRECTION_SHEET_, CORRECTION_HEADERS_);
+    const correctionId = 'TC-' + Utilities.getUuid().substring(0, 8).toUpperCase();
+    const blank = value => (value === '-' ? '' : value);
+    appendTextRow_(sheet, [correctionId, person.employeeId, person.stgeName, person.team, date, blank(timeIn), blank(timeOut), reason, 'Pending', person.stgeName, nowText_(), '', '', '', '', blank(oldIn), blank(oldOut)]);
+    logSystemAction_('Employee', person.stgeName, 'CREATE_TIME_CORRECTION', clientIp, correctionId + ' ' + date + ' เข้า ' + timeIn + ' ออก ' + timeOut);
+    notify = { person: person, date: date, timeIn: timeIn, timeOut: timeOut, oldIn: oldIn, oldOut: oldOut, reason: reason };
+    return { success: true, correctionId: correctionId, message: 'ส่งคำขอแก้เวลาวันที่ ' + date + ' แล้ว รอผู้ดูแลอนุมัติ' };
+  } catch (e) {
+    return { success: false, message: 'ส่งคำขอไม่สำเร็จ: ' + e.toString() };
+  } finally {
+    lock.releaseLock();
+    if (notify) notifyCorrectionRequested_(notify);
+  }
+}
+
+function getMyTimeCorrections(currentUser) {
+  const session = isAuthorizedUser_(currentUser, 'Employee');
+  if (!session) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const ss = getDatabase();
+  const person = findRosterPersonForSession_(ss, session);
+  if (!person) return { success: false, message: 'ไม่สามารถยืนยันข้อมูลพนักงานได้' };
+  const items = readCorrections_(ss).filter(c => leaveBelongsTo_(c, person)).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)).slice(0, 50);
+  return { success: true, corrections: items.map(stripRow_) };
+}
+
+function getTimeCorrections(filter, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล', corrections: [] };
+  filter = filter || {};
+  const period = String(filter.period || '').trim();
+  const status = String(filter.status || 'ALL');
+  const team = String(filter.team || 'ALL');
+  const all = readCorrections_(getDatabase());
+  const items = all.filter(function(c) {
+    if (/^\d{4}-\d{2}$/.test(period) && c.date.slice(0, 7) !== period && c.status !== 'Pending') return false;
+    if (status !== 'ALL' && c.status !== status) return false;
+    if (team !== 'ALL' && c.team.toLowerCase() !== team.toLowerCase()) return false;
+    return true;
+  }).sort((a, b) => (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1) || b.date.localeCompare(a.date));
+  return { success: true, corrections: items.map(stripRow_), pending: all.filter(c => c.status === 'Pending').length };
+}
+
+function reviewTimeCorrection(correctionId, decision, note, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  if (decision !== 'Approved' && decision !== 'Rejected') return { success: false, message: 'ผลการพิจารณาไม่ถูกต้อง' };
+  const reviewNote = String(note || '').trim();
+  if (reviewNote.length > 500) return { success: false, message: 'หมายเหตุยาวเกิน 500 ตัวอักษร' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    const sheet = ss.getSheetByName(CORRECTION_SHEET_);
+    const item = readCorrections_(ss).find(c => c.correctionId === String(correctionId || ''));
+    if (!sheet || !item) return { success: false, message: 'ไม่พบคำขอแก้เวลา' };
+    if (item.status !== 'Pending') return { success: false, message: 'คำขอนี้ถูกพิจารณาไปแล้ว (' + item.status + ')' };
+    const reviewer = authUser.name || authUser.username;
+    let logId = '';
+    if (decision === 'Approved') {
+      const logSheet = ss.getSheetByName('Attendance_Logs');
+      if (!logSheet) return { success: false, message: 'ไม่พบชีต Attendance_Logs' };
+      const deptColumn = ensureColumnHeader(logSheet, 'Dept', '');
+      const rows = logSheet.getDataRange().getValues();
+      const person = { stgeName: item.stgeName, team: item.team };
+      const rowNumber = findAttendanceRow_(rows, person, item.date);
+      const current = rowNumber > 0 ? rows[rowNumber - 1] : null;
+      const timeIn = item.timeIn || (current ? normalizeImportTime_(formatDateOrTime(current[3])) || '-' : '-');
+      const timeOut = item.timeOut || (current ? normalizeImportTime_(formatDateOrTime(current[4])) || '-' : '-');
+      if (timeIn === '-') return { success: false, message: 'ไม่มีเวลาเข้าของวันนี้ จึงอนุมัติไม่ได้ กรุณาให้พนักงานส่งคำขอใหม่พร้อมเวลาเข้า' };
+      const threshold = getTeamShiftConfig_(ss, item.team || 'DEFAULT').lateThreshold || '08:45:00';
+      const status = timeIn > threshold ? 'สาย' : 'ปกติ';
+      const hours = calculateImportedWorkHours(timeIn, timeOut);
+      const by = safeImportCellText_('แก้เวลา ' + item.correctionId + ' โดย ' + reviewer);
+      if (current) {
+        logId = String(current[0] || '');
+        const range = logSheet.getRange(rowNumber, 4, 1, 7);
+        range.setNumberFormat('@');
+        range.setValues([[timeIn, timeOut, hours, status, '-', by, nowText_()]]);
+      } else {
+        logId = 'ATT-' + Utilities.getUuid().substring(0, 8).toUpperCase();
+        const width = Math.max(logSheet.getLastColumn(), deptColumn + 1, 11);
+        const row = new Array(width).fill('');
+        [logId, safeImportCellText_(item.stgeName), item.date, timeIn, timeOut, hours, status, '-', by, nowText_()].forEach((value, index) => { row[index] = value; });
+        row[deptColumn] = safeImportCellText_(item.team);
+        const target = logSheet.getRange(logSheet.getLastRow() + 1, 1, 1, width);
+        target.setNumberFormat('@');
+        target.setValues([row]);
+      }
+    }
+    setSheetCell_(sheet, item.row, 'Status', decision);
+    setSheetCell_(sheet, item.row, 'ReviewedBy', reviewer);
+    setSheetCell_(sheet, item.row, 'ReviewedAt', nowText_());
+    setSheetCell_(sheet, item.row, 'ReviewNote', reviewNote);
+    if (logId) setSheetCell_(sheet, item.row, 'LogID', logId);
+    logSystemAction_('Admin', authUser.name, decision === 'Approved' ? 'APPROVE_TIME_CORRECTION' : 'REJECT_TIME_CORRECTION', clientIp, item.correctionId + ' ' + item.stgeName + ' ' + item.date + (logId ? ' -> ' + logId : ''));
+    return { success: true, message: (decision === 'Approved' ? 'อนุมัติและแก้เวลาในบันทึกของ ' : 'ไม่อนุมัติคำขอของ ') + item.stgeName + ' วันที่ ' + item.date + ' แล้ว' };
+  } catch (e) {
+    return { success: false, message: 'ดำเนินการไม่สำเร็จ: ' + e.toString() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function cancelTimeCorrection(correctionId, currentUser, clientIp) {
+  const session = isAuthorizedUser_(currentUser, 'Employee');
+  if (!session) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    const sheet = ss.getSheetByName(CORRECTION_SHEET_);
+    const person = findRosterPersonForSession_(ss, session);
+    const item = readCorrections_(ss).find(c => c.correctionId === String(correctionId || ''));
+    if (!sheet || !item || !person || !leaveBelongsTo_(item, person)) return { success: false, message: 'ไม่พบคำขอแก้เวลา' };
+    if (item.status !== 'Pending') return { success: false, message: 'ยกเลิกได้เฉพาะคำขอที่รออนุมัติ' };
+    setSheetCell_(sheet, item.row, 'Status', 'Cancelled');
+    setSheetCell_(sheet, item.row, 'ReviewedBy', person.stgeName);
+    setSheetCell_(sheet, item.row, 'ReviewedAt', nowText_());
+    logSystemAction_('Employee', person.stgeName, 'CANCEL_TIME_CORRECTION', clientIp, item.correctionId + ' ' + item.date);
+    return { success: true, message: 'ยกเลิกคำขอแก้เวลาแล้ว' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function notifyCorrectionRequested_(info) {
+  try {
+    if (!getNotifySettings_().onLeave) return;
+    const show = value => (value && value !== '-' ? value.slice(0, 5) : '-');
+    sendAdminEmail_('คำขอแก้เวลาใหม่: ' + info.person.stgeName + ' (' + info.person.team + ')', [
+      'มีคำขอแก้เวลา (ลืมสแกน) รออนุมัติ',
+      'พนักงาน: ' + info.person.stgeName + ' / ทีม ' + info.person.team + (info.person.employeeId ? ' / ' + info.person.employeeId : ''),
+      'วันที่: ' + info.date,
+      'เวลาเข้า: ' + show(info.oldIn) + ' -> ' + (info.timeIn !== '-' ? show(info.timeIn) : 'ไม่เปลี่ยน'),
+      'เวลาออก: ' + show(info.oldOut) + ' -> ' + (info.timeOut !== '-' ? show(info.timeOut) : 'ไม่เปลี่ยน'),
+      'เหตุผล: ' + info.reason,
+      '',
+      'เข้าระบบเพื่ออนุมัติได้ที่เมนู "วันลา & วันหยุด"'
+    ]);
+  } catch (e) {}
 }

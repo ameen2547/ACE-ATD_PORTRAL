@@ -1059,6 +1059,23 @@
               <h6 class="fw-bold">ประวัติการลาปีนี้</h6>
               <div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0"><thead class="table-light"><tr><th>วันที่</th><th>ประเภท</th><th>วัน</th><th>สถานะ</th><th>เหตุผล / หมายเหตุ</th><th></th></tr></thead><tbody id="empLeaveTableBody"><tr><td colspan="6" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr></tbody></table></div>
             </div>
+
+            <div class="card card-custom p-3 p-md-4 mt-3" id="empCorrectionSection">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-clock me-2 text-primary"></i>แจ้งแก้เวลา (ลืมสแกน)</h5>
+                <button type="button" id="btnReloadMyCorrections" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-rotate me-1"></i>โหลดใหม่</button>
+              </div>
+              <div class="row g-2 align-items-end mb-3">
+                <div class="col-6 col-md-3"><label class="form-label small fw-bold" for="empCorrDate">วันที่</label><input type="date" id="empCorrDate" class="form-control"></div>
+                <div class="col-3 col-md-2"><label class="form-label small fw-bold" for="empCorrIn">เวลาเข้า</label><input type="time" step="60" id="empCorrIn" class="form-control"></div>
+                <div class="col-3 col-md-2"><label class="form-label small fw-bold" for="empCorrOut">เวลาออก</label><input type="time" step="60" id="empCorrOut" class="form-control"></div>
+                <div class="col-12 col-md-5 small text-muted" id="empCorrCurrent">เลือกวันที่เพื่อดูเวลาที่บันทึกไว้</div>
+                <div class="col-12 col-md-9"><label class="form-label small fw-bold" for="empCorrReason">เหตุผล</label><input type="text" id="empCorrReason" class="form-control" maxlength="500" placeholder="เช่น ลืมสแกนออก / เครื่องสแกนเสีย"></div>
+                <div class="col-12 col-md-3"><button type="button" id="btnSubmitCorrection" class="btn btn-primary w-100 fw-bold"><i class="fa-solid fa-paper-plane me-1"></i>ส่งคำขอแก้เวลา</button></div>
+                <div class="col-12 small text-muted">ใส่เฉพาะช่องที่ต้องการแก้ ถ้าวันนั้นยังไม่มีบันทึกเลยต้องใส่เวลาเข้า แก้ย้อนหลังได้ 60 วัน</div>
+              </div>
+              <div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0"><thead class="table-light"><tr><th>วันที่</th><th>เดิม</th><th>ขอแก้เป็น</th><th>สถานะ</th><th>เหตุผล / หมายเหตุ</th><th></th></tr></thead><tbody id="empCorrectionTableBody"><tr><td colspan="6" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr></tbody></table></div>
+            </div>
           </div>
         </div>
       </section>
@@ -1402,6 +1419,17 @@
 
       <!-- ADMIN: LEAVE & HOLIDAYS -->
       <section id="view-admin-leave" class="d-none">
+        <div class="card card-custom p-3 p-md-4 mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-clock text-primary me-2"></i>คำขอแก้เวลา (ลืมสแกน)</h5>
+            <div class="d-flex flex-wrap gap-2 align-items-end">
+              <div><label class="form-label small fw-bold mb-0" for="corrFilterStatus">สถานะ</label><select id="corrFilterStatus" class="form-select form-select-sm"><option value="Pending">รออนุมัติ</option><option value="ALL">ทั้งหมดในเดือน</option><option value="Approved">อนุมัติแล้ว</option><option value="Rejected">ไม่อนุมัติ</option><option value="Cancelled">ยกเลิก</option></select></div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnLoadCorrections"><i class="fa-solid fa-rotate me-1"></i>โหลด</button>
+            </div>
+          </div>
+          <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0"><thead class="table-light"><tr><th>พนักงาน</th><th>ทีม</th><th>วันที่</th><th>เดิม</th><th>ขอแก้เป็น</th><th>เหตุผล</th><th>สถานะ</th><th class="text-center">จัดการ</th></tr></thead><tbody id="correctionTableBody"><tr><td colspan="8" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
+          <div class="small text-muted mt-2">อนุมัติแล้วระบบจะแก้เวลาในบันทึกการลงเวลาและคำนวณสาย/ชั่วโมงใหม่ หากภายหลังนำเข้าไฟล์สแกนแบบ "เขียนทับ" วันเดียวกัน เวลาจากไฟล์จะแทนที่</div>
+        </div>
         <div class="card card-custom p-3 p-md-4 mb-4">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h5 class="fw-bold mb-0"><i class="fa-solid fa-umbrella-beach text-primary me-2"></i>คำขอลา</h5>
@@ -5372,6 +5400,7 @@ function handleAddMemberToTeam(e) {
       const selectedMonth = $('#inputEmpMonthFilter').val();
       loadMyOvertimePage();
       if (typeof loadMyLeavePage === 'function') loadMyLeavePage();
+      if (typeof loadMyCorrections === 'function') loadMyCorrections();
 
       google.script.run
         .withSuccessHandler(function(logs) {
@@ -6619,6 +6648,7 @@ function handleSavePositions() {
       }
       loadLeaveTypes(function() { fillLeaveTypeSelect($('#adminLeaveType')); renderLeaveQuotaFields(); });
       loadAdminLeaves();
+      loadAdminCorrections();
       loadHolidays();
     }
 
@@ -6648,9 +6678,11 @@ function handleSavePositions() {
 
     function updateLeavePendingBadge() {
       if (!currentUser || currentUser.userType !== 'Admin') return;
-      google.script.run.withSuccessHandler(function(res) {
-        const count = res && res.success ? res.pending : 0;
-        $('#navLeavePendingBadge').text(count).toggleClass('d-none', !count);
+      google.script.run.withSuccessHandler(function(leaveRes) {
+        google.script.run.withSuccessHandler(function(corrRes) {
+          const count = (leaveRes && leaveRes.success ? leaveRes.pending : 0) + (corrRes && corrRes.success ? corrRes.pending : 0);
+          $('#navLeavePendingBadge').text(count).toggleClass('d-none', !count);
+        }).getTimeCorrections({ status: 'Pending' }, currentUser);
       }).getLeaveRequests({ status: 'Pending' }, currentUser);
     }
 
@@ -6759,6 +6791,83 @@ function handleSavePositions() {
       XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(details), 'รายวัน');
       XLSX.writeFile(book, 'ACE_Attendance_Exceptions_' + $('#excMonth').val() + '.xlsx');
     }
+
+    /* ---------- Time corrections (forgot to scan) ---------- */
+    function correctionTimeText(timeIn, timeOut) {
+      const show = function(v) { return v && v !== '-' ? String(v).slice(0, 5) : '-'; };
+      return escapeHtml('เข้า ' + show(timeIn) + ' · ออก ' + show(timeOut));
+    }
+
+    function loadMyCorrections() {
+      if (!currentUser || currentUser.userType !== 'Employee') return;
+      callServer('getMyTimeCorrections', [currentUser], function(res) {
+        const $body = $('#empCorrectionTableBody').empty();
+        if (!res || !res.success) { $body.append('\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">' + escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        if (!res.corrections.length) { $body.append('\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">ยังไม่มีคำขอแก้เวลา\x3C/td>\x3C/tr>'); return; }
+        res.corrections.forEach(function(c) {
+          const note = [c.reason, c.reviewNote ? 'หมายเหตุ: ' + c.reviewNote : ''].filter(Boolean).join(' · ');
+          const cancel = c.status === 'Pending' ? '\x3Cbutton class="btn btn-sm btn-outline-danger btn-cancel-my-correction" data-id="' + escapeHtml(c.correctionId) + '">ยกเลิก\x3C/button>' : '';
+          $body.append('\x3Ctr>\x3Ctd class="text-nowrap">' + escapeHtml(c.date) + '\x3C/td>\x3Ctd class="small">' + correctionTimeText(c.oldTimeIn, c.oldTimeOut) + '\x3C/td>\x3Ctd class="small fw-bold">' + correctionTimeText(c.timeIn || c.oldTimeIn, c.timeOut || c.oldTimeOut) + '\x3C/td>\x3Ctd>' + leaveStatusBadge(c.status) + '\x3C/td>\x3Ctd class="small">' + escapeHtml(note || '-') + '\x3C/td>\x3Ctd>' + cancel + '\x3C/td>\x3C/tr>');
+        });
+      });
+    }
+
+    function showCurrentTimesForCorrection() {
+      const date = $('#empCorrDate').val();
+      if (!date) return;
+      callServer('getEmployeeAttendance', [currentUser.name, currentUser.stgeName, date.slice(0, 7), currentUser], function(logs) {
+        const log = (logs || []).find(function(l) { return String(l.date).slice(0, 10) === date; });
+        $('#empCorrCurrent').text(log ? 'บันทึกไว้: เข้า ' + String(log.timeIn).slice(0, 5) + ' · ออก ' + String(log.timeOut).slice(0, 5) : 'วันนี้ยังไม่มีบันทึกเวลา (ต้องใส่เวลาเข้า)');
+      });
+    }
+
+    function submitCorrection() {
+      const request = { date: $('#empCorrDate').val(), timeIn: $('#empCorrIn').val(), timeOut: $('#empCorrOut').val(), reason: $('#empCorrReason').val() };
+      if (!request.date) { showModalAlert('กรุณาระบุ', 'เลือกวันที่ที่ต้องการแก้เวลา', 'warning'); return; }
+      callServer('submitTimeCorrection', [request, currentUser, clientIp], function(res) {
+        showModalAlert(res.success ? 'ส่งคำขอแล้ว' : 'ส่งคำขอไม่ได้', res.message, res.success ? 'success' : 'error');
+        if (res.success) { $('#empCorrIn, #empCorrOut, #empCorrReason').val(''); loadMyCorrections(); }
+      }, 'กำลังส่งคำขอแก้เวลา...');
+    }
+
+    function loadAdminCorrections() {
+      const filter = { period: $('#leaveFilterMonth').val(), status: $('#corrFilterStatus').val(), team: $('#leaveFilterTeam').val() };
+      callServer('getTimeCorrections', [filter, currentUser], function(res) {
+        const $body = $('#correctionTableBody').empty();
+        if (!res || !res.success) { $body.append('\x3Ctr>\x3Ctd colspan="8" class="text-center text-muted">' + escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        updateLeavePendingBadge();
+        if (!res.corrections.length) { $body.append('\x3Ctr>\x3Ctd colspan="8" class="text-center text-muted">ไม่มีคำขอแก้เวลา\x3C/td>\x3C/tr>'); return; }
+        res.corrections.forEach(function(c) {
+          const actions = c.status === 'Pending' ? '\x3Cbutton class="btn btn-sm btn-success me-1 btn-review-correction" data-id="' + escapeHtml(c.correctionId) + '" data-decision="Approved">อนุมัติ\x3C/button>\x3Cbutton class="btn btn-sm btn-outline-danger btn-review-correction" data-id="' + escapeHtml(c.correctionId) + '" data-decision="Rejected">ไม่อนุมัติ\x3C/button>' : '';
+          const note = [c.reason, c.reviewNote ? 'หมายเหตุ: ' + c.reviewNote : '', c.reviewedBy ? 'โดย ' + c.reviewedBy : ''].filter(Boolean).join(' · ');
+          $body.append('\x3Ctr>\x3Ctd>\x3Cstrong>' + escapeHtml(c.stgeName) + '\x3C/strong>\x3Cdiv class="small text-muted">' + escapeHtml(c.employeeId || '') + '\x3C/div>\x3C/td>\x3Ctd>' + escapeHtml(c.team) + '\x3C/td>\x3Ctd class="text-nowrap">' + escapeHtml(c.date) + '\x3C/td>\x3Ctd class="small">' + correctionTimeText(c.oldTimeIn, c.oldTimeOut) + '\x3C/td>\x3Ctd class="small fw-bold">' + correctionTimeText(c.timeIn || c.oldTimeIn, c.timeOut || c.oldTimeOut) + '\x3C/td>\x3Ctd class="small">' + escapeHtml(note || '-') + '\x3C/td>\x3Ctd>' + leaveStatusBadge(c.status) + '\x3C/td>\x3Ctd class="text-center text-nowrap">' + actions + '\x3C/td>\x3C/tr>');
+        });
+      });
+    }
+
+    function reviewCorrection(id, decision) {
+      const note = decision === 'Rejected' ? (window.prompt('เหตุผลที่ไม่อนุมัติ (ไม่บังคับ)', '') || '') : '';
+      callServer('reviewTimeCorrection', [id, decision, note, currentUser, clientIp], function(res) {
+        showModalAlert(res.success ? 'สำเร็จ' : 'ไม่สำเร็จ', res.message, res.success ? 'success' : 'error');
+        loadAdminCorrections();
+      }, decision === 'Approved' ? 'กำลังอนุมัติและแก้เวลา...' : 'กำลังบันทึก...');
+    }
+
+    $(document).ready(function() {
+      $('#btnReloadMyCorrections').on('click', loadMyCorrections);
+      $('#btnSubmitCorrection').on('click', submitCorrection);
+      $('#empCorrDate').on('change', showCurrentTimesForCorrection);
+      $(document).on('click', '.btn-cancel-my-correction', function() {
+        const id = String($(this).data('id'));
+        showModalConfirm('ยกเลิกคำขอแก้เวลา?', 'ต้องการยกเลิกคำขอนี้ใช่หรือไม่', function() {
+          callServer('cancelTimeCorrection', [id, currentUser, clientIp], function(res) { showModalAlert(res.success ? 'สำเร็จ' : 'ไม่สำเร็จ', res.message, res.success ? 'success' : 'error'); loadMyCorrections(); }, 'กำลังยกเลิก...');
+        });
+      });
+      $(document).on('click', '.btn-review-correction', function() { reviewCorrection(String($(this).data('id')), String($(this).data('decision'))); });
+      $('#btnLoadCorrections').on('click', loadAdminCorrections);
+      $('#corrFilterStatus').on('change', loadAdminCorrections);
+      $('#leaveFilterTeam, #leaveFilterMonth').on('change', loadAdminCorrections);
+    });
 
     /* ---------- Super Admin: backups & notifications ---------- */
     function loadAutomationStatus() {
