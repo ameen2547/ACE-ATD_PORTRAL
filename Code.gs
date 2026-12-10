@@ -131,6 +131,7 @@ function getServerClockTime() {
  * Helper: ดึง Google Sheet ฐานข้อมูลระบบ
  */
 function getDatabase() {
+  if (DATABASE_MEMO_) return DATABASE_MEMO_;
   const prop = PropertiesService.getScriptProperties();
   let dbId = prop.getProperty('SPREADSHEET_ID');
   
@@ -146,7 +147,108 @@ function getDatabase() {
     }
   }
   
-  return SpreadsheetApp.openById(dbId);
+  DATABASE_MEMO_ = SpreadsheetApp.openById(dbId);
+  return DATABASE_MEMO_;
+}
+
+// ------------------------------ Speed: caching -------------------------------
+// Opening the spreadsheet and reading whole sheets are the slowest parts of every
+// request. Each server call is a fresh execution, so these memos live for one call
+// only; results that are expensive to compute are also kept in CacheService and
+// tagged with a data version that every write bumps, so a page never shows data
+// older than the last change made through the app (sheet edits made by hand show
+// up within RESULT_CACHE_TTL_ seconds).
+var DATABASE_MEMO_ = null;
+var ATTENDANCE_ROWS_MEMO_ = null;
+var DATA_VERSION_MEMO_ = null;
+const DATA_VERSION_KEY_ = 'ACE_DATA_VERSION';
+const RESULT_CACHE_TTL_ = 600;
+const ROSTER_SYNC_KEY_ = 'ACE_ROSTER_LAST_SYNC_AT';
+const ROSTER_SYNC_MIN_GAP_MS_ = 3 * 60 * 1000;
+
+function getDataVersion_() {
+  if (DATA_VERSION_MEMO_) return DATA_VERSION_MEMO_;
+  const cache = CacheService.getScriptCache();
+  let version = cache.get(DATA_VERSION_KEY_);
+  if (!version) { version = String(Date.now()); cache.put(DATA_VERSION_KEY_, version, 21600); }
+  DATA_VERSION_MEMO_ = version;
+  return version;
+}
+
+// Call after any write that changes what pages show.
+function bumpDataVersion_() {
+  ATTENDANCE_ROWS_MEMO_ = null;
+  DATA_VERSION_MEMO_ = String(Date.now()) + Math.floor(Math.random() * 1000);
+  try { CacheService.getScriptCache().put(DATA_VERSION_KEY_, DATA_VERSION_MEMO_, 21600); } catch (e) {}
+}
+
+// Attendance_Logs read once per server call (columns A..K, header row included).
+function readAttendanceRows_(ss) {
+  if (ATTENDANCE_ROWS_MEMO_) return ATTENDANCE_ROWS_MEMO_;
+  const sheet = (ss || getDatabase()).getSheetByName('Attendance_Logs');
+  const lastRow = sheet ? sheet.getLastRow() : 0;
+  if (lastRow < 1) { ATTENDANCE_ROWS_MEMO_ = []; return ATTENDANCE_ROWS_MEMO_; }
+  const lastCol = Math.min(Math.max(sheet.getLastColumn(), 10), 11);
+  const rows = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+  if (lastCol < 11) rows.forEach(row => { while (row.length < 11) row.push(''); });
+  ATTENDANCE_ROWS_MEMO_ = rows;
+  return rows;
+}
+
+// Values over 100 KB are split across several cache keys.
+function cachePutLarge_(key, value, ttl) {
+  try {
+    const text = JSON.stringify(value);
+    const size = 30000; // characters; Thai text can take 3 bytes each
+    const parts = Math.ceil(text.length / size) || 1;
+    if (parts > 40) return false;
+    const entries = {};
+    for (let i = 0; i < parts; i++) entries[key + '#' + i] = text.slice(i * size, (i + 1) * size);
+    entries[key] = 'PARTS:' + parts;
+    CacheService.getScriptCache().putAll(entries, ttl);
+    return true;
+  } catch (e) { return false; }
+}
+
+function cacheGetLarge_(key) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const head = cache.get(key);
+    if (!head || head.indexOf('PARTS:') !== 0) return null;
+    const parts = Number(head.slice(6));
+    const keys = [];
+    for (let i = 0; i < parts; i++) keys.push(key + '#' + i);
+    const found = cache.getAll(keys);
+    let text = '';
+    for (let i = 0; i < parts; i++) { if (found[keys[i]] == null) return null; text += found[keys[i]]; }
+    return JSON.parse(text);
+  } catch (e) { return null; }
+}
+
+// Returns compute() from cache when nothing changed since it was stored. Only
+// successful results are cached.
+function cachedResult_(name, args, compute) {
+  const keySource = name + '|' + getDataVersion_() + '|' + JSON.stringify(args || []);
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, keySource, Utilities.Charset.UTF_8);
+  const key = 'R_' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/, '');
+  const hit = cacheGetLarge_(key);
+  if (hit !== null) return hit;
+  const result = compute();
+  const ok = Array.isArray(result) || (result && result.success !== false);
+  if (ok) cachePutLarge_(key, result, RESULT_CACHE_TTL_);
+  return result;
+}
+
+function rosterSyncedRecently_() {
+  const last = Number(CacheService.getScriptCache().get(ROSTER_SYNC_KEY_) || 0);
+  return last && Date.now() - last < ROSTER_SYNC_MIN_GAP_MS_;
+}
+
+// Page loads re-sync the roster at most every few minutes; the source edit trigger
+// and the 15-minute trigger keep it fresh in between.
+function syncRosterIfStale_() {
+  if (rosterSyncedRecently_()) return { success: true, message: '', skipped: true };
+  return syncEmployeeRosterFromSource_();
 }
 
 function normalizeRosterHeader_(value) {
@@ -208,7 +310,7 @@ function ensureEmployeeIds_(sheet) {
   if (!assignEmployeeIdsToRows_(preview).changed && findRosterHeaderIndex_(previewHeaders, ['EMPLOYEE ID']) >= 0) return false;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(3000)) return false;
-  try { const rows = sheet.getDataRange().getValues(); if (!rows.length) return false; const result = assignEmployeeIdsToRows_(rows); if (!result.changed && String(rows[0][result.idIndex] || '') === 'EMPLOYEE ID') return false; sheet.getRange(1, result.idIndex + 1).setValue('EMPLOYEE ID'); if (rows.length > 1) sheet.getRange(2, result.idIndex + 1, rows.length - 1, 1).setValues(rows.slice(1).map(row => [row[result.idIndex] || ''])); return result.changed; }
+  try { const rows = sheet.getDataRange().getValues(); if (!rows.length) return false; const result = assignEmployeeIdsToRows_(rows); if (!result.changed && String(rows[0][result.idIndex] || '') === 'EMPLOYEE ID') return false; sheet.getRange(1, result.idIndex + 1).setValue('EMPLOYEE ID'); if (rows.length > 1) sheet.getRange(2, result.idIndex + 1, rows.length - 1, 1).setValues(rows.slice(1).map(row => [row[result.idIndex] || ''])); bumpDataVersion_(); return result.changed; }
   finally { lock.releaseLock(); }
 }
 // Next free ID for a role prefix, from rows already read (caller holds the script lock).
@@ -320,6 +422,7 @@ function writeRosterMemberRow_(sheet, identity, changes, options) {
     const value = key === 'password' ? String(changes[key]) : safeImportCellText_(changes[key]);
     sheet.getRange(rowNumber, idx[key] + 1).setValue(value);
   });
+  bumpDataVersion_();
   return { status: matches.length ? 'updated' : 'added', row: rowNumber };
 }
 
@@ -351,6 +454,17 @@ function applyRosterMemberChange_(identity, changes, options) {
   if (dbResult.status === 'ambiguous' || dbResult.status === 'missing') return { success: false, message: 'ไม่พบพนักงานที่เลือก กรุณาโหลดรายชื่อใหม่' };
   CacheService.getScriptCache().remove('EMPLOYEE_LOGIN_NAME_OPTIONS_V2');
   return { success: true, status: dbResult.status, row: dbResult.row };
+}
+
+function rosterRowsEqual_(oldRows, newRows) {
+  if (!oldRows || oldRows.length !== newRows.length) return false;
+  const cell = value => value instanceof Date ? 'D' + value.getTime() : String(value == null ? '' : value);
+  for (let r = 0; r < newRows.length; r++) {
+    const a = oldRows[r], b = newRows[r];
+    const width = Math.max(a.length, b.length);
+    for (let c = 0; c < width; c++) if (cell(a[c]) !== cell(b[c])) return false;
+  }
+  return true;
 }
 
 // Refresh the full employee roster and the downstream Team/Position masters.
@@ -458,6 +572,24 @@ function syncEmployeeRosterFromSource_() {
     if (output.length < 2) return { success: false, message: 'ไม่พบแถวข้อมูล จึงไม่เขียนทับข้อมูลเดิม' };
     assignEmployeeIdsToRows_(output);
 
+    // Most syncs (every 15 minutes, on page loads) find nothing new. Skip the
+    // clear-and-rewrite then: it is the slowest step and it would empty the
+    // roster for a moment while other requests read it.
+    let sourceHasAllIds = sourceIndexes.employeeId >= 0;
+    if (sourceHasAllIds) {
+      let outRow = 0;
+      for (let sourceRow = 1; sourceRow < sourceData.length && sourceHasAllIds; sourceRow++) {
+        if (sourceData[sourceRow].every(value => value === '' || value == null)) continue;
+        outRow++;
+        const id = output[outRow][outputIndexes.employeeId];
+        if (id && String(sourceData[sourceRow][sourceIndexes.employeeId] || '') !== String(id)) sourceHasAllIds = false;
+      }
+    }
+    if (sourceHasAllIds && rosterRowsEqual_(oldData, output)) {
+      CacheService.getScriptCache().put(ROSTER_SYNC_KEY_, String(Date.now()), 21600);
+      return { success: true, unchanged: true, message: 'รายชื่อพนักงานเป็นปัจจุบันแล้ว', count: output.length - 1 };
+    }
+
     // The source roster is authoritative. Remove stale team dropdown rules before
     // writing so a newly added source team cannot make setValues fail (for example C69).
     const teamColumn = outputIndexes.team + 1;
@@ -490,6 +622,8 @@ function syncEmployeeRosterFromSource_() {
       target.getRange(2, teamColumn, output.length - 1, 1).setDataValidation(teamRule);
     }
     CacheService.getScriptCache().remove('EMPLOYEE_LOGIN_NAME_OPTIONS_V2');
+    CacheService.getScriptCache().put(ROSTER_SYNC_KEY_, String(Date.now()), 21600);
+    bumpDataVersion_();
     return { success: true, message: 'ซิงค์ข้อมูลพนักงานครบทุกคอลัมน์และเตรียม master ทีม/ตำแหน่งเรียบร้อยแล้ว', count: output.length - 1, teams: masters.teams, positions: masters.positions };
   } catch (e) {
     return { success: false, message: 'ซิงค์ข้อมูลจากไฟล์ต้นฉบับไม่สำเร็จ: ' + e.toString() };
@@ -801,7 +935,7 @@ function getEmployeeLoginNameOptions() {
 function getEmployeeNameCandidates(currentUser) {
   try {
     if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
-    syncEmployeeRosterFromSource_();
+    syncRosterIfStale_();
     const ss = getDatabase();
     const sheet = ss.getSheetByName('vj mc all');
     if (!sheet) return [];
@@ -979,14 +1113,14 @@ function loginAdmin(username, password, clientIp) {
  * 5. ดึงข้อมูลบันทึกเวลาพร้อมระบบกรองข้อมูลแบบยืดหยุ่น (Multi-Criteria Filter)
  */
 function getAllAttendanceLogs(filterOptions, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
+  return cachedResult_('allLogs', [filterOptions || null], () => getAllAttendanceLogsUncached_(filterOptions));
+}
+
+function getAllAttendanceLogsUncached_(filterOptions) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
     const ss = getDatabase();
-    const sheet = ss.getSheetByName('Attendance_Logs');
-    if (!sheet || sheet.getLastRow() <= 1) return [];
-    const lastRow = sheet.getLastRow();
-    const lastCol = Math.min(Math.max(sheet.getLastColumn(), 10), 11);
-    const data = sheet.getRange(1, 1, lastRow, lastCol).getValues();
+    const data = readAttendanceRows_(ss);
     if (data.length <= 1) return [];
 
     const empTeamMap = getEmployeeTeamMap(ss);
@@ -1043,13 +1177,14 @@ function getAllAttendanceLogs(filterOptions, currentUser) {
  * 6. ดึงข้อมูลสรุปครอบคลุม 3 มิติ (รายเดือน / รายทีม / รายคน)
  */
 function getComprehensiveSummaries(filterOptions, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูล' };
+  return cachedResult_('summaries', [filterOptions || null], () => getComprehensiveSummariesUncached_(filterOptions));
+}
+
+function getComprehensiveSummariesUncached_(filterOptions) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูล' };
     const ss = getDatabase();
-    const logSheet = ss.getSheetByName('Attendance_Logs');
-    const lastRow = logSheet ? logSheet.getLastRow() : 0;
-    const lastCol = logSheet ? Math.min(Math.max(logSheet.getLastColumn(), 10), 11) : 0;
-    const logData = lastRow > 0 ? logSheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
+    const logData = readAttendanceRows_(ss);
     const empTeamMap = getEmployeeTeamMap(ss);
 
     const monthlyMap = {};
@@ -1164,14 +1299,15 @@ function getComprehensiveSummaries(filterOptions, currentUser) {
  * 7. ดึงข้อมูลกราฟวิเคราะห์สถิตีย้อนหลัง
  */
 function getHistoricalAnalyticsData(targetYear, targetTeam, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูล' };
+  return cachedResult_('analytics', [targetYear || '', targetTeam || 'ALL'], () => getHistoricalAnalyticsDataUncached_(targetYear, targetTeam));
+}
+
+function getHistoricalAnalyticsDataUncached_(targetYear, targetTeam) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูล' };
     const ss = getDatabase();
     const empTeamMap = getEmployeeTeamMap(ss);
-    const logSheet = ss.getSheetByName('Attendance_Logs');
-    const lastRow = logSheet ? logSheet.getLastRow() : 0;
-    const lastCol = logSheet ? Math.min(Math.max(logSheet.getLastColumn(), 10), 11) : 0;
-    const logData = lastRow > 0 ? logSheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
+    const logData = readAttendanceRows_(ss);
 
     const monthlyTrend = Array(12).fill(0).map(() => ({ normal: 0, late: 0, totalHours: 0 }));
     const teamStatsMap = {};
@@ -1192,7 +1328,8 @@ function getHistoricalAnalyticsData(targetYear, targetTeam, currentUser) {
       const year = dateParts[0];
       const month = parseInt(dateParts[1], 10) - 1;
       const empName = String(logData[i][1]).trim();
-      const empTeam = empTeamMap[empName.toLowerCase()] || 'DEFAULT';
+      // Same rule as the reports: the team recorded on the log wins.
+      const empTeam = String(logData[i][10] || '').trim() || empTeamMap[empName.toLowerCase()] || 'DEFAULT';
       const status = String(logData[i][6]).trim();
       const hours = parseFloat(logData[i][5]) || 0;
 
@@ -1383,7 +1520,7 @@ function toggleAccountLockStatus(stgeName, newStatus, currentUser, clientIp, tea
 function getAllMembersWithTeams(currentUser, skipSync) {
   try {
     if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, members: [], message: 'ไม่มีสิทธิ์ดูข้อมูลพนักงาน กรุณาเข้าสู่ระบบใหม่ด้วยบัญชีผู้ดูแล' };
-    const syncResult = skipSync ? { success: true, message: '' } : syncEmployeeRosterFromSource_();
+    const syncResult = skipSync ? { success: true, message: '' } : syncRosterIfStale_();
     const ss = getDatabase();
     const sheet = ss.getSheetByName('vj mc all');
     if (!sheet) return { success: false, members: [], message: 'ไม่พบชีต vj mc all ในฐานข้อมูล และซิงค์ไฟล์ต้นฉบับไม่สำเร็จ: ' + (syncResult.message || 'ไม่ทราบสาเหตุ') };
@@ -1553,10 +1690,16 @@ function getEmployeeAttendance(empName, stgeName, targetMonth, currentUser, team
       empName = sessionUser.name || sessionUser.stgeName;
       team = sessionUser.team;
     }
+    return cachedResult_('empLogs', [String(empName || ''), String(stgeName || ''), targetMonth || '', String(team || '')], () => getEmployeeAttendanceUncached_(empName, stgeName, targetMonth, team));
+  } catch (e) {
+    return [];
+  }
+}
+
+function getEmployeeAttendanceUncached_(empName, stgeName, targetMonth, team) {
+  try {
     const teamFilter = String(team || '').trim().toLowerCase();
-    const ss = getDatabase();
-    const sheet = ss.getSheetByName('Attendance_Logs');
-    const data = sheet.getDataRange().getValues();
+    const data = readAttendanceRows_(getDatabase());
     if (data.length <= 1) return [];
 
     const logs = [];
@@ -2678,6 +2821,8 @@ function logSystemAction_Direct_(spreadsheetObj, userType, username, action, ip,
       const timestamp = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
       sheet.appendRow([logId, timestamp, userType || 'Unknown', username || 'Anonymous', action, ip || '-', details || ''].map(safeLogCellText_));
     }
+    // Every change made through the app is logged, so this keeps cached pages fresh.
+    if (!/^(LOGIN|LOGOUT|REVEAL_|TEST_EMAIL|BACKUP)/.test(String(action || ''))) bumpDataVersion_();
   } catch (e) {}
 }
 
@@ -2806,6 +2951,7 @@ function appendTextRow_(sheet, values) {
   const range = sheet.getRange(row, 1, 1, values.length);
   range.setNumberFormat('@');
   range.setValues([values.map(value => (typeof value === 'number' ? String(value) : safeImportCellText_(value)))]);
+  bumpDataVersion_();
   return row;
 }
 
@@ -2825,6 +2971,7 @@ function setSheetCell_(sheet, rowNumber, header, value) {
   const range = sheet.getRange(rowNumber, column);
   range.setNumberFormat('@');
   range.setValue(typeof value === 'number' ? String(value) : safeImportCellText_(value));
+  bumpDataVersion_();
 }
 
 // --------------------------- Work days and holidays -------------------------
@@ -2870,6 +3017,7 @@ function resolveWorkDays_(person, teamMap, scheduleMap) {
 function saveEmployeeWorkDays_(ss, employeeId, stageName, team, workDays, updatedBy) {
   const id = String(employeeId || '').trim();
   if (!id) return;
+  bumpDataVersion_();
   const days = normalizeWorkDays_(workDays);
   const sheet = ensureSheetWithHeaders_(ss, SCHEDULE_SHEET_, SCHEDULE_HEADERS_);
   const existing = sheetObjects_(sheet).filter(item => String(item.EmployeeID || '').trim().toUpperCase() === id.toUpperCase());
@@ -3255,8 +3403,7 @@ function computeAttendanceExceptions_(ss, yearMonth, teamFilter, options) {
   if (teamFilter && teamFilter !== 'ALL') people = people.filter(p => p.team.toLowerCase() === String(teamFilter).toLowerCase());
   if (opts.person) people = [opts.person];
 
-  const logSheet = ss.getSheetByName('Attendance_Logs');
-  const logs = logSheet && logSheet.getLastRow() > 1 ? logSheet.getDataRange().getValues() : [];
+  const logs = readAttendanceRows_(ss);
   const byPerson = {};
   let lastScanDate = '';
   for (let i = 1; i < logs.length; i++) {
@@ -3310,9 +3457,11 @@ function getAttendanceExceptions(yearMonth, team, currentUser) {
   const month = String(yearMonth || '').trim();
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือนในรูปแบบ YYYY-MM' };
   try {
-    const result = computeAttendanceExceptions_(getDatabase(), month, String(team || 'ALL'));
-    result.success = true;
-    return result;
+    return cachedResult_('exceptions', [month, String(team || 'ALL'), todayKey_()], function() {
+      const result = computeAttendanceExceptions_(getDatabase(), month, String(team || 'ALL'));
+      result.success = true;
+      return result;
+    });
   } catch (e) {
     return { success: false, message: 'คำนวณไม่สำเร็จ: ' + e.toString() };
   }
@@ -3326,8 +3475,10 @@ function getMyAttendanceExceptions(yearMonth, currentUser) {
   const ss = getDatabase();
   const person = findRosterPersonForSession_(ss, session);
   if (!person) return { success: false, message: 'ไม่สามารถยืนยันข้อมูลพนักงานได้' };
-  const result = computeAttendanceExceptions_(ss, month, 'ALL', { person: person });
-  return { success: true, judgeUntil: result.judgeUntil, row: result.rows[0] };
+  return cachedResult_('myExceptions', [month, person.employeeId || '', person.stgeName, person.team, todayKey_()], function() {
+    const result = computeAttendanceExceptions_(ss, month, 'ALL', { person: person });
+    return { success: true, judgeUntil: result.judgeUntil, row: result.rows[0] };
+  });
 }
 
 // ------------------------------- E-mail alerts -------------------------------

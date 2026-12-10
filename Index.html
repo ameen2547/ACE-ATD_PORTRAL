@@ -2103,6 +2103,90 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <script>
+    /* Server call layer: answers repeat reads from a short-lived memory cache,
+       merges identical requests that are already in flight, clears the cache
+       after any write, and makes sure every failed call closes the loading
+       dialog and tells the user, even where the caller set no failure handler. */
+    (function installServerCallLayer() {
+      try {
+        if (!window.google || !google.script || !google.script.run) return;
+        const realRun = google.script.run;
+        const READ_TTL_MS = 90000;
+        const READ_METHODS = {
+          getHistoricalAnalyticsData: 1, getComprehensiveSummaries: 1, getShiftSettings: 1, getImportShiftThresholds: 1,
+          getOvertimeLogs: 1, getMyOvertimeLogs: 1, getOvertimeTeamOptions: 1, getPositionsList: 1,
+          getEmployeeAttendance: 1, getMemberProfileDetails: 1, getLeaveOptions: 1, getHolidays: 1,
+          getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1,
+          getTimeCorrections: 1, getMyTimeCorrections: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1
+        };
+        const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1 };
+        const store = {};
+        const inflight = {};
+        const methodNames = [];
+        for (const key in realRun) { if (typeof realRun[key] === 'function' && key.indexOf('with') !== 0) methodNames.push(key); }
+        if (!methodNames.length) return;
+
+        function isCachedRead(name) { return !!READ_METHODS[name]; }
+        function clearAll() { Object.keys(store).forEach(function(key) { delete store[key]; }); }
+        function defaultFailure(err) {
+          try { if (typeof hideModalLoading === 'function') hideModalLoading(); } catch (e) {}
+          const message = (err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่';
+          try { if (typeof showModalAlert === 'function') showModalAlert('เชื่อมต่อไม่สำเร็จ', message, 'error'); } catch (e) {}
+          if (window.console) console.warn('Server call failed', err);
+        }
+        function deliver(state, value) {
+          if (state.ok) state.ok(value, state.user);
+        }
+        function invoke(name, args, state) {
+          const cacheable = isCachedRead(name, args);
+          if (!cacheable && !NO_CACHE_EFFECT[name]) clearAll();
+          const fail = function(err) { if (state.fail) state.fail(err, state.user); else defaultFailure(err); };
+          let key = '';
+          if (cacheable) {
+            try { key = name + '|' + JSON.stringify(args); } catch (e) { key = ''; }
+          }
+          if (key && store[key] && Date.now() - store[key].at < READ_TTL_MS) {
+            const text = store[key].text;
+            window.setTimeout(function() { deliver(state, JSON.parse(text)); }, 0);
+            return;
+          }
+          if (key && inflight[key]) { inflight[key].push({ state: state, fail: fail }); return; }
+          if (key) inflight[key] = [{ state: state, fail: fail }];
+          const waiting = function() { const list = key ? inflight[key] : [{ state: state, fail: fail }]; if (key) delete inflight[key]; return list || []; };
+          let runner = realRun.withSuccessHandler(function(res) {
+            let text = null;
+            if (key) { try { text = JSON.stringify(res); if (text !== undefined) store[key] = { at: Date.now(), text: text }; } catch (e) {} }
+            waiting().forEach(function(item, index) {
+              try { deliver(item.state, index === 0 || text == null ? res : JSON.parse(text)); } catch (e) { if (window.console) console.error(e); }
+            });
+          }).withFailureHandler(function(err) {
+            waiting().forEach(function(item) { item.fail(err); });
+          });
+          runner[name].apply(runner, args);
+        }
+        function makeRunner(state) {
+          const runner = {
+            withSuccessHandler: function(fn) { return makeRunner(Object.assign({}, state, { ok: fn })); },
+            withFailureHandler: function(fn) { return makeRunner(Object.assign({}, state, { fail: fn })); },
+            withUserObject: function(obj) { return makeRunner(Object.assign({}, state, { user: obj })); }
+          };
+          methodNames.forEach(function(name) { runner[name] = function() { invoke(name, Array.prototype.slice.call(arguments), state); }; });
+          return runner;
+        }
+        const wrapped = makeRunner({});
+        Object.defineProperty(google.script, 'run', { configurable: true, get: function() { return wrapped; } });
+        if (google.script.run !== wrapped) return;
+        window.aceServerCache = { clear: clearAll };
+        /* Refresh buttons always fetch fresh data. */
+        document.addEventListener('click', function(event) {
+          const target = event.target && event.target.closest ? event.target.closest('[id*="Refresh"], [id*="refresh"], [data-refresh]') : null;
+          if (target) clearAll();
+        }, true);
+      } catch (e) {
+        if (window.console) console.warn('Server call layer not installed', e);
+      }
+    })();
+
     let currentUser = null;
     let clientIp = '127.0.0.1';
     let parsedExcelData = [];
