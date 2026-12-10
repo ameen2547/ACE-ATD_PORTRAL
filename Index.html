@@ -1953,7 +1953,7 @@
     let idleTimer = null;
     let idleSeconds = 0;
     const MAX_IDLE_SECONDS = 30 * 60;
-    const companyLogoUrl = 'https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png';
+    const companyLogoUrl = 'https:\/\/i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png';
 
     let positionsMasterList = ['พนักงานทั่วไป', 'หัวหน้าทีม', 'ผู้จัดการ', 'เจ้าหน้าที่ระบบ', 'VJ', 'Admin'];
 
@@ -2247,7 +2247,7 @@
     });
 
     function fetchClientIp() {
-      $.getJSON('https://api.ipify.org?format=json')
+      $.getJSON('https:\/\/api.ipify.org?format=json')
         .done(function(data) {
           clientIp = data.ip;
           $('#clientIpDisplay').text(clientIp);
@@ -2313,10 +2313,10 @@
     }
 
     function getTikTokAvatarUrl(tiktokId, name) {
-      const fallbackUrl = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name || 'User') + '&background=4f46e5&color=fff&size=128';
+      const fallbackUrl = 'https:\/\/ui-avatars.com/api/?name=' + encodeURIComponent(name || 'User') + '&background=4f46e5&color=fff&size=128';
       if (tiktokId && String(tiktokId).trim() !== '') {
         const cleanId = String(tiktokId).replace(/^@/, '').trim();
-        if (/^[A-Za-z0-9._]{1,64}$/.test(cleanId)) return 'https://unavatar.io/tiktok/' + encodeURIComponent(cleanId) + '?fallback=' + encodeURIComponent(fallbackUrl);
+        if (/^[A-Za-z0-9._]{1,64}$/.test(cleanId)) return 'https:\/\/unavatar.io/tiktok/' + encodeURIComponent(cleanId) + '?fallback=' + encodeURIComponent(fallbackUrl);
       }
       return fallbackUrl;
     }
@@ -2355,10 +2355,10 @@
     }
 
     function renderModalAlert(title, message, iconType) {
-      let iconHtml = '<i class="fa-solid fa-circle-info fa-3x text-info"></i>';
-      if (iconType === 'success') iconHtml = '<i class="fa-solid fa-circle-check fa-3x text-success"></i>';
-      if (iconType === 'error') iconHtml = '<i class="fa-solid fa-circle-xmark fa-3x text-danger"></i>';
-      if (iconType === 'warning') iconHtml = '<i class="fa-solid fa-triangle-exclamation fa-3x text-warning"></i>';
+      let iconHtml = '\x3Ci class="fa-solid fa-circle-info fa-3x text-info">\x3C/i>';
+      if (iconType === 'success') iconHtml = '\x3Ci class="fa-solid fa-circle-check fa-3x text-success">\x3C/i>';
+      if (iconType === 'error') iconHtml = '\x3Ci class="fa-solid fa-circle-xmark fa-3x text-danger">\x3C/i>';
+      if (iconType === 'warning') iconHtml = '\x3Ci class="fa-solid fa-triangle-exclamation fa-3x text-warning">\x3C/i>';
 
       $('#alertModalIcon').html(iconHtml);
       $('#alertModalTitle').text(title);
@@ -2425,7 +2425,7 @@
         hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
       }).format(serverNow);
       $('#serverClockTime').text(formatted);
-      $('#loadingServerClock').html('<i class="fa-solid fa-server me-1"></i>เวลาเซิร์ฟเวอร์ (Asia/Bangkok): ' + formatted);
+      $('#loadingServerClock').html('\x3Ci class="fa-solid fa-server me-1">\x3C/i>เวลาเซิร์ฟเวอร์ (Asia/Bangkok): ' + formatted);
     }
 
     function syncServerClock_() {
@@ -3109,18 +3109,18 @@
       const selectedDate = $('#otDate').val();
       if (!selectedDate || selectedDate.slice(0, 7) !== month) $('#otDate').val(month === currentMonth ? currentLocalDateString() : month + '-01');
       if (!overtimeEmployeeCandidates.length) {
-        $('#otEmployeeSelect').html('<option value="">กำลังโหลดรายชื่อ...</option>');
+        $('#otEmployeeSelect').html('\x3Coption value="">กำลังโหลดรายชื่อ...\x3C/option>');
         google.script.run.withSuccessHandler(function(list) {
           overtimeEmployeeCandidates = Array.isArray(list) ? list : [];
           renderOvertimeEntryFilters();
         }).withFailureHandler(function() {
           overtimeEmployeeCandidates = [];
-          $('#otEmployeeSelect').html('<option value="">โหลดรายชื่อไม่สำเร็จ</option>');
+          $('#otEmployeeSelect').html('\x3Coption value="">โหลดรายชื่อไม่สำเร็จ\x3C/option>');
           renderOvertimeEntryFilters();
         }).getEmployeeNameCandidates(currentUser);
       }
-      $('#overtimeSummaryBody').html('<tr><td colspan="7" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>');
-      $('#overtimeLogBody').html('<tr><td colspan="10" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>');
+      $('#overtimeSummaryBody').html('\x3Ctr>\x3Ctd colspan="7" class="text-center text-muted">กำลังโหลดข้อมูล...\x3C/td>\x3C/tr>');
+      $('#overtimeLogBody').html('\x3Ctr>\x3Ctd colspan="10" class="text-center text-muted">กำลังโหลดข้อมูล...\x3C/td>\x3C/tr>');
       google.script.run.withSuccessHandler(function(logs) {
         allOvertimeLogsCache = Array.isArray(logs) ? logs : [];
         renderOvertimePage();
@@ -3140,8 +3140,8 @@
         const $filter = $(config.selector);
         const selected = $filter.val() || 'ALL';
         const values = [...new Set(overtimeEmployeeCandidates.map(person => String(person[config.field] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-        $filter.empty().append('<option value="ALL">' + config.all + '</option>');
-        values.forEach(value => $filter.append('<option value="' + escapeHtml(value) + '">' + escapeHtml(value) + '</option>'));
+        $filter.empty().append('\x3Coption value="ALL">' + config.all + '\x3C/option>');
+        values.forEach(value => $filter.append('\x3Coption value="' + escapeHtml(value) + '">' + escapeHtml(value) + '\x3C/option>'));
         $filter.val(values.includes(selected) ? selected : 'ALL');
       });
       renderOvertimeEmployeeOptions();
@@ -3150,7 +3150,7 @@
     function renderOvertimeEmployeeOptions() {
       const $select = $('#otEmployeeSelect');
       const selected = $select.val();
-      $select.empty().append('<option value="">เลือกพนักงาน</option>');
+      $select.empty().append('\x3Coption value="">เลือกพนักงาน\x3C/option>');
       const teamFilter = $('#otEntryTeamFilter').val() || 'ALL';
       const positionFilter = $('#otEntryPositionFilter').val() || 'ALL';
       const filtered = filterOvertimeEmployeeCandidates(overtimeEmployeeCandidates, teamFilter, positionFilter);
@@ -3158,7 +3158,7 @@
         const index = overtimeEmployeeCandidates.indexOf(person);
         const fullName = person.fullName && person.fullName !== person.canonical ? ' (' + person.fullName + ')' : '';
         const role = person.role ? ' · ' + person.role : '';
-        $select.append('<option value="' + index + '">' + escapeHtml(person.canonical + fullName) + (person.team ? ' — ' + escapeHtml(person.team) : '') + escapeHtml(role) + '</option>');
+        $select.append('\x3Coption value="' + index + '">' + escapeHtml(person.canonical + fullName) + (person.team ? ' — ' + escapeHtml(person.team) : '') + escapeHtml(role) + '\x3C/option>');
       });
       if (selected !== null) $select.val(selected);
     }
@@ -3188,11 +3188,11 @@
       ['#otCoverTeam', '#empOtCoverTeam'].forEach(function(selector) {
         const $select = $(selector);
         const selected = $select.val();
-        $select.empty().append('<option value="">ไม่ได้ทำแทนทีม</option>');
+        $select.empty().append('\x3Coption value="">ไม่ได้ทำแทนทีม\x3C/option>');
         overtimeTeamOptions.forEach(function(team) {
-          $select.append('<option value="' + escapeHtml(team) + '">' + escapeHtml(team) + '</option>');
+          $select.append('\x3Coption value="' + escapeHtml(team) + '">' + escapeHtml(team) + '\x3C/option>');
         });
-        $select.append('<option value="__other__">เพิ่มชื่อทีมอื่น...</option>');
+        $select.append('\x3Coption value="__other__">เพิ่มชื่อทีมอื่น...\x3C/option>');
         if (selected !== null && (selected === '__other__' || overtimeTeamOptions.includes(selected))) $select.val(selected);
       });
       toggleOvertimeCoverTeamCustomFields();
@@ -3273,8 +3273,8 @@
       const selectedPosition = $('#otPositionFilter').val() || 'ALL';
       const updateFilter = function(selector, values, allLabel, selectedValue) {
         const $filter = $(selector);
-        $filter.empty().append('<option value="ALL">' + allLabel + '</option>');
-        values.sort((a,b) => a.localeCompare(b)).forEach(value => $filter.append('<option value="' + escapeHtml(value) + '">' + escapeHtml(value) + '</option>'));
+        $filter.empty().append('\x3Coption value="ALL">' + allLabel + '\x3C/option>');
+        values.sort((a,b) => a.localeCompare(b)).forEach(value => $filter.append('\x3Coption value="' + escapeHtml(value) + '">' + escapeHtml(value) + '\x3C/option>'));
         $filter.val(values.includes(selectedValue) ? selectedValue : 'ALL');
       };
       updateFilter('#otTeamFilter', [...new Set(allOvertimeLogsCache.map(item => String(item.team || '').trim()).filter(Boolean))], 'ทุกทีม', selectedTeam);
@@ -3305,29 +3305,29 @@
         let heading = '';
         if (groupKey !== previousOtSummaryGroup) {
           const count = summaryItems.filter(row => String(row.team || 'ไม่ระบุทีม') === String(item.team || 'ไม่ระบุทีม') && String(row.role || 'ไม่ระบุตำแหน่ง') === String(item.role || 'ไม่ระบุตำแหน่ง')).length;
-          heading = '<tr class="data-group-row"><td colspan="7"><i class="fa-solid fa-people-group me-2"></i>ทีม: ' + escapeHtml(item.team || 'ไม่ระบุทีม') + ' · ตำแหน่ง: ' + escapeHtml(item.role || 'ไม่ระบุตำแหน่ง') + '<span class="badge bg-primary ms-2">' + count + ' คน</span></td></tr>';
+          heading = '\x3Ctr class="data-group-row">\x3Ctd colspan="7">\x3Ci class="fa-solid fa-people-group me-2">\x3C/i>ทีม: ' + escapeHtml(item.team || 'ไม่ระบุทีม') + ' · ตำแหน่ง: ' + escapeHtml(item.role || 'ไม่ระบุตำแหน่ง') + '\x3Cspan class="badge bg-primary ms-2">' + count + ' คน\x3C/span>\x3C/td>\x3C/tr>';
           previousOtSummaryGroup = groupKey;
         }
-        return heading + '<tr><td>' + escapeHtml(item.name) + '</td><td>' + escapeHtml(item.team) + '</td><td>' + escapeHtml(item.role || '-') + '</td><td>' + item.records + '</td><td class="text-warning fw-bold">' + item.pending.toFixed(2) + '</td><td class="text-success fw-bold">' + item.approved.toFixed(2) + '</td><td class="text-danger">' + item.rejected.toFixed(2) + '</td></tr>';
+        return heading + '\x3Ctr>\x3Ctd>' + escapeHtml(item.name) + '\x3C/td>\x3Ctd>' + escapeHtml(item.team) + '\x3C/td>\x3Ctd>' + escapeHtml(item.role || '-') + '\x3C/td>\x3Ctd>' + item.records + '\x3C/td>\x3Ctd class="text-warning fw-bold">' + item.pending.toFixed(2) + '\x3C/td>\x3Ctd class="text-success fw-bold">' + item.approved.toFixed(2) + '\x3C/td>\x3Ctd class="text-danger">' + item.rejected.toFixed(2) + '\x3C/td>\x3C/tr>';
       }).join('');
-      $('#overtimeSummaryBody').html(summaryRows || '<tr><td colspan="7" class="text-center text-muted">ไม่พบรายการ OT ตามตัวกรอง</td></tr>');
+      $('#overtimeSummaryBody').html(summaryRows || '\x3Ctr>\x3Ctd colspan="7" class="text-center text-muted">ไม่พบรายการ OT ตามตัวกรอง\x3C/td>\x3C/tr>');
       let previousOtGroup = '';
       const logRows = currentOvertimeLogs.map(function(item) {
         const groupKey = String(item.team || 'ไม่ระบุทีม') + '|' + String(item.role || 'ไม่ระบุตำแหน่ง');
         let heading = '';
         if (groupKey !== previousOtGroup) {
           const count = currentOvertimeLogs.filter(row => String(row.team || 'ไม่ระบุทีม') === String(item.team || 'ไม่ระบุทีม') && String(row.role || 'ไม่ระบุตำแหน่ง') === String(item.role || 'ไม่ระบุตำแหน่ง')).length;
-          heading = '<tr class="data-group-row"><td colspan="10"><i class="fa-solid fa-people-group me-2"></i>ทีม: ' + escapeHtml(item.team || 'ไม่ระบุทีม') + ' · ตำแหน่ง: ' + escapeHtml(item.role || 'ไม่ระบุตำแหน่ง') + '<span class="badge bg-primary ms-2">' + count + ' รายการ</span></td></tr>';
+          heading = '\x3Ctr class="data-group-row">\x3Ctd colspan="10">\x3Ci class="fa-solid fa-people-group me-2">\x3C/i>ทีม: ' + escapeHtml(item.team || 'ไม่ระบุทีม') + ' · ตำแหน่ง: ' + escapeHtml(item.role || 'ไม่ระบุตำแหน่ง') + '\x3Cspan class="badge bg-primary ms-2">' + count + ' รายการ\x3C/span>\x3C/td>\x3C/tr>';
           previousOtGroup = groupKey;
         }
-        const statusLabel = item.status === 'Approved' ? '<span class="badge bg-success">อนุมัติแล้ว</span>' : item.status === 'Rejected' ? '<span class="badge bg-danger">ไม่อนุมัติ</span>' : '<span class="badge bg-warning text-dark">รออนุมัติ</span>';
+        const statusLabel = item.status === 'Approved' ? '\x3Cspan class="badge bg-success">อนุมัติแล้ว\x3C/span>' : item.status === 'Rejected' ? '\x3Cspan class="badge bg-danger">ไม่อนุมัติ\x3C/span>' : '\x3Cspan class="badge bg-warning text-dark">รออนุมัติ\x3C/span>';
         let actions = statusLabel;
-        if (item.status === 'Pending') actions += ' <button class="btn btn-sm btn-outline-success btn-overtime-status" data-id="' + escapeHtml(item.otId) + '" data-status="Approved" title="อนุมัติ"><i class="fa-solid fa-check"></i></button> <button class="btn btn-sm btn-outline-danger btn-overtime-status" data-id="' + escapeHtml(item.otId) + '" data-status="Rejected" title="ไม่อนุมัติ"><i class="fa-solid fa-xmark"></i></button>';
-        else actions += ' <button class="btn btn-sm btn-outline-secondary btn-overtime-status" data-id="' + escapeHtml(item.otId) + '" data-status="Pending" title="ตั้งเป็นรอตรวจ"><i class="fa-solid fa-rotate-left"></i></button>';
-        if (currentUser && currentUser.role === 'Super Admin') actions += ' <button class="btn btn-sm btn-outline-danger btn-delete-overtime" data-id="' + escapeHtml(item.otId) + '" title="ลบรายการ"><i class="fa-solid fa-trash"></i></button>';
-        return heading + '<tr><td>' + escapeHtml(item.date) + '</td><td class="fw-bold">' + escapeHtml(item.name) + '</td><td>' + escapeHtml(item.team) + '</td><td>' + escapeHtml(item.role || '-') + '</td><td>' + escapeHtml(String(item.startTime).slice(0,5)) + '–' + escapeHtml(String(item.endTime).slice(0,5)) + '</td><td>' + Number(item.breakMinutes || 0) + ' นาที</td><td class="fw-bold text-primary">' + (Number(item.hours) || 0).toFixed(2) + '</td><td>' + escapeHtml(item.coverTeam || '-') + '</td><td>' + escapeHtml(item.reason || '-') + '</td><td class="text-nowrap">' + actions + '</td></tr>';
+        if (item.status === 'Pending') actions += ' \x3Cbutton class="btn btn-sm btn-outline-success btn-overtime-status" data-id="' + escapeHtml(item.otId) + '" data-status="Approved" title="อนุมัติ">\x3Ci class="fa-solid fa-check">\x3C/i>\x3C/button> \x3Cbutton class="btn btn-sm btn-outline-danger btn-overtime-status" data-id="' + escapeHtml(item.otId) + '" data-status="Rejected" title="ไม่อนุมัติ">\x3Ci class="fa-solid fa-xmark">\x3C/i>\x3C/button>';
+        else actions += ' \x3Cbutton class="btn btn-sm btn-outline-secondary btn-overtime-status" data-id="' + escapeHtml(item.otId) + '" data-status="Pending" title="ตั้งเป็นรอตรวจ">\x3Ci class="fa-solid fa-rotate-left">\x3C/i>\x3C/button>';
+        if (currentUser && currentUser.role === 'Super Admin') actions += ' \x3Cbutton class="btn btn-sm btn-outline-danger btn-delete-overtime" data-id="' + escapeHtml(item.otId) + '" title="ลบรายการ">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>';
+        return heading + '\x3Ctr>\x3Ctd>' + escapeHtml(item.date) + '\x3C/td>\x3Ctd class="fw-bold">' + escapeHtml(item.name) + '\x3C/td>\x3Ctd>' + escapeHtml(item.team) + '\x3C/td>\x3Ctd>' + escapeHtml(item.role || '-') + '\x3C/td>\x3Ctd>' + escapeHtml(String(item.startTime).slice(0,5)) + '–' + escapeHtml(String(item.endTime).slice(0,5)) + '\x3C/td>\x3Ctd>' + Number(item.breakMinutes || 0) + ' นาที\x3C/td>\x3Ctd class="fw-bold text-primary">' + (Number(item.hours) || 0).toFixed(2) + '\x3C/td>\x3Ctd>' + escapeHtml(item.coverTeam || '-') + '\x3C/td>\x3Ctd>' + escapeHtml(item.reason || '-') + '\x3C/td>\x3Ctd class="text-nowrap">' + actions + '\x3C/td>\x3C/tr>';
       }).join('');
-      $('#overtimeLogBody').html(logRows || '<tr><td colspan="10" class="text-center text-muted">ไม่พบรายการ OT ตามตัวกรอง</td></tr>');
+      $('#overtimeLogBody').html(logRows || '\x3Ctr>\x3Ctd colspan="10" class="text-center text-muted">ไม่พบรายการ OT ตามตัวกรอง\x3C/td>\x3C/tr>');
     }
 
     function exportOvertimeToExcel() {
@@ -3400,28 +3400,28 @@
         people[personKey].count++;
         people[personKey].hours += hours;
         if (state !== 'Rejected') people[personKey][state] += hours;
-        const person = item.name ? '<td class="left strong">' + escapeHtml(item.name) + '</td><td>' + escapeHtml(item.team || '-') + '</td><td>' + escapeHtml(item.role || '-') + '</td>' : '';
-        return '<tr><td>' + escapeHtml(item.date || '-') + '</td>' + person + '<td>' + escapeHtml(String(item.startTime || '').slice(0,5)) + '–' + escapeHtml(String(item.endTime || '').slice(0,5)) + '</td><td>' + (Number(item.breakMinutes) || 0) + '</td><td class="strong">' + hours.toFixed(2) + '</td><td>' + escapeHtml(item.coverTeam || '-') + '</td><td>' + statusLabel(state) + '</td><td class="left">' + escapeHtml(item.reason || '-') + '</td></tr>';
+        const person = item.name ? '\x3Ctd class="left strong">' + escapeHtml(item.name) + '\x3C/td>\x3Ctd>' + escapeHtml(item.team || '-') + '\x3C/td>\x3Ctd>' + escapeHtml(item.role || '-') + '\x3C/td>' : '';
+        return '\x3Ctr>\x3Ctd>' + escapeHtml(item.date || '-') + '\x3C/td>' + person + '\x3Ctd>' + escapeHtml(String(item.startTime || '').slice(0,5)) + '–' + escapeHtml(String(item.endTime || '').slice(0,5)) + '\x3C/td>\x3Ctd>' + (Number(item.breakMinutes) || 0) + '\x3C/td>\x3Ctd class="strong">' + hours.toFixed(2) + '\x3C/td>\x3Ctd>' + escapeHtml(item.coverTeam || '-') + '\x3C/td>\x3Ctd>' + statusLabel(state) + '\x3C/td>\x3Ctd class="left">' + escapeHtml(item.reason || '-') + '\x3C/td>\x3C/tr>';
       }).join('');
       const adminColumns = logs.some(item => item.name);
       const teamRows = Object.keys(teams).sort().map(function(key, index) {
         const row = teams[key];
-        return '<tr><td class="rank">#' + (index + 1) + '</td><td class="left strong">' + escapeHtml(row.team) + '</td><td>' + row.count + '</td><td class="green">' + row.Approved.toFixed(2) + ' ชม.</td><td class="orange">' + row.Pending.toFixed(2) + ' ชม.</td><td>' + row.Rejected.toFixed(2) + ' ชม.</td></tr>';
+        return '\x3Ctr>\x3Ctd class="rank">#' + (index + 1) + '\x3C/td>\x3Ctd class="left strong">' + escapeHtml(row.team) + '\x3C/td>\x3Ctd>' + row.count + '\x3C/td>\x3Ctd class="green">' + row.Approved.toFixed(2) + ' ชม.\x3C/td>\x3Ctd class="orange">' + row.Pending.toFixed(2) + ' ชม.\x3C/td>\x3Ctd>' + row.Rejected.toFixed(2) + ' ชม.\x3C/td>\x3C/tr>';
       }).join('');
       const topRows = Object.keys(people).map(key => people[key]).sort((a,b) => b.hours - a.hours).slice(0,10).map(function(person, index) {
-        return '<div class="leader"><span class="rank-pill">#' + (index + 1) + '</span><div class="leader-main"><b>' + escapeHtml(person.name) + '</b><small>' + escapeHtml(person.team) + ' · ' + escapeHtml(person.role) + ' · ' + person.count + ' รายการ</small></div><strong>' + person.hours.toFixed(2) + ' ชม.</strong></div>';
+        return '\x3Cdiv class="leader">\x3Cspan class="rank-pill">#' + (index + 1) + '\x3C/span>\x3Cdiv class="leader-main">\x3Cb>' + escapeHtml(person.name) + '\x3C/b>\x3Csmall>' + escapeHtml(person.team) + ' · ' + escapeHtml(person.role) + ' · ' + person.count + ' รายการ\x3C/small>\x3C/div>\x3Cstrong>' + person.hours.toFixed(2) + ' ชม.\x3C/strong>\x3C/div>';
       }).join('');
       const periodLabel = escapeHtml(month);
-      const reportHtml = '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + escapeHtml(title) + ' ' + periodLabel + '</title>' +
-        '<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet"><style>' +
+      const reportHtml = '\x3C!doctype html>\x3Chtml lang="th">\x3Chead>\x3Cmeta charset="utf-8">\x3Ctitle>' + escapeHtml(title) + ' ' + periodLabel + '\x3C/title>' +
+        '\x3Clink href="https:\/\/fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">\x3Cstyle>' +
         '*{box-sizing:border-box}body{font-family:Kanit,Arial,sans-serif;color:#111827;background:#f1f5f9;margin:0;padding:18px;font-size:10px}.actions{max-width:1120px;margin:0 auto 12px;display:flex;justify-content:flex-end;gap:8px}.actions button{border:0;border-radius:5px;padding:8px 14px;font:600 12px Kanit;cursor:pointer;background:#17203d;color:white}.actions .download{background:#169b74}.report{width:100%;max-width:1120px;margin:auto;background:white;padding:24px 28px;box-shadow:0 3px 16px #0f172a16;border-radius:8px}.header{background:#171933;color:white;padding:14px 18px;border-radius:10px;border-bottom:4px solid #a855f7;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.brand{display:flex;align-items:center;gap:12px}.logo{width:54px;height:54px;object-fit:contain;background:#090d1c;border-radius:7px}.title{font-size:19px;font-weight:700;line-height:1.2}.subtitle{font-size:10px;color:#ddd6fe;margin-top:3px}.meta{text-align:right;color:#e5e7eb;font-size:9px;line-height:1.65}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 17px}.kpi{border:1px solid #cbd5e1;border-top:4px solid #10b981;border-radius:8px;padding:9px;text-align:center;background:#fbfdff}.kpi:nth-child(2){border-top-color:#a855f7}.kpi:nth-child(3){border-top-color:#f59e0b}.kpi:nth-child(4){border-top-color:#3b82f6}.kpi label{display:block;color:#475569;font-size:9px}.kpi strong{display:block;font-size:16px;margin-top:2px;color:#059669}.kpi:nth-child(2) strong{color:#7e22ce}.kpi:nth-child(3) strong{color:#d97706}.kpi:nth-child(4) strong{color:#2563eb}.section{margin:14px 0 15px}.section h2{font-size:12px;margin:0 0 7px;padding:0 0 5px;border-bottom:2px solid #9333ea;color:#111827}.filters{color:#64748b;font-size:9px;margin:-2px 0 8px}.data{width:100%;border-collapse:collapse;font-size:9px}.data th{background:#111a30;color:white;padding:6px 5px;border:1px solid #cbd5e1;text-align:center}.data td{padding:5px;border:1px solid #cbd5e1;text-align:center;vertical-align:middle}.data tbody tr:nth-child(even){background:#f7f9fc}.data .left{text-align:left}.data .rank{color:#9333ea;font-weight:700;width:32px}.strong{font-weight:700}.green{color:#059669;font-weight:600}.orange{color:#d97706;font-weight:600}.leaders{display:grid;grid-template-columns:1fr 1fr;gap:7px}.leader{border:1px solid #cbd5e1;border-radius:7px;padding:7px 9px;display:flex;align-items:center;gap:8px;break-inside:avoid}.rank-pill{background:#a855f7;color:white;border-radius:5px;padding:2px 6px;font-weight:700}.leader-main{flex:1}.leader-main b,.leader-main small{display:block}.leader-main small{color:#64748b;font-size:8px}.leader>strong{color:#d97706;font-size:11px}.empty{color:#64748b;padding:14px!important}.signatures{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:22px;break-inside:avoid}.sign{border:1px solid #cbd5e1;border-radius:8px;padding:9px 7px;text-align:center;min-height:70px}.line{border-bottom:1px dashed #94a3b8;margin:20px 5px 5px}.foot{border-top:1px solid #cbd5e1;color:#94a3b8;font-size:8px;margin-top:13px;padding-top:6px;display:flex;justify-content:space-between}@page{size:A4 landscape;margin:8mm}@media print{body{padding:0;background:white}.actions{display:none}.report{max-width:none;box-shadow:none;border-radius:0;padding:0}.leader,.signatures{break-inside:avoid}thead{display:table-header-group}tr{break-inside:avoid}}' +
-        '</style></head><body><div class="actions"><button id="printOtReport">พิมพ์รายงาน</button><button id="downloadOtReport" class="download">ดาวน์โหลด PDF</button></div><main class="report" id="report">' +
-        '<header class="header"><div class="brand"><img id="companyLogo" class="logo" crossorigin="anonymous" src="' + escapeHtml(companyLogoUrl) + '" alt="ACE Company Logo"><div><div class="title">ACE LIVE TRACKING</div><div class="subtitle">' + escapeHtml(title) + ' ประจำเดือน ' + periodLabel + '</div></div></div><div class="meta"><b>งวดข้อมูล: ' + periodLabel + '</b><br>วันที่พิมพ์: ' + escapeHtml(new Date().toLocaleDateString('th-TH', { year:'numeric', month:'long', day:'numeric' })) + '<br>เงื่อนไข: ' + escapeHtml(filterLabel) + '</div></header>' +
-        '<section class="kpis"><div class="kpi"><label>รายการ OT</label><strong>' + logs.length + ' รายการ</strong></div><div class="kpi"><label>OT อนุมัติแล้ว</label><strong>' + totals.Approved.toFixed(2) + ' ชม.</strong></div><div class="kpi"><label>OT รออนุมัติ</label><strong>' + totals.Pending.toFixed(2) + ' ชม.</strong></div><div class="kpi"><label>OT ไม่อนุมัติ</label><strong>' + totals.Rejected.toFixed(2) + ' ชม.</strong></div></section>' +
-        '<section class="section"><h2>1. สรุป OT แยกตามทีม (TEAM PERFORMANCE SUMMARY)</h2><div class="filters">ทีม ' + Object.keys(teams).length + ' ทีม · รวม OT ' + (totals.Approved + totals.Pending + totals.Rejected).toFixed(2) + ' ชั่วโมง</div><table class="data"><thead><tr><th>#</th><th>ทีม</th><th>รายการ</th><th>อนุมัติแล้ว</th><th>รออนุมัติ</th><th>ไม่อนุมัติ</th></tr></thead><tbody>' + (teamRows || '<tr><td colspan="6" class="empty">ไม่มีข้อมูลทีมในงวดนี้</td></tr>') + '</tbody></table></section>' +
-        '<section class="section"><h2>2. อันดับพนักงานตามชั่วโมง OT (TOP OVERTIME STAFF)</h2><div class="leaders">' + (topRows || '<div class="empty">ไม่มีข้อมูลพนักงานในงวดนี้</div>') + '</div></section>' +
-        '<section class="section"><h2>3. รายละเอียดรายการ OT (DETAILED OVERTIME LOGS)</h2><table class="data"><thead><tr><th>วันที่</th>' + (adminColumns ? '<th>พนักงาน</th><th>ทีม</th><th>ตำแหน่ง</th>' : '') + '<th>เวลา OT</th><th>พัก (นาที)</th><th>ชั่วโมง</th><th>ทำแทนทีม</th><th>สถานะ</th><th>หมายเหตุ</th></tr></thead><tbody>' + (detailRows || '<tr><td colspan="10" class="empty">ไม่มีรายการ OT ในงวดนี้</td></tr>') + '</tbody></table></section>' +
-        '<section class="signatures"><div class="sign"><b>ผู้จัดทำรายงาน</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้ตรวจสอบ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้รับทราบ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้อนุมัติ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div></section><footer class="foot"><span>ACE LIVE Tracking System · Official OT Management Report</span><span>เอกสารสำหรับใช้ภายในองค์กรเท่านั้น</span></footer></main></body></html>';
+        '\x3C/style>\x3C/head>\x3Cbody>\x3Cdiv class="actions">\x3Cbutton id="printOtReport">พิมพ์รายงาน\x3C/button>\x3Cbutton id="downloadOtReport" class="download">ดาวน์โหลด PDF\x3C/button>\x3C/div>\x3Cmain class="report" id="report">' +
+        '\x3Cheader class="header">\x3Cdiv class="brand">\x3Cimg id="companyLogo" class="logo" crossorigin="anonymous" src="' + escapeHtml(companyLogoUrl) + '" alt="ACE Company Logo">\x3Cdiv>\x3Cdiv class="title">ACE LIVE TRACKING\x3C/div>\x3Cdiv class="subtitle">' + escapeHtml(title) + ' ประจำเดือน ' + periodLabel + '\x3C/div>\x3C/div>\x3C/div>\x3Cdiv class="meta">\x3Cb>งวดข้อมูล: ' + periodLabel + '\x3C/b>\x3Cbr>วันที่พิมพ์: ' + escapeHtml(new Date().toLocaleDateString('th-TH', { year:'numeric', month:'long', day:'numeric' })) + '\x3Cbr>เงื่อนไข: ' + escapeHtml(filterLabel) + '\x3C/div>\x3C/header>' +
+        '\x3Csection class="kpis">\x3Cdiv class="kpi">\x3Clabel>รายการ OT\x3C/label>\x3Cstrong>' + logs.length + ' รายการ\x3C/strong>\x3C/div>\x3Cdiv class="kpi">\x3Clabel>OT อนุมัติแล้ว\x3C/label>\x3Cstrong>' + totals.Approved.toFixed(2) + ' ชม.\x3C/strong>\x3C/div>\x3Cdiv class="kpi">\x3Clabel>OT รออนุมัติ\x3C/label>\x3Cstrong>' + totals.Pending.toFixed(2) + ' ชม.\x3C/strong>\x3C/div>\x3Cdiv class="kpi">\x3Clabel>OT ไม่อนุมัติ\x3C/label>\x3Cstrong>' + totals.Rejected.toFixed(2) + ' ชม.\x3C/strong>\x3C/div>\x3C/section>' +
+        '\x3Csection class="section">\x3Ch2>1. สรุป OT แยกตามทีม (TEAM PERFORMANCE SUMMARY)\x3C/h2>\x3Cdiv class="filters">ทีม ' + Object.keys(teams).length + ' ทีม · รวม OT ' + (totals.Approved + totals.Pending + totals.Rejected).toFixed(2) + ' ชั่วโมง\x3C/div>\x3Ctable class="data">\x3Cthead>\x3Ctr>\x3Cth>#\x3C/th>\x3Cth>ทีม\x3C/th>\x3Cth>รายการ\x3C/th>\x3Cth>อนุมัติแล้ว\x3C/th>\x3Cth>รออนุมัติ\x3C/th>\x3Cth>ไม่อนุมัติ\x3C/th>\x3C/tr>\x3C/thead>\x3Ctbody>' + (teamRows || '\x3Ctr>\x3Ctd colspan="6" class="empty">ไม่มีข้อมูลทีมในงวดนี้\x3C/td>\x3C/tr>') + '\x3C/tbody>\x3C/table>\x3C/section>' +
+        '\x3Csection class="section">\x3Ch2>2. อันดับพนักงานตามชั่วโมง OT (TOP OVERTIME STAFF)\x3C/h2>\x3Cdiv class="leaders">' + (topRows || '\x3Cdiv class="empty">ไม่มีข้อมูลพนักงานในงวดนี้\x3C/div>') + '\x3C/div>\x3C/section>' +
+        '\x3Csection class="section">\x3Ch2>3. รายละเอียดรายการ OT (DETAILED OVERTIME LOGS)\x3C/h2>\x3Ctable class="data">\x3Cthead>\x3Ctr>\x3Cth>วันที่\x3C/th>' + (adminColumns ? '\x3Cth>พนักงาน\x3C/th>\x3Cth>ทีม\x3C/th>\x3Cth>ตำแหน่ง\x3C/th>' : '') + '\x3Cth>เวลา OT\x3C/th>\x3Cth>พัก (นาที)\x3C/th>\x3Cth>ชั่วโมง\x3C/th>\x3Cth>ทำแทนทีม\x3C/th>\x3Cth>สถานะ\x3C/th>\x3Cth>หมายเหตุ\x3C/th>\x3C/tr>\x3C/thead>\x3Ctbody>' + (detailRows || '\x3Ctr>\x3Ctd colspan="10" class="empty">ไม่มีรายการ OT ในงวดนี้\x3C/td>\x3C/tr>') + '\x3C/tbody>\x3C/table>\x3C/section>' +
+        '\x3Csection class="signatures">\x3Cdiv class="sign">\x3Cb>ผู้จัดทำรายงาน\x3C/b>\x3Cdiv class="line">\x3C/div>\x3Csmall>วันที่ ........../........../..........\x3C/small>\x3C/div>\x3Cdiv class="sign">\x3Cb>ผู้ตรวจสอบ\x3C/b>\x3Cdiv class="line">\x3C/div>\x3Csmall>วันที่ ........../........../..........\x3C/small>\x3C/div>\x3Cdiv class="sign">\x3Cb>ผู้รับทราบ\x3C/b>\x3Cdiv class="line">\x3C/div>\x3Csmall>วันที่ ........../........../..........\x3C/small>\x3C/div>\x3Cdiv class="sign">\x3Cb>ผู้อนุมัติ\x3C/b>\x3Cdiv class="line">\x3C/div>\x3Csmall>วันที่ ........../........../..........\x3C/small>\x3C/div>\x3C/section>\x3Cfooter class="foot">\x3Cspan>ACE LIVE Tracking System · Official OT Management Report\x3C/span>\x3Cspan>เอกสารสำหรับใช้ภายในองค์กรเท่านั้น\x3C/span>\x3C/footer>\x3C/main>\x3C/body>\x3C/html>';
       const pdfDocument = mountReportDocument_(pdfWindow, reportHtml);
       const report = pdfDocument.getElementById('report');
       const downloadButton = pdfDocument.getElementById('downloadOtReport');
@@ -3540,7 +3540,7 @@
         const p = month.split('-');
         const label = names[Number(p[1])-1] + ' ' + p[0];
         const insights = buildAiAttendanceSummary(summary, overtime, {period:label});
-        output.html('<ul class="mb-0 ps-3">' + insights.map(item => '<li class="mb-1">' + escapeHtml(item) + '</li>').join('') + '</ul>');
+        output.html('\x3Cul class="mb-0 ps-3">' + insights.map(item => '\x3Cli class="mb-1">' + escapeHtml(item) + '\x3C/li>').join('') + '\x3C/ul>');
       };
       google.script.run.withSuccessHandler(function(result) { summary=result; summaryReady=true; finish(); }).withFailureHandler(function() { failed=true; summaryReady=true; finish(); }).getComprehensiveSummaries(filter,currentUser);
       google.script.run.withSuccessHandler(function(rows) { overtime=Array.isArray(rows)?rows:[]; otReady=true; finish(); }).withFailureHandler(function() { failed=true; otReady=true; finish(); }).getOvertimeLogs(month,currentUser);
@@ -3585,33 +3585,33 @@
           let logRowsHtml = '';
 
           if (logs.length === 0) {
-            logRowsHtml = '<tr><td colspan="10" class="text-center py-4 text-muted">ไม่พบข้อมูลตามเงื่อนไขการกรอง</td></tr>';
+            logRowsHtml = '\x3Ctr>\x3Ctd colspan="10" class="text-center py-4 text-muted">ไม่พบข้อมูลตามเงื่อนไขการกรอง\x3C/td>\x3C/tr>';
           } else {
             let previousAttendanceTeam = '';
             logs.forEach(function(item) {
               const attendanceTeam = String(item.team || 'ไม่ระบุทีม');
               if (attendanceTeam !== previousAttendanceTeam) {
                 const groupCount = attendanceTeamCounts.get(attendanceTeam) || 0;
-                logRowsHtml += '<tr class="data-group-row"><td colspan="11"><i class="fa-solid fa-people-group me-2"></i>ทีม: ' + escapeHtml(attendanceTeam) + '<span class="badge bg-primary ms-2">' + groupCount + ' รายการ</span></td></tr>';
+                logRowsHtml += '\x3Ctr class="data-group-row">\x3Ctd colspan="11">\x3Ci class="fa-solid fa-people-group me-2">\x3C/i>ทีม: ' + escapeHtml(attendanceTeam) + '\x3Cspan class="badge bg-primary ms-2">' + groupCount + ' รายการ\x3C/span>\x3C/td>\x3C/tr>';
                 previousAttendanceTeam = attendanceTeam;
               }
               let isSuperAdmin = currentUser && currentUser.role === 'Super Admin';
-              let actionBtn = isSuperAdmin ? '<td><button class="btn btn-sm btn-outline-danger btn-delete-log" data-id="' + escapeHtml(item.logId) + '"><i class="fa-solid fa-trash"></i></button></td>' : '';
+              let actionBtn = isSuperAdmin ? '\x3Ctd>\x3Cbutton class="btn btn-sm btn-outline-danger btn-delete-log" data-id="' + escapeHtml(item.logId) + '">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/td>' : '';
               let badgeClass = item.status === 'สาย' ? 'bg-warning text-dark' : 'bg-success';
 
               logRowsHtml +=
-                '<tr>' +
-                  '<td><small class="text-muted">' + escapeHtml(item.logId) + '</small></td>' +
-                  '<td><span class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</span></td>' +
-                  '<td><span class="badge bg-secondary">' + escapeHtml(item.team) + '</span></td>' +
-                  '<td>' + escapeHtml(item.date) + '</td>' +
-                  '<td class="text-success fw-bold">' + escapeHtml(item.timeIn) + '</td>' +
-                  '<td class="text-danger fw-bold">' + escapeHtml(item.timeOut) + '</td>' +
-                  '<td>' + escapeHtml(item.workHours) + '</td>' +
-                  '<td><span class="badge ' + badgeClass + '">' + escapeHtml(item.status) + '</span></td>' +
-                  '<td><small>' + escapeHtml(item.importedBy) + '</small></td>' +
+                '\x3Ctr>' +
+                  '\x3Ctd>\x3Csmall class="text-muted">' + escapeHtml(item.logId) + '\x3C/small>\x3C/td>' +
+                  '\x3Ctd>\x3Cspan class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '\x3C/span>\x3C/td>' +
+                  '\x3Ctd>\x3Cspan class="badge bg-secondary">' + escapeHtml(item.team) + '\x3C/span>\x3C/td>' +
+                  '\x3Ctd>' + escapeHtml(item.date) + '\x3C/td>' +
+                  '\x3Ctd class="text-success fw-bold">' + escapeHtml(item.timeIn) + '\x3C/td>' +
+                  '\x3Ctd class="text-danger fw-bold">' + escapeHtml(item.timeOut) + '\x3C/td>' +
+                  '\x3Ctd>' + escapeHtml(item.workHours) + '\x3C/td>' +
+                  '\x3Ctd>\x3Cspan class="badge ' + badgeClass + '">' + escapeHtml(item.status) + '\x3C/span>\x3C/td>' +
+                  '\x3Ctd>\x3Csmall>' + escapeHtml(item.importedBy) + '\x3C/small>\x3C/td>' +
                   actionBtn +
-        '</tr>';
+        '\x3C/tr>';
             });
           }
 
@@ -3638,59 +3638,59 @@
 
           const tbodyMonthly = $('#adminMonthlySummaryTableBody').empty();
           if (res.monthly.length === 0) {
-            tbodyMonthly.append('<tr><td colspan="8" class="text-center py-4 text-muted">ไม่พบข้อมูลสรุปรายเดือน</td></tr>');
+            tbodyMonthly.append('\x3Ctr>\x3Ctd colspan="8" class="text-center py-4 text-muted">ไม่พบข้อมูลสรุปรายเดือน\x3C/td>\x3C/tr>');
           } else {
             res.monthly.forEach(function(s) {
               tbodyMonthly.append(
-                '<tr>' +
-                  '<td><small class="text-muted">' + escapeHtml(s.summaryId) + '</small></td>' +
-                  '<td class="fw-bold text-primary">' + escapeHtml(s.yearMonth) + '</td>' +
-                  '<td><span class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(s.name) + '">' + escapeHtml(s.name) + '</span></td>' +
-                  '<td><span class="badge bg-secondary">' + escapeHtml(s.team) + '</span></td>' +
-                  '<td>' + escapeHtml(s.totalDays) + ' วัน</td>' +
-                  '<td class="text-success fw-bold">' + escapeHtml(s.normalDays) + '</td>' +
-                  '<td class="text-warning fw-bold">' + escapeHtml(s.lateDays) + '</td>' +
-                  '<td>' + escapeHtml(s.totalHours) + ' ชม.</td>' +
-                '</tr>'
+                '\x3Ctr>' +
+                  '\x3Ctd>\x3Csmall class="text-muted">' + escapeHtml(s.summaryId) + '\x3C/small>\x3C/td>' +
+                  '\x3Ctd class="fw-bold text-primary">' + escapeHtml(s.yearMonth) + '\x3C/td>' +
+                  '\x3Ctd>\x3Cspan class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(s.name) + '">' + escapeHtml(s.name) + '\x3C/span>\x3C/td>' +
+                  '\x3Ctd>\x3Cspan class="badge bg-secondary">' + escapeHtml(s.team) + '\x3C/span>\x3C/td>' +
+                  '\x3Ctd>' + escapeHtml(s.totalDays) + ' วัน\x3C/td>' +
+                  '\x3Ctd class="text-success fw-bold">' + escapeHtml(s.normalDays) + '\x3C/td>' +
+                  '\x3Ctd class="text-warning fw-bold">' + escapeHtml(s.lateDays) + '\x3C/td>' +
+                  '\x3Ctd>' + escapeHtml(s.totalHours) + ' ชม.\x3C/td>' +
+                '\x3C/tr>'
               );
             });
           }
 
           const tbodyTeam = $('#adminTeamSummaryTableBody').empty();
           if (res.teams.length === 0) {
-            tbodyTeam.append('<tr><td colspan="7" class="text-center py-4 text-muted">ไม่พบข้อมูลสรุปรายทีม</td></tr>');
+            tbodyTeam.append('\x3Ctr>\x3Ctd colspan="7" class="text-center py-4 text-muted">ไม่พบข้อมูลสรุปรายทีม\x3C/td>\x3C/tr>');
           } else {
             res.teams.forEach(function(t) {
               tbodyTeam.append(
-                '<tr>' +
-                  '<td class="fw-bold text-indigo"><i class="fa-solid fa-users me-1"></i> ' + escapeHtml(t.team) + '</td>' +
-                  '<td class="fw-bold text-dark">' + escapeHtml(t.totalMembers) + ' คน</td>' +
-                  '<td>' + escapeHtml(t.totalDays) + ' ครั้ง</td>' +
-                  '<td class="text-success fw-bold">' + escapeHtml(t.normalDays) + '</td>' +
-                  '<td class="text-warning fw-bold">' + escapeHtml(t.lateDays) + '</td>' +
-                  '<td>' + escapeHtml(t.totalHours) + ' ชม.</td>' +
-                  '<td class="fw-bold text-primary">' + escapeHtml(t.onTimeRate) + '%</td>' +
-                '</tr>'
+                '\x3Ctr>' +
+                  '\x3Ctd class="fw-bold text-indigo">\x3Ci class="fa-solid fa-users me-1">\x3C/i> ' + escapeHtml(t.team) + '\x3C/td>' +
+                  '\x3Ctd class="fw-bold text-dark">' + escapeHtml(t.totalMembers) + ' คน\x3C/td>' +
+                  '\x3Ctd>' + escapeHtml(t.totalDays) + ' ครั้ง\x3C/td>' +
+                  '\x3Ctd class="text-success fw-bold">' + escapeHtml(t.normalDays) + '\x3C/td>' +
+                  '\x3Ctd class="text-warning fw-bold">' + escapeHtml(t.lateDays) + '\x3C/td>' +
+                  '\x3Ctd>' + escapeHtml(t.totalHours) + ' ชม.\x3C/td>' +
+                  '\x3Ctd class="fw-bold text-primary">' + escapeHtml(t.onTimeRate) + '%\x3C/td>' +
+                '\x3C/tr>'
               );
             });
           }
 
           const tbodyInd = $('#adminIndividualSummaryTableBody').empty();
           if (res.individuals.length === 0) {
-            tbodyInd.append('<tr><td colspan="8" class="text-center py-4 text-muted">ไม่พบข้อมูลสรุปรายบุคคล</td></tr>');
+            tbodyInd.append('\x3Ctr>\x3Ctd colspan="8" class="text-center py-4 text-muted">ไม่พบข้อมูลสรุปรายบุคคล\x3C/td>\x3C/tr>');
           } else {
             res.individuals.forEach(function(ind) {
               tbodyInd.append(
-                '<tr>' +
-                  '<td><span class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(ind.name) + '">' + escapeHtml(ind.name) + '</span></td>' +
-                  '<td><span class="badge bg-secondary">' + escapeHtml(ind.team) + '</span></td>' +
-                  '<td>' + escapeHtml(ind.totalDays) + ' วัน</td>' +
-                  '<td class="text-success fw-bold">' + escapeHtml(ind.normalDays) + '</td>' +
-                  '<td class="text-warning fw-bold">' + escapeHtml(ind.lateDays) + '</td>' +
-                  '<td>' + escapeHtml(ind.totalHours) + ' ชม.</td>' +
-                  '<td class="fw-bold text-primary">' + escapeHtml(ind.onTimeRate) + '%</td>' +
-                  '<td><button class="btn btn-xs btn-outline-primary open-emp-modal" data-stge="' + escapeHtml(ind.name) + '"><i class="fa-solid fa-address-card me-1"></i> ดูสถิติ</button></td>' +
-                '</tr>'
+                '\x3Ctr>' +
+                  '\x3Ctd>\x3Cspan class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(ind.name) + '">' + escapeHtml(ind.name) + '\x3C/span>\x3C/td>' +
+                  '\x3Ctd>\x3Cspan class="badge bg-secondary">' + escapeHtml(ind.team) + '\x3C/span>\x3C/td>' +
+                  '\x3Ctd>' + escapeHtml(ind.totalDays) + ' วัน\x3C/td>' +
+                  '\x3Ctd class="text-success fw-bold">' + escapeHtml(ind.normalDays) + '\x3C/td>' +
+                  '\x3Ctd class="text-warning fw-bold">' + escapeHtml(ind.lateDays) + '\x3C/td>' +
+                  '\x3Ctd>' + escapeHtml(ind.totalHours) + ' ชม.\x3C/td>' +
+                  '\x3Ctd class="fw-bold text-primary">' + escapeHtml(ind.onTimeRate) + '%\x3C/td>' +
+                  '\x3Ctd>\x3Cbutton class="btn btn-xs btn-outline-primary open-emp-modal" data-stge="' + escapeHtml(ind.name) + '">\x3Ci class="fa-solid fa-address-card me-1">\x3C/i> ดูสถิติ\x3C/button>\x3C/td>' +
+                '\x3C/tr>'
               );
             });
           }
@@ -3735,18 +3735,18 @@
       let lateData = [];
 
       if (viewType === 'team' && currentComprehensiveSummaries.teams.length > 0) {
-        $('#reportBreakdownTitle').html('<i class="fa-solid fa-chart-column me-2"></i> สถิติวันทำงานและสาย แยกตามทีม');
+        $('#reportBreakdownTitle').html('\x3Ci class="fa-solid fa-chart-column me-2">\x3C/i> สถิติวันทำงานและสาย แยกตามทีม');
         labels = currentComprehensiveSummaries.teams.map(t => t.team);
         normalData = currentComprehensiveSummaries.teams.map(t => t.normalDays);
         lateData = currentComprehensiveSummaries.teams.map(t => t.lateDays);
       } else if (viewType === 'individual' && currentComprehensiveSummaries.individuals.length > 0) {
-        $('#reportBreakdownTitle').html('<i class="fa-solid fa-chart-column me-2"></i> สถิติวันทำงาน Top 8 พนักงาน');
+        $('#reportBreakdownTitle').html('\x3Ci class="fa-solid fa-chart-column me-2">\x3C/i> สถิติวันทำงาน Top 8 พนักงาน');
         const topInds = [...currentComprehensiveSummaries.individuals].sort((a,b) => b.totalDays - a.totalDays).slice(0, 8);
         labels = topInds.map(i => i.name);
         normalData = topInds.map(i => i.normalDays);
         lateData = topInds.map(i => i.lateDays);
       } else {
-        $('#reportBreakdownTitle').html('<i class="fa-solid fa-chart-column me-2"></i> สถิติภาพรวมการเข้างานตามทีม');
+        $('#reportBreakdownTitle').html('\x3Ci class="fa-solid fa-chart-column me-2">\x3C/i> สถิติภาพรวมการเข้างานตามทีม');
         labels = currentComprehensiveSummaries.teams.map(t => t.team);
         normalData = currentComprehensiveSummaries.teams.map(t => t.normalDays);
         lateData = currentComprehensiveSummaries.teams.map(t => t.lateDays);
@@ -3840,42 +3840,42 @@ function renderMonthlyAttendancePDF(month) {
   });
   const overtimeFor = person => overtimeByPersonTeam[String(person.name || '') + '|' + String(person.team || '')] || { approved: 0, pending: 0, rejected: 0 };
   const teamRows = teams.slice().sort((a,b) => (Number(b.totalDays)||0) - (Number(a.totalDays)||0)).map((team, i) => `
-    <tr><td class="rank">#${i+1}</td><td class="left strong">${safe(team.team)}</td><td>${fmt(team.totalMembers)}</td><td>${fmt(team.totalDays)}</td><td class="green">${fmt(team.normalDays)}</td><td class="orange">${fmt(team.lateDays)}</td><td class="green strong">${fmt(team.totalHours)}</td><td class="orange strong">${fmt(team.onTimeRate)}%</td><td class="green">${fmt(overtimeByTeam[team.team] && overtimeByTeam[team.team].approved)} ชม.</td><td class="text-warning">${fmt(overtimeByTeam[team.team] && overtimeByTeam[team.team].pending)} ชม.</td></tr>`).join('');
+    \x3Ctr>\x3Ctd class="rank">#${i+1}\x3C/td>\x3Ctd class="left strong">${safe(team.team)}\x3C/td>\x3Ctd>${fmt(team.totalMembers)}\x3C/td>\x3Ctd>${fmt(team.totalDays)}\x3C/td>\x3Ctd class="green">${fmt(team.normalDays)}\x3C/td>\x3Ctd class="orange">${fmt(team.lateDays)}\x3C/td>\x3Ctd class="green strong">${fmt(team.totalHours)}\x3C/td>\x3Ctd class="orange strong">${fmt(team.onTimeRate)}%\x3C/td>\x3Ctd class="green">${fmt(overtimeByTeam[team.team] && overtimeByTeam[team.team].approved)} ชม.\x3C/td>\x3Ctd class="text-warning">${fmt(overtimeByTeam[team.team] && overtimeByTeam[team.team].pending)} ชม.\x3C/td>\x3C/tr>`).join('');
   const sortedPeople = monthly.slice().sort((a,b) => (Number(b.totalDays)||0) - (Number(a.totalDays)||0) || (Number(a.lateDays)||0) - (Number(b.lateDays)||0) || (parseFloat(b.totalHours)||0) - (parseFloat(a.totalHours)||0));
   const topRows = sortedPeople.slice(0, 10).map((person, i) => `
-    <div class="leader"><span class="rank-pill">#${i+1}</span><div class="leader-main"><b>${safe(person.name)}</b><small>${safe(person.team)} · ${fmt(person.totalDays)} วันบันทึก · สาย ${fmt(person.lateDays)} วัน</small></div><strong>${fmt(person.totalHours)} ชม.</strong></div>`).join('');
+    \x3Cdiv class="leader">\x3Cspan class="rank-pill">#${i+1}\x3C/span>\x3Cdiv class="leader-main">\x3Cb>${safe(person.name)}\x3C/b>\x3Csmall>${safe(person.team)} · ${fmt(person.totalDays)} วันบันทึก · สาย ${fmt(person.lateDays)} วัน\x3C/small>\x3C/div>\x3Cstrong>${fmt(person.totalHours)} ชม.\x3C/strong>\x3C/div>`).join('');
   const detailRows = sortedPeople.map((person, i) => {
     const days = Number(person.totalDays) || 0;
     const rate = days ? ((Number(person.normalDays) || 0) / days * 100) : 0;
     const ot = overtimeFor(person);
-    return `<tr><td class="rank">#${i+1}</td><td class="left strong">${safe(person.name)}</td><td class="left">${safe(person.team)}</td><td>${fmt(days)}</td><td class="green">${fmt(person.normalDays)}</td><td class="orange">${fmt(person.lateDays)}</td><td class="green strong">${fmt(person.totalHours)}</td><td class="orange strong">${fmt(rate)}%</td><td class="green">${fmt(ot.approved)}</td><td class="text-warning">${fmt(ot.pending)}</td></tr>`;
+    return `\x3Ctr>\x3Ctd class="rank">#${i+1}\x3C/td>\x3Ctd class="left strong">${safe(person.name)}\x3C/td>\x3Ctd class="left">${safe(person.team)}\x3C/td>\x3Ctd>${fmt(days)}\x3C/td>\x3Ctd class="green">${fmt(person.normalDays)}\x3C/td>\x3Ctd class="orange">${fmt(person.lateDays)}\x3C/td>\x3Ctd class="green strong">${fmt(person.totalHours)}\x3C/td>\x3Ctd class="orange strong">${fmt(rate)}%\x3C/td>\x3Ctd class="green">${fmt(ot.approved)}\x3C/td>\x3Ctd class="text-warning">${fmt(ot.pending)}\x3C/td>\x3C/tr>`;
   }).join('');
-  const emptyTeam = '<tr><td colspan="10" class="empty">ไม่มีข้อมูลทีมในงวดนี้</td></tr>';
-  const emptyPeople = '<tr><td colspan="10" class="empty">ไม่มีข้อมูลพนักงานในงวดนี้</td></tr>';
+  const emptyTeam = '\x3Ctr>\x3Ctd colspan="10" class="empty">ไม่มีข้อมูลทีมในงวดนี้\x3C/td>\x3C/tr>';
+  const emptyPeople = '\x3Ctr>\x3Ctd colspan="10" class="empty">ไม่มีข้อมูลพนักงานในงวดนี้\x3C/td>\x3C/tr>';
   const filterLabel = [teamFilter && teamFilter !== 'ALL' ? 'ทีม: ' + teamFilter : '', statusFilter && statusFilter !== 'ALL' ? 'สถานะ: ' + statusFilter : '', searchFilter ? 'ค้นหา: ' + searchFilter : ''].filter(Boolean).join(' · ') || 'ทุกทีม / ทุกสถานะ';
   const aiInsights = buildAiAttendanceSummary(summaries, overtimeRows, {period:monthTitle});
-  const aiSummaryHtml = '<section class="section ai-summary"><h2>สรุปวิเคราะห์ข้อมูลอัตโนมัติ (AI ASSISTED SUMMARY)</h2><ul>' + aiInsights.map(item => '<li>' + safe(item) + '</li>').join('') + '</ul><div class="filters">วิเคราะห์จากข้อมูลในระบบตามตัวกรองที่เลือก โดยไม่ส่งข้อมูลไปยังบริการ AI ภายนอก</div></section>';
+  const aiSummaryHtml = '\x3Csection class="section ai-summary">\x3Ch2>สรุปวิเคราะห์ข้อมูลอัตโนมัติ (AI ASSISTED SUMMARY)\x3C/h2>\x3Cul>' + aiInsights.map(item => '\x3Cli>' + safe(item) + '\x3C/li>').join('') + '\x3C/ul>\x3Cdiv class="filters">วิเคราะห์จากข้อมูลในระบบตามตัวกรองที่เลือก โดยไม่ส่งข้อมูลไปยังบริการ AI ภายนอก\x3C/div>\x3C/section>';
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
     showModalAlert('ถูกบล็อกการเปิดแท็บใหม่', 'โปรดอนุญาต Pop-up บนเบราว์เซอร์เพื่อแสดงรายงาน', 'warning');
     return;
   }
-  const monthlyReportHtml = `<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>ACE Attendance Management Report ${month}</title>
-    <link href="https:\/\/fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
+  const monthlyReportHtml = `\x3C!DOCTYPE html>\x3Chtml lang="th">\x3Chead>\x3Cmeta charset="UTF-8">\x3Ctitle>ACE Attendance Management Report ${month}\x3C/title>
+    \x3Clink href="https:\/\/fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    \x3Cstyle>
       *{box-sizing:border-box}body{font-family:'Kanit',sans-serif;color:#111827;background:#f1f5f9;margin:0;padding:18px;font-size:10px}.actions{max-width:920px;margin:0 auto 12px;display:flex;justify-content:flex-end;gap:8px}.actions button{border:0;border-radius:5px;padding:8px 14px;font:600 12px Kanit;cursor:pointer;background:#17203d;color:white}.actions .download{background:#169b74}.report{width:100%;max-width:920px;margin:auto;background:white;padding:24px 28px;box-shadow:0 3px 16px #0f172a16;border-radius:8px}.header{background:#171933;color:white;padding:14px 18px;border-radius:10px;border-bottom:4px solid #a855f7;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.brand{display:flex;align-items:center;gap:12px}.mark{width:54px;height:54px;border-radius:7px;background:#090d1c;object-fit:contain;padding:4px}.title{font-size:19px;font-weight:700;line-height:1.2}.subtitle{font-size:10px;color:#ddd6fe;margin-top:3px}.meta{text-align:right;color:#e5e7eb;font-size:9px;line-height:1.65}.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:0 0 17px}.kpi{border:1px solid #cbd5e1;border-top:4px solid #10b981;border-radius:8px;padding:9px;text-align:center;background:#fbfdff}.kpi:nth-child(2){border-top-color:#a855f7}.kpi:nth-child(3){border-top-color:#f59e0b}.kpi:nth-child(4){border-top-color:#3b82f6}.kpi label{display:block;color:#475569;font-size:9px}.kpi strong{display:block;font-size:17px;margin-top:2px;color:#059669}.kpi:nth-child(2) strong{color:#7e22ce}.kpi:nth-child(3) strong{color:#d97706}.kpi:nth-child(4) strong{color:#2563eb}.kpi:nth-child(5){border-top-color:#ec4899}.kpi:nth-child(5) strong{color:#db2777}.section{margin:14px 0 15px}.section h2{font-size:12px;margin:0 0 7px;padding:0 0 5px;border-bottom:2px solid #9333ea;color:#111827}#leaderSection h2{border-color:#f59e0b}#detailSection h2{border-color:#334155}.filters{color:#64748b;font-size:9px;margin:-2px 0 8px}.data{width:100%;border-collapse:collapse;font-size:9px}.data th{background:#111a30;color:white;padding:6px 5px;border:1px solid #cbd5e1;text-align:center}.data td{padding:5px;border:1px solid #cbd5e1;text-align:center;vertical-align:middle}.data tbody tr:nth-child(even){background:#f7f9fc}.data .left{text-align:left}.data .rank{color:#9333ea;font-weight:700;width:32px}.strong{font-weight:700}.green{color:#059669;font-weight:600}.orange{color:#d97706;font-weight:600}.leaders{display:grid;grid-template-columns:1fr 1fr;gap:7px}.leader{border:1px solid #cbd5e1;border-radius:7px;padding:7px 9px;display:flex;align-items:center;gap:8px;break-inside:avoid}.rank-pill{background:#a855f7;color:white;border-radius:5px;padding:2px 6px;font-weight:700}.leader-main{flex:1}.leader-main b,.leader-main small{display:block}.leader-main small{color:#64748b;font-size:8px}.leader>strong{color:#d97706;font-size:11px}.empty{color:#64748b;padding:14px!important}.signatures{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:24px;break-inside:avoid}.sign{border:1px solid #cbd5e1;border-radius:8px;padding:9px 7px;text-align:center;min-height:75px}.sign:nth-child(3){border-color:#a855f7;background:#faf5ff}.sign b{font-size:9px}.line{border-bottom:1px dashed #94a3b8;margin:22px 5px 5px}.foot{border-top:1px solid #cbd5e1;color:#94a3b8;font-size:8px;margin-top:13px;padding-top:6px;display:flex;justify-content:space-between}.page-break{break-before:page}@page{size:A4 portrait;margin:10mm}@media print{body{padding:0;background:white}.actions{display:none}.report{max-width:none;box-shadow:none;border-radius:0;padding:0}.leader,.signatures{break-inside:avoid}thead{display:table-header-group}tr{break-inside:avoid}}
-    </style></head><body>
-    <div class="actions"><button id="printMonthlyReport">พิมพ์รายงาน</button><button id="downloadMonthlyReport" class="download">ดาวน์โหลด PDF</button></div>
-    <main class="report" id="report">
-      <header class="header"><div class="brand"><img class="mark" crossorigin="anonymous" src="${safe(companyLogoUrl)}" alt="ACE Company Logo"><div><div class="title">ACE LIVE TRACKING</div><div class="subtitle">รายงานสรุปการเข้างานและชั่วโมงทำงาน ประจำเดือน ${safe(monthTitle)}</div></div></div><div class="meta"><b>งวดข้อมูล: ${safe(monthTitle)}</b><br>วันที่พิมพ์: ${safe(reportDate)}<br>ผู้ออกรายงาน: ${safe(reporter)}</div></header>
-      <section class="kpis"><div class="kpi"><label>บันทึกเข้างานทั้งหมด</label><strong>${fmt(totalDays)} ครั้ง</strong></div><div class="kpi"><label>พนักงานที่มีรายการ</label><strong>${fmt(monthly.length)} คน</strong></div><div class="kpi"><label>มาตรงเวลา</label><strong>${fmt(onTimeRate)}%</strong></div><div class="kpi"><label>ชั่วโมงทำงานรวม</label><strong>${fmt(totalHours)} ชม.</strong></div><div class="kpi"><label>OT อนุมัติแล้ว</label><strong>${fmt(approvedOtHours)} ชม.</strong><small>รออนุมัติ ${fmt(pendingOtHours)} ชม.</small></div></section>
+    \x3C/style>\x3C/head>\x3Cbody>
+    \x3Cdiv class="actions">\x3Cbutton id="printMonthlyReport">พิมพ์รายงาน\x3C/button>\x3Cbutton id="downloadMonthlyReport" class="download">ดาวน์โหลด PDF\x3C/button>\x3C/div>
+    \x3Cmain class="report" id="report">
+      \x3Cheader class="header">\x3Cdiv class="brand">\x3Cimg class="mark" crossorigin="anonymous" src="${safe(companyLogoUrl)}" alt="ACE Company Logo">\x3Cdiv>\x3Cdiv class="title">ACE LIVE TRACKING\x3C/div>\x3Cdiv class="subtitle">รายงานสรุปการเข้างานและชั่วโมงทำงาน ประจำเดือน ${safe(monthTitle)}\x3C/div>\x3C/div>\x3C/div>\x3Cdiv class="meta">\x3Cb>งวดข้อมูล: ${safe(monthTitle)}\x3C/b>\x3Cbr>วันที่พิมพ์: ${safe(reportDate)}\x3Cbr>ผู้ออกรายงาน: ${safe(reporter)}\x3C/div>\x3C/header>
+      \x3Csection class="kpis">\x3Cdiv class="kpi">\x3Clabel>บันทึกเข้างานทั้งหมด\x3C/label>\x3Cstrong>${fmt(totalDays)} ครั้ง\x3C/strong>\x3C/div>\x3Cdiv class="kpi">\x3Clabel>พนักงานที่มีรายการ\x3C/label>\x3Cstrong>${fmt(monthly.length)} คน\x3C/strong>\x3C/div>\x3Cdiv class="kpi">\x3Clabel>มาตรงเวลา\x3C/label>\x3Cstrong>${fmt(onTimeRate)}%\x3C/strong>\x3C/div>\x3Cdiv class="kpi">\x3Clabel>ชั่วโมงทำงานรวม\x3C/label>\x3Cstrong>${fmt(totalHours)} ชม.\x3C/strong>\x3C/div>\x3Cdiv class="kpi">\x3Clabel>OT อนุมัติแล้ว\x3C/label>\x3Cstrong>${fmt(approvedOtHours)} ชม.\x3C/strong>\x3Csmall>รออนุมัติ ${fmt(pendingOtHours)} ชม.\x3C/small>\x3C/div>\x3C/section>
       ${aiSummaryHtml}
-      <section class="section" id="teamSection"><h2>1. สรุปผลการเข้างานและ OT แยกตามทีม (TEAM PERFORMANCE SUMMARY)</h2><div class="filters">เงื่อนไขรายงาน: ${safe(filterLabel)} · ปกติ ${fmt(normalDays)} ครั้ง · สาย ${fmt(lateDays)} ครั้ง</div><table class="data"><thead><tr><th>#</th><th>ทีม / แผนก</th><th>พนักงาน</th><th>บันทึก (ครั้ง)</th><th>ปกติ</th><th>สาย</th><th>ชั่วโมงรวม</th><th>ตรงเวลา (%)</th><th>OT อนุมัติ</th><th>OT รออนุมัติ</th></tr></thead><tbody>${teamRows || emptyTeam}</tbody></table></section>
-      <section class="section" id="leaderSection"><h2>2. อันดับ TOP 10 พนักงานตามวันบันทึกเวลา (TOP ATTENDANCE LEADERBOARD)</h2><div class="leaders">${topRows || '<div class="empty">ไม่มีข้อมูลพนักงานในงวดนี้</div>'}</div></section>
-      <section class="section" id="detailSection"><h2>3. รายละเอียดผลงานรายบุคคลและ OT (DETAILED MONTHLY ATTENDANCE)</h2><table class="data"><thead><tr><th>#</th><th>ชื่อพนักงาน</th><th>ทีม / แผนก</th><th>วันบันทึก</th><th>ปกติ</th><th>สาย</th><th>ชั่วโมงรวม</th><th>ตรงเวลา (%)</th><th>OT อนุมัติ</th><th>OT รออนุมัติ</th></tr></thead><tbody>${detailRows || emptyPeople}</tbody></table></section>
-      <section class="signatures"><div class="sign"><b>ผู้รายงานข้อมูล (Prepared By)</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้ตรวจสอบ (Verified By)</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้รับทราบ (Acknowledged By)</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้อนุมัติ (Approved By)</b><div class="line"></div><small>วันที่ ........../........../..........</small></div></section>
-      <footer class="foot"><span>ACE LIVE Tracking System · Official Monthly Attendance Report</span><span>เอกสารสำหรับใช้ภายในองค์กรเท่านั้น</span></footer>
-    </main></body></html>`;
+      \x3Csection class="section" id="teamSection">\x3Ch2>1. สรุปผลการเข้างานและ OT แยกตามทีม (TEAM PERFORMANCE SUMMARY)\x3C/h2>\x3Cdiv class="filters">เงื่อนไขรายงาน: ${safe(filterLabel)} · ปกติ ${fmt(normalDays)} ครั้ง · สาย ${fmt(lateDays)} ครั้ง\x3C/div>\x3Ctable class="data">\x3Cthead>\x3Ctr>\x3Cth>#\x3C/th>\x3Cth>ทีม / แผนก\x3C/th>\x3Cth>พนักงาน\x3C/th>\x3Cth>บันทึก (ครั้ง)\x3C/th>\x3Cth>ปกติ\x3C/th>\x3Cth>สาย\x3C/th>\x3Cth>ชั่วโมงรวม\x3C/th>\x3Cth>ตรงเวลา (%)\x3C/th>\x3Cth>OT อนุมัติ\x3C/th>\x3Cth>OT รออนุมัติ\x3C/th>\x3C/tr>\x3C/thead>\x3Ctbody>${teamRows || emptyTeam}\x3C/tbody>\x3C/table>\x3C/section>
+      \x3Csection class="section" id="leaderSection">\x3Ch2>2. อันดับ TOP 10 พนักงานตามวันบันทึกเวลา (TOP ATTENDANCE LEADERBOARD)\x3C/h2>\x3Cdiv class="leaders">${topRows || '\x3Cdiv class="empty">ไม่มีข้อมูลพนักงานในงวดนี้\x3C/div>'}\x3C/div>\x3C/section>
+      \x3Csection class="section" id="detailSection">\x3Ch2>3. รายละเอียดผลงานรายบุคคลและ OT (DETAILED MONTHLY ATTENDANCE)\x3C/h2>\x3Ctable class="data">\x3Cthead>\x3Ctr>\x3Cth>#\x3C/th>\x3Cth>ชื่อพนักงาน\x3C/th>\x3Cth>ทีม / แผนก\x3C/th>\x3Cth>วันบันทึก\x3C/th>\x3Cth>ปกติ\x3C/th>\x3Cth>สาย\x3C/th>\x3Cth>ชั่วโมงรวม\x3C/th>\x3Cth>ตรงเวลา (%)\x3C/th>\x3Cth>OT อนุมัติ\x3C/th>\x3Cth>OT รออนุมัติ\x3C/th>\x3C/tr>\x3C/thead>\x3Ctbody>${detailRows || emptyPeople}\x3C/tbody>\x3C/table>\x3C/section>
+      \x3Csection class="signatures">\x3Cdiv class="sign">\x3Cb>ผู้รายงานข้อมูล (Prepared By)\x3C/b>\x3Cdiv class="line">\x3C/div>\x3Csmall>วันที่ ........../........../..........\x3C/small>\x3C/div>\x3Cdiv class="sign">\x3Cb>ผู้ตรวจสอบ (Verified By)\x3C/b>\x3Cdiv class="line">\x3C/div>\x3Csmall>วันที่ ........../........../..........\x3C/small>\x3C/div>\x3Cdiv class="sign">\x3Cb>ผู้รับทราบ (Acknowledged By)\x3C/b>\x3Cdiv class="line">\x3C/div>\x3Csmall>วันที่ ........../........../..........\x3C/small>\x3C/div>\x3Cdiv class="sign">\x3Cb>ผู้อนุมัติ (Approved By)\x3C/b>\x3Cdiv class="line">\x3C/div>\x3Csmall>วันที่ ........../........../..........\x3C/small>\x3C/div>\x3C/section>
+      \x3Cfooter class="foot">\x3Cspan>ACE LIVE Tracking System · Official Monthly Attendance Report\x3C/span>\x3Cspan>เอกสารสำหรับใช้ภายในองค์กรเท่านั้น\x3C/span>\x3C/footer>
+    \x3C/main>\x3C/body>\x3C/html>`;
   const monthlyReportDocument = mountReportDocument_(printWindow, monthlyReportHtml);
   monthlyReportDocument.getElementById('printMonthlyReport').addEventListener('click', function() {
     printWindow.print();
@@ -3943,24 +3943,24 @@ function exportReportsToExcel() {
       const tableHtml = document.getElementById(targetTableId).outerHTML;
 
       const htmlDocument = `
-        <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http:\/\/www.w3.org/TR/REC-html40'>
-        <head>
-          <meta charset='utf-8'>
-          <title>ACE - Work Attendance Report</title>
-          <style>
+        \x3Chtml xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http:\/\/www.w3.org/TR/REC-html40'>
+        \x3Chead>
+          \x3Cmeta charset='utf-8'>
+          \x3Ctitle>ACE - Work Attendance Report\x3C/title>
+          \x3Cstyle>
             body { font-family: 'Kanit', Arial, sans-serif; padding: 20px; }
             h2 { color: #4f46e5; text-align: center; }
             table { width: 100%; border-collapse: collapse; margin-top: 15px; }
             th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; font-size: 12px; }
             th { background-color: #0f172a; color: white; }
-          </style>
-        </head>
-        <body>
-          <h2>ACE - Work Attendance Report</h2>
-          <p>ส่งออกเมื่อวันที่: ${new Date().toLocaleString()}</p>
+          \x3C/style>
+        \x3C/head>
+        \x3Cbody>
+          \x3Ch2>ACE - Work Attendance Report\x3C/h2>
+          \x3Cp>ส่งออกเมื่อวันที่: ${new Date().toLocaleString()}\x3C/p>
           ${tableHtml}
-        </body>
-        </html>
+        \x3C/body>
+        \x3C/html>
       `;
 
       const blob = new Blob(['\ufeff' + htmlDocument], { type: 'application/msword;charset=utf-8' });
@@ -4028,18 +4028,18 @@ function exportReportsToExcel() {
             const tbody = $('#viewEmpLogsTableBody').empty();
 
             if (logs.length === 0) {
-              tbody.append('<tr><td colspan="5" class="text-center py-3 text-muted">ไม่พบประวัติการลงเวลา</td></tr>');
+              tbody.append('\x3Ctr>\x3Ctd colspan="5" class="text-center py-3 text-muted">ไม่พบประวัติการลงเวลา\x3C/td>\x3C/tr>');
             } else {
               logs.forEach(function(l) {
                 let badgeClass = l.status === 'สาย' ? 'badge-late' : 'badge-normal';
                 tbody.append(
-                  '<tr>' +
-                    '<td>' + escapeHtml(l.date) + '</td>' +
-                    '<td class="text-success fw-bold">' + escapeHtml(l.timeIn) + '</td>' +
-                    '<td class="text-danger fw-bold">' + escapeHtml(l.timeOut) + '</td>' +
-                    '<td>' + escapeHtml(l.workHours) + ' ชม.</td>' +
-                    '<td><span class="badge-status ' + badgeClass + '">' + escapeHtml(l.status) + '</span></td>' +
-                  '</tr>'
+                  '\x3Ctr>' +
+                    '\x3Ctd>' + escapeHtml(l.date) + '\x3C/td>' +
+                    '\x3Ctd class="text-success fw-bold">' + escapeHtml(l.timeIn) + '\x3C/td>' +
+                    '\x3Ctd class="text-danger fw-bold">' + escapeHtml(l.timeOut) + '\x3C/td>' +
+                    '\x3Ctd>' + escapeHtml(l.workHours) + ' ชม.\x3C/td>' +
+                    '\x3Ctd>\x3Cspan class="badge-status ' + badgeClass + '">' + escapeHtml(l.status) + '\x3C/span>\x3C/td>' +
+                  '\x3C/tr>'
                 );
               });
             }
@@ -4055,16 +4055,16 @@ function exportReportsToExcel() {
     function renderPositionBadges() {
       const container = $('#positionListContainer').empty();
       if (positionsMasterList.length === 0) {
-        container.append('<small class="text-muted">ยังไม่มีตำแหน่งในระบบ</small>');
+        container.append('\x3Csmall class="text-muted">ยังไม่มีตำแหน่งในระบบ\x3C/small>');
         return;
       }
 
       positionsMasterList.forEach(function(pos, idx) {
         container.append(
-          '<div class="pos-badge">' +
-            '<span><i class="fa-solid fa-user-tag me-1"></i> ' + escapeHtml(pos) + '</span>' +
-            '<i class="fa-solid fa-xmark btn-del-pos" data-idx="' + idx + '" title="ลบตำแหน่ง"></i>' +
-          '</div>'
+          '\x3Cdiv class="pos-badge">' +
+            '\x3Cspan>\x3Ci class="fa-solid fa-user-tag me-1">\x3C/i> ' + escapeHtml(pos) + '\x3C/span>' +
+            '\x3Ci class="fa-solid fa-xmark btn-del-pos" data-idx="' + idx + '" title="ลบตำแหน่ง">\x3C/i>' +
+          '\x3C/div>'
         );
       });
 
@@ -4123,14 +4123,14 @@ function exportReportsToExcel() {
     function appendTeamRowHtml(team, start, end, late, note) {
       const tbody = $('#tbodyShiftSettings');
       tbody.append(
-        '<tr>' +
-          '<td><input type="text" class="form-control form-control-sm shift-team" value="' + escapeHtml(team || '') + '" placeholder="ชื่อทีมใหม่"></td>' +
-          '<td><input type="time" step="1" class="form-control form-control-sm shift-start" value="' + escapeHtml(start || '08:30:00') + '"></td>' +
-          '<td><input type="time" step="1" class="form-control form-control-sm shift-end" value="' + escapeHtml(end || '17:30:00') + '"></td>' +
-          '<td><input type="time" step="1" class="form-control form-control-sm shift-late" value="' + escapeHtml(late || '08:45:00') + '"></td>' +
-          '<td><input type="text" class="form-control form-control-sm shift-note" value="' + escapeHtml(note || '') + '" placeholder="หมายเหตุ"></td>' +
-          '<td><button class="btn btn-sm btn-outline-danger btn-del-team-row"><i class="fa-solid fa-trash"></i></button></td>' +
-        '</tr>'
+        '\x3Ctr>' +
+          '\x3Ctd>\x3Cinput type="text" class="form-control form-control-sm shift-team" value="' + escapeHtml(team || '') + '" placeholder="ชื่อทีมใหม่">\x3C/td>' +
+          '\x3Ctd>\x3Cinput type="time" step="1" class="form-control form-control-sm shift-start" value="' + escapeHtml(start || '08:30:00') + '">\x3C/td>' +
+          '\x3Ctd>\x3Cinput type="time" step="1" class="form-control form-control-sm shift-end" value="' + escapeHtml(end || '17:30:00') + '">\x3C/td>' +
+          '\x3Ctd>\x3Cinput type="time" step="1" class="form-control form-control-sm shift-late" value="' + escapeHtml(late || '08:45:00') + '">\x3C/td>' +
+          '\x3Ctd>\x3Cinput type="text" class="form-control form-control-sm shift-note" value="' + escapeHtml(note || '') + '" placeholder="หมายเหตุ">\x3C/td>' +
+          '\x3Ctd>\x3Cbutton class="btn btn-sm btn-outline-danger btn-del-team-row">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/td>' +
+        '\x3C/tr>'
       );
 
       $('.btn-del-team-row').off('click').on('click', function() {
@@ -4186,7 +4186,7 @@ function exportReportsToExcel() {
       else {
         $('#memberReportCount').text('กำลังโหลด');
         $('#tbodyMembersList').closest('.table-responsive').attr('aria-busy', 'true');
-        $('#tbodyMembersList').html('<tr><td colspan="11" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></span>กำลังโหลดรายชื่อพนักงาน…</td></tr>');
+        $('#tbodyMembersList').html('\x3Ctr>\x3Ctd colspan="11" class="text-center py-4 text-muted">\x3Cspan class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true">\x3C/span>กำลังโหลดรายชื่อพนักงาน…\x3C/td>\x3C/tr>');
       }
       google.script.run
         .withSuccessHandler(function(result) {
@@ -4228,7 +4228,7 @@ function exportReportsToExcel() {
             $('#memberRosterSyncNotice').removeClass('d-none alert-danger alert-success').addClass('alert-warning').text('แสดงข้อมูลรายชื่อที่โหลดไว้ก่อนหน้า แต่รีเฟรชไม่สำเร็จ: ' + message);
           } else {
             $('#memberReportCount').text('โหลดไม่สำเร็จ');
-            $('#tbodyMembersList').html('<tr><td colspan="11" class="text-center py-4 text-danger">โหลดรายชื่อพนักงานไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</td></tr>');
+            $('#tbodyMembersList').html('\x3Ctr>\x3Ctd colspan="11" class="text-center py-4 text-danger">โหลดรายชื่อพนักงานไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง\x3C/td>\x3C/tr>');
             showModalAlert('โหลดรายชื่อพนักงานไม่สำเร็จ', message, 'error');
           }
         })
@@ -4275,7 +4275,7 @@ function renderMembersListTable() {
   $('#memberReportCount').text(filteredMembers.length.toLocaleString('th-TH') + ' คน');
 
   if (filteredMembers.length === 0) {
-    tbody.append('<tr><td colspan="11" class="text-center py-4 text-muted">ไม่พบข้อมูลพนักงานตามเงื่อนไขที่กรอง</td></tr>');
+    tbody.append('\x3Ctr>\x3Ctd colspan="11" class="text-center py-4 text-muted">ไม่พบข้อมูลพนักงานตามเงื่อนไขที่กรอง\x3C/td>\x3C/tr>');
     return;
   }
 
@@ -4298,46 +4298,46 @@ function renderMembersListTable() {
     const groupKey = JSON.stringify([groupTeam, groupRole]);
     if (groupKey !== previousGroupKey) {
       const groupCount = groupCounts.get(groupKey) || 0;
-      tableRowsHtml += '<tr class="data-group-row"><td colspan="11"><i class="fa-solid fa-people-group me-2"></i>ทีม: ' + escapeHtml(groupTeam) + ' · ตำแหน่ง: ' + escapeHtml(groupRole) + '<span class="badge bg-primary ms-2">' + groupCount + ' คน</span></td></tr>';
+      tableRowsHtml += '\x3Ctr class="data-group-row">\x3Ctd colspan="11">\x3Ci class="fa-solid fa-people-group me-2">\x3C/i>ทีม: ' + escapeHtml(groupTeam) + ' · ตำแหน่ง: ' + escapeHtml(groupRole) + '\x3Cspan class="badge bg-primary ms-2">' + groupCount + ' คน\x3C/span>\x3C/td>\x3C/tr>';
       previousGroupKey = groupKey;
     }
     const avatarUrl = getTikTokAvatarUrl(m.idTikTok, m.stgeName);
     const isResigned = m.employmentStatus === 'Resigned';
 
-    const empBadge = isResigned ? '<span class="badge bg-danger">พ้นสภาพ/ลาออก</span>' : '<span class="badge bg-success">ทำงานอยู่ (Active)</span>';
-    const accBadge = m.status === 'Locked' ? '<span class="badge bg-danger">ถูกล็อค</span>' : '<span class="badge bg-success">ปกติ</span>';
+    const empBadge = isResigned ? '\x3Cspan class="badge bg-danger">พ้นสภาพ/ลาออก\x3C/span>' : '\x3Cspan class="badge bg-success">ทำงานอยู่ (Active)\x3C/span>';
+    const accBadge = m.status === 'Locked' ? '\x3Cspan class="badge bg-danger">ถูกล็อค\x3C/span>' : '\x3Cspan class="badge bg-success">ปกติ\x3C/span>';
 
     const empBtnClass = isResigned ? 'btn-outline-success' : 'btn-outline-danger';
-    const empBtnText = isResigned ? '<i class="fa-solid fa-user-check me-1"></i> เปิดสิทธิ์' : '<i class="fa-solid fa-user-slash me-1"></i> ปรับพ้นสภาพ';
+    const empBtnText = isResigned ? '\x3Ci class="fa-solid fa-user-check me-1">\x3C/i> เปิดสิทธิ์' : '\x3Ci class="fa-solid fa-user-slash me-1">\x3C/i> ปรับพ้นสภาพ';
 
     let optionsHtml = '';
     teamsList.forEach(function(t) {
       let sel = (t === m.team) ? 'selected' : '';
-      optionsHtml += '<option value="' + escapeHtml(t) + '" ' + sel + '>' + escapeHtml(t) + '</option>';
+      optionsHtml += '\x3Coption value="' + escapeHtml(t) + '" ' + sel + '>' + escapeHtml(t) + '\x3C/option>';
     });
 
-    let deleteBtnHtml = isSuperAdmin ? '<button class="btn btn-sm btn-outline-danger btn-delete-member" data-stge="' + escapeHtml(m.stgeName) + '" data-team="' + escapeHtml(m.team || '') + '" data-role="' + escapeHtml(m.role || m.position || '') + '" title="ลบพนักงานตามชื่อ ทีม และตำแหน่ง"><i class="fa-solid fa-trash me-1"></i> ลบ</button>' : '';
+    let deleteBtnHtml = isSuperAdmin ? '\x3Cbutton class="btn btn-sm btn-outline-danger btn-delete-member" data-stge="' + escapeHtml(m.stgeName) + '" data-team="' + escapeHtml(m.team || '') + '" data-role="' + escapeHtml(m.role || m.position || '') + '" title="ลบพนักงานตามชื่อ ทีม และตำแหน่ง">\x3Ci class="fa-solid fa-trash me-1">\x3C/i> ลบ\x3C/button>' : '';
 
     tableRowsHtml +=
-      '<tr>' +
-        '<td><input type="checkbox" class="form-check-input chk-member-item" value="' + escapeHtml(m.stgeName) + '"></td>' +
-        '<td><img src="' + avatarUrl + '" class="avatar-sm open-emp-modal" data-stge="' + escapeHtml(m.stgeName) + '" title="คลิกดูโปรไฟล์"></td>' +
-        '<td><span class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(m.stgeName) + '">' + escapeHtml(m.stgeName) + '</span></td>' +
-        '<td><code class="text-primary fw-bold">' + escapeHtml(m.employeeId || '-') + '</code></td>' +
-        '<td>' + escapeHtml(m.fullName || m.name || '-') + '</td>' +
-        '<td><span class="badge bg-light text-dark border">' + escapeHtml(m.role || m.position || 'พนักงาน') + '</span></td>' +
-        '<td><select class="form-select form-select-sm select-single-team" data-stge="' + escapeHtml(m.stgeName) + '">' + optionsHtml + '</select></td>' +
-        '<td><small class="text-muted">' + escapeHtml(m.idTikTok || '-') + '</small></td>' +
-        '<td>' + empBadge + '</td>' +
-        '<td>' + accBadge + '</td>' +
-        '<td class="text-center">' +
-          '<div class="btn-group btn-group-sm" role="group">' +
-            '<button class="btn btn-sm ' + empBtnClass + ' btn-toggle-empstatus me-1" data-stge="' + escapeHtml(m.stgeName) + '" data-status="' + (isResigned ? 'Active' : 'Resigned') + '">' + empBtnText + '</button>' +
-            '<button class="btn btn-sm btn-outline-primary btn-edit-member me-1" data-stge="' + escapeHtml(m.stgeName) + '"><i class="fa-solid fa-pen-to-square me-1"></i> แก้ไข</button>' +
+      '\x3Ctr>' +
+        '\x3Ctd>\x3Cinput type="checkbox" class="form-check-input chk-member-item" value="' + escapeHtml(m.stgeName) + '">\x3C/td>' +
+        '\x3Ctd>\x3Cimg src="' + avatarUrl + '" class="avatar-sm open-emp-modal" data-stge="' + escapeHtml(m.stgeName) + '" title="คลิกดูโปรไฟล์">\x3C/td>' +
+        '\x3Ctd>\x3Cspan class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(m.stgeName) + '">' + escapeHtml(m.stgeName) + '\x3C/span>\x3C/td>' +
+        '\x3Ctd>\x3Ccode class="text-primary fw-bold">' + escapeHtml(m.employeeId || '-') + '\x3C/code>\x3C/td>' +
+        '\x3Ctd>' + escapeHtml(m.fullName || m.name || '-') + '\x3C/td>' +
+        '\x3Ctd>\x3Cspan class="badge bg-light text-dark border">' + escapeHtml(m.role || m.position || 'พนักงาน') + '\x3C/span>\x3C/td>' +
+        '\x3Ctd>\x3Cselect class="form-select form-select-sm select-single-team" data-stge="' + escapeHtml(m.stgeName) + '">' + optionsHtml + '\x3C/select>\x3C/td>' +
+        '\x3Ctd>\x3Csmall class="text-muted">' + escapeHtml(m.idTikTok || '-') + '\x3C/small>\x3C/td>' +
+        '\x3Ctd>' + empBadge + '\x3C/td>' +
+        '\x3Ctd>' + accBadge + '\x3C/td>' +
+        '\x3Ctd class="text-center">' +
+          '\x3Cdiv class="btn-group btn-group-sm" role="group">' +
+            '\x3Cbutton class="btn btn-sm ' + empBtnClass + ' btn-toggle-empstatus me-1" data-stge="' + escapeHtml(m.stgeName) + '" data-status="' + (isResigned ? 'Active' : 'Resigned') + '">' + empBtnText + '\x3C/button>' +
+            '\x3Cbutton class="btn btn-sm btn-outline-primary btn-edit-member me-1" data-stge="' + escapeHtml(m.stgeName) + '">\x3Ci class="fa-solid fa-pen-to-square me-1">\x3C/i> แก้ไข\x3C/button>' +
             deleteBtnHtml +
-          '</div>' +
-        '</td>' +
-                  '</tr>';
+          '\x3C/div>' +
+        '\x3C/td>' +
+                  '\x3C/tr>';
   });
 
   tbody.html(tableRowsHtml);
@@ -4397,15 +4397,15 @@ function printEmployeeRosterReport() {
 
   const safe = value => escapeHtml(String(value == null ? '' : value));
   const columns = ['ลำดับ', 'รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'ทีม', 'สถานะการทำงาน', 'สถานะบัญชี'];
-  const tableRows = rows.map(row => '<tr>' + row.map(value => '<td>' + safe(value) + '</td>').join('') + '</tr>').join('');
+  const tableRows = rows.map(row => '\x3Ctr>' + row.map(value => '\x3Ctd>' + safe(value) + '\x3C/td>').join('') + '\x3C/tr>').join('');
   const generatedAt = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' });
-  const reportHtml = '<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>รายงานรายชื่อพนักงาน ACE</title><link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">' +
-    '<style>body{font-family:Kanit,Arial,sans-serif;color:#17243d;margin:24px}.head{display:flex;align-items:center;gap:16px;border-bottom:2px solid #4f46e5;padding-bottom:14px;margin-bottom:16px}.head img{width:68px;height:68px;object-fit:contain}.head h1{font-size:22px;margin:0 0 4px}.meta{font-size:12px;color:#475569;line-height:1.6}.count{margin:12px 0;font-weight:700;color:#3730a3}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top}th{background:#202d45;color:#fff}tbody tr:nth-child(even){background:#f4f6fb}.foot{margin-top:12px;font-size:10px;color:#64748b}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}.head{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}}</style></head><body>' +
-    '<header class="head"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE"><div><h1>รายงานรายชื่อพนักงาน</h1><div class="meta">ACE - Work Attendance<br>สร้างรายงานเมื่อ ' + safe(generatedAt) + '</div></div></header>' +
-    '<div class="meta">' + safe(employeeRosterReportFilters_()) + '</div><div class="count">จำนวนพนักงาน ' + rows.length.toLocaleString('th-TH') + ' คน</div>' +
-    '<table><thead><tr>' + columns.map(value => '<th>' + safe(value) + '</th>').join('') + '</tr></thead><tbody>' + tableRows + '</tbody></table>' +
-    '<div class="foot">รายงานนี้สร้างจากข้อมูลในระบบตามตัวกรอง ณ เวลาที่ระบุ และไม่แสดงข้อมูลรหัสผ่าน</div></body></html>';
+  const reportHtml = '\x3C!doctype html>\x3Chtml lang="th">\x3Chead>\x3Cmeta charset="utf-8">\x3Cmeta name="viewport" content="width=device-width,initial-scale=1">' +
+    '\x3Ctitle>รายงานรายชื่อพนักงาน ACE\x3C/title>\x3Clink href="https:\/\/fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">' +
+    '\x3Cstyle>body{font-family:Kanit,Arial,sans-serif;color:#17243d;margin:24px}.head{display:flex;align-items:center;gap:16px;border-bottom:2px solid #4f46e5;padding-bottom:14px;margin-bottom:16px}.head img{width:68px;height:68px;object-fit:contain}.head h1{font-size:22px;margin:0 0 4px}.meta{font-size:12px;color:#475569;line-height:1.6}.count{margin:12px 0;font-weight:700;color:#3730a3}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top}th{background:#202d45;color:#fff}tbody tr:nth-child(even){background:#f4f6fb}.foot{margin-top:12px;font-size:10px;color:#64748b}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}.head{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}}\x3C/style>\x3C/head>\x3Cbody>' +
+    '\x3Cheader class="head">\x3Cimg src="https:\/\/i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE">\x3Cdiv>\x3Ch1>รายงานรายชื่อพนักงาน\x3C/h1>\x3Cdiv class="meta">ACE - Work Attendance\x3Cbr>สร้างรายงานเมื่อ ' + safe(generatedAt) + '\x3C/div>\x3C/div>\x3C/header>' +
+    '\x3Cdiv class="meta">' + safe(employeeRosterReportFilters_()) + '\x3C/div>\x3Cdiv class="count">จำนวนพนักงาน ' + rows.length.toLocaleString('th-TH') + ' คน\x3C/div>' +
+    '\x3Ctable>\x3Cthead>\x3Ctr>' + columns.map(value => '\x3Cth>' + safe(value) + '\x3C/th>').join('') + '\x3C/tr>\x3C/thead>\x3Ctbody>' + tableRows + '\x3C/tbody>\x3C/table>' +
+    '\x3Cdiv class="foot">รายงานนี้สร้างจากข้อมูลในระบบตามตัวกรอง ณ เวลาที่ระบุ และไม่แสดงข้อมูลรหัสผ่าน\x3C/div>\x3C/body>\x3C/html>';
   const reportDocument = mountReportDocument_(printWindow, reportHtml);
 
   const logo = reportDocument.querySelector('.head img');
@@ -4527,7 +4527,7 @@ function downloadEmployeeRosterCsv() {
     }
 
     function openAddMemberModal() {
-      $('#modalMemberTitle').html('<i class="fa-solid fa-user-plus me-2"></i>เพิ่มพนักงานใหม่');
+      $('#modalMemberTitle').html('\x3Ci class="fa-solid fa-user-plus me-2">\x3C/i>เพิ่มพนักงานใหม่');
       $('#newMemberStgeName').val('').prop('readonly', false);
       $('#newMemberEmployeeId').val('').prop('readonly', true);
       $('#newMemberEmployeeIdMode').text('สร้างอัตโนมัติ').removeClass('bg-warning-subtle text-dark').addClass('bg-primary-subtle text-primary-emphasis');
@@ -4670,19 +4670,19 @@ function handleAddMemberToTeam(e) {
             orderedUsers.forEach(function(u) {
               if (u.role !== previousRole) {
                 const roleCount = orderedUsers.filter(function(item) { return item.role === u.role; }).length;
-                tbody.append('<tr class="data-group-row"><td colspan="6"><i class="fa-solid fa-user-shield me-2"></i>กลุ่มสิทธิ์: ' + escapeHtml(u.role || 'ไม่ระบุ') + '<span class="badge bg-primary ms-2">' + roleCount + ' บัญชี</span></td></tr>');
+                tbody.append('\x3Ctr class="data-group-row">\x3Ctd colspan="6">\x3Ci class="fa-solid fa-user-shield me-2">\x3C/i>กลุ่มสิทธิ์: ' + escapeHtml(u.role || 'ไม่ระบุ') + '\x3Cspan class="badge bg-primary ms-2">' + roleCount + ' บัญชี\x3C/span>\x3C/td>\x3C/tr>');
                 previousRole = u.role;
               }
               let badgeClass = u.role === 'Super Admin' ? 'bg-danger' : 'bg-info';
               tbody.append(
-                '<tr>' +
-                  '<td class="fw-bold">' + escapeHtml(u.username) + '</td>' +
-                  '<td>' + escapeHtml(u.name) + '</td>' +
-                  '<td><span class="badge ' + badgeClass + '">' + escapeHtml(u.role) + '</span></td>' +
-                  '<td><small>' + escapeHtml(u.idTikTok || '-') + '</small></td>' +
-                  '<td><small>' + escapeHtml(u.createdAt) + '</small></td>' +
-                  '<td><button class="btn btn-sm btn-outline-danger btn-del-admin" data-username="' + escapeHtml(u.username) + '"><i class="fa-solid fa-trash"></i></button></td>' +
-                '</tr>'
+                '\x3Ctr>' +
+                  '\x3Ctd class="fw-bold">' + escapeHtml(u.username) + '\x3C/td>' +
+                  '\x3Ctd>' + escapeHtml(u.name) + '\x3C/td>' +
+                  '\x3Ctd>\x3Cspan class="badge ' + badgeClass + '">' + escapeHtml(u.role) + '\x3C/span>\x3C/td>' +
+                  '\x3Ctd>\x3Csmall>' + escapeHtml(u.idTikTok || '-') + '\x3C/small>\x3C/td>' +
+                  '\x3Ctd>\x3Csmall>' + escapeHtml(u.createdAt) + '\x3C/small>\x3C/td>' +
+                  '\x3Ctd>\x3Cbutton class="btn btn-sm btn-outline-danger btn-del-admin" data-username="' + escapeHtml(u.username) + '">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/td>' +
+                '\x3C/tr>'
               );
             });
 
@@ -4751,12 +4751,12 @@ function handleAddMemberToTeam(e) {
     }
 
     function loadSystemLogs() {
-      $('#systemLogsTableBody').html('<tr><td colspan="7" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>กำลังโหลด logs...</td></tr>');
+      $('#systemLogsTableBody').html('\x3Ctr>\x3Ctd colspan="7" class="text-center py-4 text-muted">\x3Cspan class="spinner-border spinner-border-sm me-2">\x3C/span>กำลังโหลด logs...\x3C/td>\x3C/tr>');
       google.script.run
         .withSuccessHandler(function(res) {
           if (!res || !res.success) {
             systemLogsCache = [];
-            $('#systemLogsTableBody').html('<tr><td colspan="7" class="text-center py-4 text-danger">' + escapeHtml(res && res.message || 'โหลด logs ไม่สำเร็จ') + '</td></tr>');
+            $('#systemLogsTableBody').html('\x3Ctr>\x3Ctd colspan="7" class="text-center py-4 text-danger">' + escapeHtml(res && res.message || 'โหลด logs ไม่สำเร็จ') + '\x3C/td>\x3C/tr>');
             renderSystemLogsDashboard();
             return;
           }
@@ -4766,7 +4766,7 @@ function handleAddMemberToTeam(e) {
         })
         .withFailureHandler(function(error) {
           systemLogsCache = [];
-          $('#systemLogsTableBody').html('<tr><td colspan="7" class="text-center py-4 text-danger">' + escapeHtml(error && error.message || 'เชื่อมต่อเพื่อโหลด logs ไม่สำเร็จ') + '</td></tr>');
+          $('#systemLogsTableBody').html('\x3Ctr>\x3Ctd colspan="7" class="text-center py-4 text-danger">' + escapeHtml(error && error.message || 'เชื่อมต่อเพื่อโหลด logs ไม่สำเร็จ') + '\x3C/td>\x3C/tr>');
           renderSystemLogsDashboard();
         })
         .getSystemLogs(currentUser);
@@ -4817,7 +4817,7 @@ function handleAddMemberToTeam(e) {
 
       const tbody = $('#systemLogsTableBody').empty();
       if (!logs.length) {
-        tbody.html('<tr><td colspan="7" class="text-center py-4 text-muted"><i class="fa-solid fa-magnifying-glass me-2"></i>ไม่พบข้อมูลตามตัวกรอง</td></tr>');
+        tbody.html('\x3Ctr>\x3Ctd colspan="7" class="text-center py-4 text-muted">\x3Ci class="fa-solid fa-magnifying-glass me-2">\x3C/i>ไม่พบข้อมูลตามตัวกรอง\x3C/td>\x3C/tr>');
       } else {
         let previousLogDate = '';
         const countByDay = {};
@@ -4825,10 +4825,10 @@ function handleAddMemberToTeam(e) {
         logs.forEach(function(log) {
           const logDate = String(log.timestamp || '').slice(0, 10) || 'ไม่ระบุวันที่';
           if (logDate !== previousLogDate) {
-            tbody.append('<tr class="data-group-row"><td colspan="7"><i class="fa-solid fa-calendar-day me-2"></i>' + escapeHtml(logDate) + '<span class="badge bg-primary ms-2">' + countByDay[logDate] + ' รายการ</span></td></tr>');
+            tbody.append('\x3Ctr class="data-group-row">\x3Ctd colspan="7">\x3Ci class="fa-solid fa-calendar-day me-2">\x3C/i>' + escapeHtml(logDate) + '\x3Cspan class="badge bg-primary ms-2">' + countByDay[logDate] + ' รายการ\x3C/span>\x3C/td>\x3C/tr>');
             previousLogDate = logDate;
           }
-          tbody.append('<tr><td><small>' + escapeHtml(log.logId) + '</small></td><td><small>' + escapeHtml(log.timestamp) + '</small></td><td><span class="badge bg-secondary">' + escapeHtml(log.userType) + '</span></td><td>' + escapeHtml(log.username) + '</td><td class="fw-bold">' + escapeHtml(log.action) + '</td><td><small>' + escapeHtml(log.ipAddress) + '</small></td><td><small>' + escapeHtml(log.details) + '</small></td></tr>');
+          tbody.append('\x3Ctr>\x3Ctd>\x3Csmall>' + escapeHtml(log.logId) + '\x3C/small>\x3C/td>\x3Ctd>\x3Csmall>' + escapeHtml(log.timestamp) + '\x3C/small>\x3C/td>\x3Ctd>\x3Cspan class="badge bg-secondary">' + escapeHtml(log.userType) + '\x3C/span>\x3C/td>\x3Ctd>' + escapeHtml(log.username) + '\x3C/td>\x3Ctd class="fw-bold">' + escapeHtml(log.action) + '\x3C/td>\x3Ctd>\x3Csmall>' + escapeHtml(log.ipAddress) + '\x3C/small>\x3C/td>\x3Ctd>\x3Csmall>' + escapeHtml(log.details) + '\x3C/small>\x3C/td>\x3C/tr>');
         });
       }
       renderSystemLogCharts(logs);
@@ -4865,14 +4865,14 @@ function handleAddMemberToTeam(e) {
     }
 
     function loadAdminAuditSearch() {
-      $('#passwordAuditTableBody, #filteredHistoryTableBody').html('<tr><td colspan="6" class="text-center text-muted">กำลังค้นหา...</td></tr>');
+      $('#passwordAuditTableBody, #filteredHistoryTableBody').html('\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">กำลังค้นหา...\x3C/td>\x3C/tr>');
       const filter = {query:$('#auditSearchQuery').val(), action:$('#auditSearchAction').val(), dateFrom:$('#auditSearchFrom').val(), dateTo:$('#auditSearchTo').val()};
       google.script.run.withSuccessHandler(function(res) {
         if (!res || !res.success) { showModalAlert('ค้นหาไม่สำเร็จ', res && res.message || 'ไม่มีสิทธิ์หรือโหลดข้อมูลไม่ได้', 'error'); return; }
         const accountBody = $('#passwordAuditTableBody').empty();
         const accountSelect = $('#auditResetUsername').empty().append(new Option('พิมพ์ชื่อเพื่อค้นหาบัญชี', ''));
         auditAccountsByKey = {};
-        if (!res.accounts.length) accountBody.append('<tr><td colspan="6" class="text-center text-muted">ไม่พบบัญชีตามคำค้น</td></tr>');
+        if (!res.accounts.length) accountBody.append('\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">ไม่พบบัญชีตามคำค้น\x3C/td>\x3C/tr>');
         const orderedAccounts = res.accounts.slice().sort(function(a, b) {
           return (a.type === 'Admin' ? 0 : 1) - (b.type === 'Admin' ? 0 : 1) ||
             String(a.team || a.role || '').localeCompare(String(b.team || b.role || '')) ||
@@ -4881,15 +4881,15 @@ function handleAddMemberToTeam(e) {
         let previousAccountGroup = '';
         orderedAccounts.forEach(function(account) {
           const statusClass = account.status.indexOf('hash') >= 0 || account.status.indexOf('ต้องรีเซ็ต') >= 0 ? 'bg-warning text-dark' : account.status.indexOf('ยังไม่ตั้ง') >= 0 ? 'bg-danger' : 'bg-success';
-          const revealButton = account.status === 'ตั้งรหัสผ่านแล้ว' ? '<button class="btn btn-sm btn-outline-primary btn-reveal-admin-pass" data-username="' + escapeHtml(account.username) + '" data-type="' + escapeHtml(account.type) + '" data-row="' + escapeHtml(account.rowIndex || '') + '" data-team="' + escapeHtml(account.team || '') + '" data-role="' + escapeHtml(account.role || '') + '"><i class="fa-solid fa-eye me-1"></i>ยืนยันเพื่อดู</button>' : '<span class="text-muted">ดูไม่ได้</span>';
+          const revealButton = account.status === 'ตั้งรหัสผ่านแล้ว' ? '\x3Cbutton class="btn btn-sm btn-outline-primary btn-reveal-admin-pass" data-username="' + escapeHtml(account.username) + '" data-type="' + escapeHtml(account.type) + '" data-row="' + escapeHtml(account.rowIndex || '') + '" data-team="' + escapeHtml(account.team || '') + '" data-role="' + escapeHtml(account.role || '') + '">\x3Ci class="fa-solid fa-eye me-1">\x3C/i>ยืนยันเพื่อดู\x3C/button>' : '\x3Cspan class="text-muted">ดูไม่ได้\x3C/span>';
           const groupKey = account.type === 'Employee' ? ['Employee', account.team || 'ไม่ระบุทีม', account.role || 'ไม่ระบุตำแหน่ง'].join('|') : 'Admin|';
           if (groupKey !== previousAccountGroup) {
             const groupLabel = account.type === 'Employee' ? 'ทีม: ' + (account.team || 'ไม่ระบุทีม') + ' · ตำแหน่ง: ' + (account.role || 'ไม่ระบุตำแหน่ง') : 'บัญชีผู้ดูแลระบบ';
             const groupCount = orderedAccounts.filter(function(item) { return account.type === 'Employee' ? item.type === 'Employee' && String(item.team || 'ไม่ระบุทีม') === String(account.team || 'ไม่ระบุทีม') && String(item.role || 'ไม่ระบุตำแหน่ง') === String(account.role || 'ไม่ระบุตำแหน่ง') : item.type !== 'Employee'; }).length;
-            accountBody.append('<tr class="data-group-row"><td colspan="6"><i class="fa-solid ' + (account.type === 'Employee' ? 'fa-people-group' : 'fa-user-shield') + ' me-2"></i>' + escapeHtml(groupLabel) + '<span class="badge bg-primary ms-2">' + groupCount + ' บัญชี</span></td></tr>');
+            accountBody.append('\x3Ctr class="data-group-row">\x3Ctd colspan="6">\x3Ci class="fa-solid ' + (account.type === 'Employee' ? 'fa-people-group' : 'fa-user-shield') + ' me-2">\x3C/i>' + escapeHtml(groupLabel) + '\x3Cspan class="badge bg-primary ms-2">' + groupCount + ' บัญชี\x3C/span>\x3C/td>\x3C/tr>');
             previousAccountGroup = groupKey;
           }
-          accountBody.append('<tr><td>' + escapeHtml(account.type === 'Employee' ? 'พนักงาน' : 'แอดมิน') + '</td><td>' + escapeHtml(account.username) + '</td><td>' + escapeHtml(account.name) + '</td><td>' + escapeHtml(account.type === 'Employee' ? account.team : account.role) + '</td><td><span class="badge ' + statusClass + '">' + escapeHtml(account.status) + '</span></td><td>' + revealButton + '</td></tr>');
+          accountBody.append('\x3Ctr>\x3Ctd>' + escapeHtml(account.type === 'Employee' ? 'พนักงาน' : 'แอดมิน') + '\x3C/td>\x3Ctd>' + escapeHtml(account.username) + '\x3C/td>\x3Ctd>' + escapeHtml(account.name) + '\x3C/td>\x3Ctd>' + escapeHtml(account.type === 'Employee' ? account.team : account.role) + '\x3C/td>\x3Ctd>\x3Cspan class="badge ' + statusClass + '">' + escapeHtml(account.status) + '\x3C/span>\x3C/td>\x3Ctd>' + revealButton + '\x3C/td>\x3C/tr>');
           const accountKey = account.type + ':' + account.rowIndex;
           auditAccountsByKey[accountKey] = account;
           const searchableLabel = (account.type === 'Employee' ? 'พนักงาน' : 'แอดมิน') + ' · ' + account.username + ' · ' + account.name + ' · ' + (account.team || '') + ' · ' + (account.role || '');
@@ -4897,16 +4897,16 @@ function handleAddMemberToTeam(e) {
         });
         accountSelect.trigger('change');
         const logBody = $('#filteredHistoryTableBody').empty();
-        if (!res.logs.length) logBody.append('<tr><td colspan="6" class="text-center text-muted">ไม่พบประวัติตามเงื่อนไข</td></tr>');
+        if (!res.logs.length) logBody.append('\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">ไม่พบประวัติตามเงื่อนไข\x3C/td>\x3C/tr>');
         let previousHistoryDate = '';
         res.logs.forEach(function(log) {
           const historyDate = String(log.timestamp || '').slice(0, 10) || 'ไม่ระบุวันที่';
           if (historyDate !== previousHistoryDate) {
             const count = res.logs.filter(function(item) { return String(item.timestamp || '').slice(0, 10) === historyDate; }).length;
-            logBody.append('<tr class="data-group-row"><td colspan="6"><i class="fa-solid fa-calendar-day me-2"></i>' + escapeHtml(historyDate) + '<span class="badge bg-primary ms-2">' + count + ' รายการ</span></td></tr>');
+            logBody.append('\x3Ctr class="data-group-row">\x3Ctd colspan="6">\x3Ci class="fa-solid fa-calendar-day me-2">\x3C/i>' + escapeHtml(historyDate) + '\x3Cspan class="badge bg-primary ms-2">' + count + ' รายการ\x3C/span>\x3C/td>\x3C/tr>');
             previousHistoryDate = historyDate;
           }
-          logBody.append('<tr><td>' + escapeHtml(log.timestamp) + '</td><td>' + escapeHtml(log.userType) + '</td><td>' + escapeHtml(log.username) + '</td><td class="fw-bold">' + escapeHtml(log.action) + '</td><td>' + escapeHtml(log.ipAddress) + '</td><td>' + escapeHtml(log.details) + '</td></tr>');
+          logBody.append('\x3Ctr>\x3Ctd>' + escapeHtml(log.timestamp) + '\x3C/td>\x3Ctd>' + escapeHtml(log.userType) + '\x3C/td>\x3Ctd>' + escapeHtml(log.username) + '\x3C/td>\x3Ctd class="fw-bold">' + escapeHtml(log.action) + '\x3C/td>\x3Ctd>' + escapeHtml(log.ipAddress) + '\x3C/td>\x3Ctd>' + escapeHtml(log.details) + '\x3C/td>\x3C/tr>');
         });
         const actionSelect = $('#auditSearchAction'), selectedAction = actionSelect.val() || filter.action;
         actionSelect.find('option:not([value="ALL"])').remove();
@@ -5180,7 +5180,7 @@ function handleAddMemberToTeam(e) {
           const tbody = $('#empAttendanceTableBody').empty();
 
           if (logs.length === 0) {
-            tbody.append('<tr><td colspan="5" class="text-center py-4 text-muted">ไม่พบประวัติการเข้างานประจำเดือนที่เลือก</td></tr>');
+            tbody.append('\x3Ctr>\x3Ctd colspan="5" class="text-center py-4 text-muted">ไม่พบประวัติการเข้างานประจำเดือนที่เลือก\x3C/td>\x3C/tr>');
             renderEmployeeChart(0, 0);
             return;
           }
@@ -5194,13 +5194,13 @@ function handleAddMemberToTeam(e) {
 
             let badgeClass = item.status === 'สาย' ? 'badge-late' : 'badge-normal';
             tbody.append(
-              '<tr>' +
-                '<td>' + escapeHtml(item.date) + '</td>' +
-                '<td class="text-success fw-bold">' + escapeHtml(item.timeIn) + '</td>' +
-                '<td class="text-danger fw-bold">' + escapeHtml(item.timeOut) + '</td>' +
-                '<td>' + escapeHtml(item.workHours) + ' ชม.</td>' +
-                '<td><span class="badge-status ' + badgeClass + '">' + escapeHtml(item.status) + '</span></td>' +
-              '</tr>'
+              '\x3Ctr>' +
+                '\x3Ctd>' + escapeHtml(item.date) + '\x3C/td>' +
+                '\x3Ctd class="text-success fw-bold">' + escapeHtml(item.timeIn) + '\x3C/td>' +
+                '\x3Ctd class="text-danger fw-bold">' + escapeHtml(item.timeOut) + '\x3C/td>' +
+                '\x3Ctd>' + escapeHtml(item.workHours) + ' ชม.\x3C/td>' +
+                '\x3Ctd>\x3Cspan class="badge-status ' + badgeClass + '">' + escapeHtml(item.status) + '\x3C/span>\x3C/td>' +
+              '\x3C/tr>'
             );
           });
 
@@ -5218,11 +5218,11 @@ function handleAddMemberToTeam(e) {
         const today = currentLocalDateString();
         $('#empOtDate').val(today.slice(0, 7) === month ? today : month + '-01');
       }
-      $('#empOvertimeLogBody').html('<tr><td colspan="6" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr>');
+      $('#empOvertimeLogBody').html('\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">กำลังโหลดข้อมูล...\x3C/td>\x3C/tr>');
       google.script.run
         .withSuccessHandler(function(logs) { renderMyOvertimePage(Array.isArray(logs) ? logs : []); })
         .withFailureHandler(function(error) {
-          $('#empOvertimeLogBody').html('<tr><td colspan="6" class="text-center text-danger">โหลดข้อมูล OT ไม่สำเร็จ</td></tr>');
+          $('#empOvertimeLogBody').html('\x3Ctr>\x3Ctd colspan="6" class="text-center text-danger">โหลดข้อมูล OT ไม่สำเร็จ\x3C/td>\x3C/tr>');
           showModalAlert('โหลด OT ไม่สำเร็จ', error && error.message || 'ตรวจสอบการเชื่อมต่อแล้วลองใหม่', 'error');
         })
         .getMyOvertimeLogs(month, currentUser);
@@ -5237,13 +5237,13 @@ function handleAddMemberToTeam(e) {
         if (item.status === 'Approved') { approved += hours; statusLabel = 'อนุมัติแล้ว'; badge = 'bg-success'; }
         else if (item.status === 'Rejected') { rejected += hours; statusLabel = 'ไม่อนุมัติ'; badge = 'bg-danger'; }
         else pending += hours;
-        return '<tr><td>' + escapeHtml(item.date) + '</td><td>' + escapeHtml(item.startTime) + '–' + escapeHtml(item.endTime) + '</td>' +
-          '<td>' + hours.toFixed(2) + '</td><td><span class="badge ' + badge + '">' + statusLabel + '</span></td><td>' + escapeHtml(item.coverTeam || '-') + '</td><td>' + escapeHtml(item.reason || '-') + '</td></tr>';
+        return '\x3Ctr>\x3Ctd>' + escapeHtml(item.date) + '\x3C/td>\x3Ctd>' + escapeHtml(item.startTime) + '–' + escapeHtml(item.endTime) + '\x3C/td>' +
+          '\x3Ctd>' + hours.toFixed(2) + '\x3C/td>\x3Ctd>\x3Cspan class="badge ' + badge + '">' + statusLabel + '\x3C/span>\x3C/td>\x3Ctd>' + escapeHtml(item.coverTeam || '-') + '\x3C/td>\x3Ctd>' + escapeHtml(item.reason || '-') + '\x3C/td>\x3C/tr>';
       });
       $('#empOtPendingHours').text(pending.toFixed(2) + ' ชม.');
       $('#empOtApprovedHours').text(approved.toFixed(2) + ' ชม.');
       $('#empOtRejectedHours').text(rejected.toFixed(2) + ' ชม.');
-      $('#empOvertimeLogBody').html(rows.join('') || '<tr><td colspan="6" class="text-center text-muted">ยังไม่มีรายการ OT ในเดือนนี้</td></tr>');
+      $('#empOvertimeLogBody').html(rows.join('') || '\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">ยังไม่มีรายการ OT ในเดือนนี้\x3C/td>\x3C/tr>');
     }
 
     function renderMyOvertimeHoursPreview() {
@@ -5528,7 +5528,7 @@ function handleAddMemberToTeam(e) {
       const unique = Array.from(new Set(values));
       if (current && !unique.some(value => normalizeEmployeeName(value) === normalizeEmployeeName(current))) unique.unshift(current);
       const placeholder = field === 'team' ? 'เลือกทีม' : 'เลือกตำแหน่ง';
-      return '<option value="">' + placeholder + '</option>' + unique.sort((a, b) => a.localeCompare(b)).map(value => '<option value="' + escapeImportHtml(value) + '"' + (normalizeEmployeeName(value) === normalizeEmployeeName(current) ? ' selected' : '') + '>' + escapeImportHtml(value) + '</option>').join('');
+      return '\x3Coption value="">' + placeholder + '\x3C/option>' + unique.sort((a, b) => a.localeCompare(b)).map(value => '\x3Coption value="' + escapeImportHtml(value) + '"' + (normalizeEmployeeName(value) === normalizeEmployeeName(current) ? ' selected' : '') + '>' + escapeImportHtml(value) + '\x3C/option>').join('');
     }
 
     function applyImportManualRepair(index, name, team, role) {
@@ -5772,18 +5772,18 @@ function handleAddMemberToTeam(e) {
       parsedExcelData.forEach(function(item, idx) {
         const badgeClass = item.status === 'สาย' ? 'bg-warning text-dark' : 'bg-success';
         tbody.append(
-          '<tr data-import-idx="' + idx + '">' +
-            '<td>' + (idx + 1) + '</td>' +
-            '<td><input type="text" class="table-editable-input edit-name" data-idx="' + idx + '" value="' + escapeImportHtml(item.name) + '"></td>' +
-            '<td><select class="form-select form-select-sm edit-dept" data-idx="' + idx + '" title="เลือกทีมจากทะเบียนพนักงาน">' + getImportTeamOptions(item) + '</select></td>' +
-            '<td><input type="date" class="table-editable-input edit-date" data-idx="' + idx + '" value="' + escapeImportHtml(item.date) + '"></td>' +
-            '<td><input type="time" step="1" class="table-editable-input edit-timein" data-idx="' + idx + '" value="' + (item.timeIn === '-' ? '' : escapeImportHtml(item.timeIn)) + '"></td>' +
-            '<td><input type="time" step="1" class="table-editable-input edit-timeout" data-idx="' + idx + '" value="' + (item.timeOut === '-' ? '' : escapeImportHtml(item.timeOut)) + '"></td>' +
-            '<td class="text-center import-hours">' + escapeImportHtml(item.workHours) + '</td>' +
-            '<td><span class="badge ' + badgeClass + ' import-status">' + escapeImportHtml(item.status) + '</span></td>' +
-            '<td class="import-warnings small"></td>' +
-            '<td><button class="btn btn-sm btn-outline-danger btn-remove-row" data-idx="' + idx + '" title="ลบรายการนี้"><i class="fa-solid fa-trash"></i></button></td>' +
-          '</tr>'
+          '\x3Ctr data-import-idx="' + idx + '">' +
+            '\x3Ctd>' + (idx + 1) + '\x3C/td>' +
+            '\x3Ctd>\x3Cinput type="text" class="table-editable-input edit-name" data-idx="' + idx + '" value="' + escapeImportHtml(item.name) + '">\x3C/td>' +
+            '\x3Ctd>\x3Cselect class="form-select form-select-sm edit-dept" data-idx="' + idx + '" title="เลือกทีมจากทะเบียนพนักงาน">' + getImportTeamOptions(item) + '\x3C/select>\x3C/td>' +
+            '\x3Ctd>\x3Cinput type="date" class="table-editable-input edit-date" data-idx="' + idx + '" value="' + escapeImportHtml(item.date) + '">\x3C/td>' +
+            '\x3Ctd>\x3Cinput type="time" step="1" class="table-editable-input edit-timein" data-idx="' + idx + '" value="' + (item.timeIn === '-' ? '' : escapeImportHtml(item.timeIn)) + '">\x3C/td>' +
+            '\x3Ctd>\x3Cinput type="time" step="1" class="table-editable-input edit-timeout" data-idx="' + idx + '" value="' + (item.timeOut === '-' ? '' : escapeImportHtml(item.timeOut)) + '">\x3C/td>' +
+            '\x3Ctd class="text-center import-hours">' + escapeImportHtml(item.workHours) + '\x3C/td>' +
+            '\x3Ctd>\x3Cspan class="badge ' + badgeClass + ' import-status">' + escapeImportHtml(item.status) + '\x3C/span>\x3C/td>' +
+            '\x3Ctd class="import-warnings small">\x3C/td>' +
+            '\x3Ctd>\x3Cbutton class="btn btn-sm btn-outline-danger btn-remove-row" data-idx="' + idx + '" title="ลบรายการนี้">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/td>' +
+          '\x3C/tr>'
         );
       });
       $('.edit-name, .edit-dept, .edit-date, .edit-timein, .edit-timeout').on('change', function() {
@@ -5848,10 +5848,10 @@ function handleAddMemberToTeam(e) {
         .sort(function(a, b) { return a.localeCompare(b); });
       const current = String(item.dept || '').trim();
       const hasCurrent = teams.some(function(team) { return normalizeEmployeeName(team) === normalizeEmployeeName(current); });
-      let options = '<option value="">เลือกทีมจากทะเบียน</option>';
-      if (current && !hasCurrent) options += '<option value="' + escapeImportHtml(current) + '" selected>' + escapeImportHtml(current) + ' (จากไฟล์ — ไม่พบในทะเบียน)</option>';
+      let options = '\x3Coption value="">เลือกทีมจากทะเบียน\x3C/option>';
+      if (current && !hasCurrent) options += '\x3Coption value="' + escapeImportHtml(current) + '" selected>' + escapeImportHtml(current) + ' (จากไฟล์ — ไม่พบในทะเบียน)\x3C/option>';
       teams.forEach(function(team) {
-        options += '<option value="' + escapeImportHtml(team) + '"' + (normalizeEmployeeName(team) === normalizeEmployeeName(current) ? ' selected' : '') + '>' + escapeImportHtml(team) + '</option>';
+        options += '\x3Coption value="' + escapeImportHtml(team) + '"' + (normalizeEmployeeName(team) === normalizeEmployeeName(current) ? ' selected' : '') + '>' + escapeImportHtml(team) + '\x3C/option>';
       });
       return options;
     }
@@ -5922,25 +5922,25 @@ function handleAddMemberToTeam(e) {
               const label = candidate.canonical + (identity ? ' — ' + identity : '');
               const score = Math.round(Math.max(0, Math.min(1, Number(candidate.score) || 0)) * 100);
               const action = issue.type === 'auto' ? 'ยืนยัน' : (issue.suggestions.indexOf(candidate) === 0 ? 'คาดว่าใช่' : 'เลือก');
-              return '<button type="button" class="btn btn-sm btn-outline-primary me-1 mb-1 btn-mismatch-use-candidate" data-idx="' + firstIndex + '" data-candidate="' + encodeURIComponent(JSON.stringify(candidate)) + '"><i class="fa-solid fa-user-check me-1"></i>' + action + ' ' + escapeImportHtml(label) + ' <span class="badge bg-light text-dark ms-1">ใกล้เคียง ' + score + '%</span></button>';
+              return '\x3Cbutton type="button" class="btn btn-sm btn-outline-primary me-1 mb-1 btn-mismatch-use-candidate" data-idx="' + firstIndex + '" data-candidate="' + encodeURIComponent(JSON.stringify(candidate)) + '">\x3Ci class="fa-solid fa-user-check me-1">\x3C/i>' + action + ' ' + escapeImportHtml(label) + ' \x3Cspan class="badge bg-light text-dark ms-1">ใกล้เคียง ' + score + '%\x3C/span>\x3C/button>';
             }).join('')
-          : '<div class="small text-muted mb-2">ระบบยังคาดเดาชื่อที่ใกล้พอไม่ได้ ตรวจชื่อสะกดหรือเพิ่มพนักงานในทะเบียนก่อน</div>';
-        const retryButton = issue.type === 'unavailable' ? '<button type="button" class="btn btn-sm btn-outline-primary me-2 btn-mismatch-retry"><i class="fa-solid fa-rotate me-1"></i>ลองโหลดทะเบียนอีกครั้ง</button>' : '';
+          : '\x3Cdiv class="small text-muted mb-2">ระบบยังคาดเดาชื่อที่ใกล้พอไม่ได้ ตรวจชื่อสะกดหรือเพิ่มพนักงานในทะเบียนก่อน\x3C/div>';
+        const retryButton = issue.type === 'unavailable' ? '\x3Cbutton type="button" class="btn btn-sm btn-outline-primary me-2 btn-mismatch-retry">\x3Ci class="fa-solid fa-rotate me-1">\x3C/i>ลองโหลดทะเบียนอีกครั้ง\x3C/button>' : '';
         const dateLabel = issue.dates.length ? issue.dates.slice(0, 5).join(', ') + (issue.dates.length > 5 ? ' …' : '') : '-';
         const candidates = employeeNameCandidates.map(function(candidate) {
           const label = candidate.canonical + ' — ' + [canonicalizeImportTeam(candidate.team), candidate.role].filter(Boolean).join(' / ');
-          return '<option value="' + encodeURIComponent(JSON.stringify(candidate)) + '">' + escapeImportHtml(label) + '</option>';
+          return '\x3Coption value="' + encodeURIComponent(JSON.stringify(candidate)) + '">' + escapeImportHtml(label) + '\x3C/option>';
         }).join('');
-        const editor = '<div class="row g-2 border-top pt-2 mt-2" data-mismatch-idx="' + firstIndex + '">' +
-          '<div class="col-12"><label class="form-label small fw-bold mb-1">เลือกพนักงานจากทะเบียน (ค้นหา/เลือกได้)</label><select class="form-select form-select-sm mismatch-person-select"><option value="">-- เลือกชื่อพร้อมทีม/ตำแหน่ง --</option>' + candidates + '</select></div>' +
-          '<div class="col-12 col-md-4"><label class="form-label small fw-bold mb-1">ชื่อ / Stage Name</label><input class="form-control form-control-sm mismatch-name-input" value="' + escapeImportHtml(issue.sourceName) + '"></div>' +
-          '<div class="col-12 col-md-4"><label class="form-label small fw-bold mb-1">ทีม</label><select class="form-select form-select-sm mismatch-team-select">' + buildMismatchEditorOptions(issue, 'team') + '</select></div>' +
-          '<div class="col-12 col-md-4"><label class="form-label small fw-bold mb-1">ตำแหน่ง</label><select class="form-select form-select-sm mismatch-role-select">' + buildMismatchEditorOptions(issue, 'role') + '</select></div>' +
-          '<div class="col-12"><button type="button" class="btn btn-sm btn-primary btn-mismatch-apply-edit"><i class="fa-solid fa-check me-1"></i>ใช้การแก้ไขกับรายการชื่อนี้ทั้งหมด (' + issue.indices.length + ' รายการ)</button></div></div>';
-        $list.append('<div class="border rounded p-3 bg-light">' +
-          '<div class="d-flex flex-wrap justify-content-between gap-2 mb-2"><div><div class="fw-bold text-danger">ชื่อในไฟล์: ' + escapeImportHtml(issue.sourceName || '(ไม่พบชื่อ)') + '</div><div class="small text-muted">ทีม/แผนก: ' + escapeImportHtml(issue.sourceDept || 'ไม่ระบุ') + ' · ตำแหน่ง: ' + escapeImportHtml(issue.sourceRole || 'ไม่ระบุ') + ' · วันที่: ' + escapeImportHtml(dateLabel) + ' · ' + issue.indices.length + ' รายการ</div></div><span class="badge ' + (issue.type === 'auto' ? 'bg-warning text-dark' : 'bg-danger') + ' align-self-start">' + (issue.type === 'auto' ? 'จับคู่อัตโนมัติ โปรดตรวจ' : issue.type === 'context-mismatch' ? 'ตำแหน่งไม่ตรง' : issue.type === 'ambiguous' ? 'ชื่อซ้ำ/กำกวม' : issue.type === 'unavailable' ? 'ตรวจชื่อไม่ได้' : 'ไม่พบชื่อ') + '</span></div>' +
-          '<div class="small mb-2">' + reason + '</div>' + (issue.suggestions.length ? '<div class="small text-muted mb-1">ชื่อคาดการณ์และตัวเลือก (คะแนนเป็นความใกล้เคียงจากการสะกด/คำอ่าน ไม่ใช่เปอร์เซ็นต์ยืนยันตัวบุคคล)</div>' : '') + '<div class="mb-2">' + suggestionButtons + '</div>' +
-          editor + '<div class="mt-2">' + retryButton + '<button type="button" class="btn btn-sm btn-outline-secondary btn-mismatch-edit-row" data-idx="' + firstIndex + '"><i class="fa-solid fa-location-crosshairs me-1"></i>ไปแก้ที่แถว ' + (firstIndex + 1) + '</button></div></div>');
+        const editor = '\x3Cdiv class="row g-2 border-top pt-2 mt-2" data-mismatch-idx="' + firstIndex + '">' +
+          '\x3Cdiv class="col-12">\x3Clabel class="form-label small fw-bold mb-1">เลือกพนักงานจากทะเบียน (ค้นหา/เลือกได้)\x3C/label>\x3Cselect class="form-select form-select-sm mismatch-person-select">\x3Coption value="">-- เลือกชื่อพร้อมทีม/ตำแหน่ง --\x3C/option>' + candidates + '\x3C/select>\x3C/div>' +
+          '\x3Cdiv class="col-12 col-md-4">\x3Clabel class="form-label small fw-bold mb-1">ชื่อ / Stage Name\x3C/label>\x3Cinput class="form-control form-control-sm mismatch-name-input" value="' + escapeImportHtml(issue.sourceName) + '">\x3C/div>' +
+          '\x3Cdiv class="col-12 col-md-4">\x3Clabel class="form-label small fw-bold mb-1">ทีม\x3C/label>\x3Cselect class="form-select form-select-sm mismatch-team-select">' + buildMismatchEditorOptions(issue, 'team') + '\x3C/select>\x3C/div>' +
+          '\x3Cdiv class="col-12 col-md-4">\x3Clabel class="form-label small fw-bold mb-1">ตำแหน่ง\x3C/label>\x3Cselect class="form-select form-select-sm mismatch-role-select">' + buildMismatchEditorOptions(issue, 'role') + '\x3C/select>\x3C/div>' +
+          '\x3Cdiv class="col-12">\x3Cbutton type="button" class="btn btn-sm btn-primary btn-mismatch-apply-edit">\x3Ci class="fa-solid fa-check me-1">\x3C/i>ใช้การแก้ไขกับรายการชื่อนี้ทั้งหมด (' + issue.indices.length + ' รายการ)\x3C/button>\x3C/div>\x3C/div>';
+        $list.append('\x3Cdiv class="border rounded p-3 bg-light">' +
+          '\x3Cdiv class="d-flex flex-wrap justify-content-between gap-2 mb-2">\x3Cdiv>\x3Cdiv class="fw-bold text-danger">ชื่อในไฟล์: ' + escapeImportHtml(issue.sourceName || '(ไม่พบชื่อ)') + '\x3C/div>\x3Cdiv class="small text-muted">ทีม/แผนก: ' + escapeImportHtml(issue.sourceDept || 'ไม่ระบุ') + ' · ตำแหน่ง: ' + escapeImportHtml(issue.sourceRole || 'ไม่ระบุ') + ' · วันที่: ' + escapeImportHtml(dateLabel) + ' · ' + issue.indices.length + ' รายการ\x3C/div>\x3C/div>\x3Cspan class="badge ' + (issue.type === 'auto' ? 'bg-warning text-dark' : 'bg-danger') + ' align-self-start">' + (issue.type === 'auto' ? 'จับคู่อัตโนมัติ โปรดตรวจ' : issue.type === 'context-mismatch' ? 'ตำแหน่งไม่ตรง' : issue.type === 'ambiguous' ? 'ชื่อซ้ำ/กำกวม' : issue.type === 'unavailable' ? 'ตรวจชื่อไม่ได้' : 'ไม่พบชื่อ') + '\x3C/span>\x3C/div>' +
+          '\x3Cdiv class="small mb-2">' + reason + '\x3C/div>' + (issue.suggestions.length ? '\x3Cdiv class="small text-muted mb-1">ชื่อคาดการณ์และตัวเลือก (คะแนนเป็นความใกล้เคียงจากการสะกด/คำอ่าน ไม่ใช่เปอร์เซ็นต์ยืนยันตัวบุคคล)\x3C/div>' : '') + '\x3Cdiv class="mb-2">' + suggestionButtons + '\x3C/div>' +
+          editor + '\x3Cdiv class="mt-2">' + retryButton + '\x3Cbutton type="button" class="btn btn-sm btn-outline-secondary btn-mismatch-edit-row" data-idx="' + firstIndex + '">\x3Ci class="fa-solid fa-location-crosshairs me-1">\x3C/i>ไปแก้ที่แถว ' + (firstIndex + 1) + '\x3C/button>\x3C/div>\x3C/div>');
       });
       if ($.fn.select2) {
         $list.find('.mismatch-person-select').each(function() {
@@ -6036,11 +6036,11 @@ function handleAddMemberToTeam(e) {
         if (warnings.length) warningRows++;
         if (warnings.some(w => w.level === 'error')) errorRows++;
         const html = warnings.length ? warnings.map(function(w) {
-          if (w.level === 'suggestion') return '<button type="button" class="btn btn-sm btn-outline-primary me-1 mb-1 btn-use-name-suggestion" data-idx="' + idx + '" data-candidate="' + encodeURIComponent(JSON.stringify(w.candidate)) + '">เลือก ' + escapeImportHtml(w.text) + '</button>';
+          if (w.level === 'suggestion') return '\x3Cbutton type="button" class="btn btn-sm btn-outline-primary me-1 mb-1 btn-use-name-suggestion" data-idx="' + idx + '" data-candidate="' + encodeURIComponent(JSON.stringify(w.candidate)) + '">เลือก ' + escapeImportHtml(w.text) + '\x3C/button>';
           const color = w.level === 'error' ? 'danger' : (w.level === 'info' ? 'primary' : 'warning');
           const icon = w.level === 'error' ? 'fa-circle-exclamation' : (w.level === 'info' ? 'fa-circle-check' : 'fa-triangle-exclamation');
-          return '<div class="text-' + color + '"><i class="fa-solid ' + icon + ' me-1"></i>' + escapeImportHtml(w.text) + '</div>';
-        }).join('') : '<span class="text-success">ตรวจสอบเบื้องต้นผ่าน</span>';
+          return '\x3Cdiv class="text-' + color + '">\x3Ci class="fa-solid ' + icon + ' me-1">\x3C/i>' + escapeImportHtml(w.text) + '\x3C/div>';
+        }).join('') : '\x3Cspan class="text-success">ตรวจสอบเบื้องต้นผ่าน\x3C/span>';
         $('tr[data-import-idx="' + idx + '"] .import-warnings').html(html);
       });
       const $summary = $('#importWarningSummary');
