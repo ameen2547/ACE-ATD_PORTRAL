@@ -3608,6 +3608,21 @@ function buildDailyDigest_(ss, dateKey) {
 
 // ------------------------------ Backups & triggers ---------------------------
 
+function getBackupHour_() {
+  const hour = Number(PropertiesService.getScriptProperties().getProperty('BACKUP_HOUR'));
+  return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : 2;
+}
+
+// Accepts a Drive folder link or ID; returns the ID or '' when the text has none.
+function driveFolderIdFromText_(text) {
+  const value = String(text || '').trim();
+  if (!value) return '';
+  const m = value.match(/folders\/([A-Za-z0-9_-]{10,})/) || value.match(/[?&]id=([A-Za-z0-9_-]{10,})/) || value.match(/^([A-Za-z0-9_-]{10,})$/);
+  return m ? m[1] : '';
+}
+
+function isDriveAuthError_(text) { return /auth\/drive|DriveApp|อนุญาต|permission|authoriz/i.test(String(text || '')); }
+
 function getBackupFolder_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('BACKUP_FOLDER_ID');
@@ -3638,7 +3653,10 @@ function backupDatabase_() {
     return { success: true, name: name, kept: backups.length - removed, removed: removed, folderUrl: folder.getUrl() };
   } catch (e) {
     props.setProperty('LAST_BACKUP_ERROR', nowText_() + ' ' + String(e && e.message ? e.message : e).slice(0, 300));
-    return { success: false, message: 'สำรองข้อมูลไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+    const text = String(e && e.message ? e.message : e);
+    return { success: false, needsAuthorization: isDriveAuthError_(text), message: isDriveAuthError_(text)
+      ? 'สคริปต์ยังไม่ได้รับสิทธิ์ Google Drive: เจ้าของโปรเจกต์ต้องเปิด Apps Script editor เลือกฟังก์ชัน authorizeAutomation กด Run แล้วกดอนุญาต จากนั้นกด "บันทึกและเปิดใช้งาน" อีกครั้ง'
+      : 'สำรองข้อมูลไม่สำเร็จ: ' + text };
   }
 }
 
@@ -3670,7 +3688,7 @@ function dailyDigestTrigger(e) {
 function installAutomationTriggers_() {
   const handlers = ['nightlyBackupTrigger', 'dailyDigestTrigger'];
   ScriptApp.getProjectTriggers().forEach(t => { if (handlers.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('nightlyBackupTrigger').timeBased().everyDays(1).atHour(2).inTimezone('Asia/Bangkok').create();
+  ScriptApp.newTrigger('nightlyBackupTrigger').timeBased().everyDays(1).atHour(getBackupHour_()).inTimezone('Asia/Bangkok').create();
   ScriptApp.newTrigger('dailyDigestTrigger').timeBased().everyDays(1).atHour(getNotifySettings_().digestHour).inTimezone('Asia/Bangkok').create();
   PropertiesService.getScriptProperties().setProperty('AUTOMATION_INSTALLED_AT', nowText_());
 }
@@ -3692,6 +3710,10 @@ function getAutomationStatus(currentUser) {
     lastBackupError: props.getProperty('LAST_BACKUP_ERROR') || '',
     keepDays: Math.max(7, Math.min(Number(props.getProperty('BACKUP_KEEP_DAYS')) || 30, 365)),
     folderUrl: folderUrl,
+    folderId: props.getProperty('BACKUP_FOLDER_ID') || '',
+    backupHour: getBackupHour_(),
+    needsAuthorization: isDriveAuthError_(props.getProperty('LAST_BACKUP_ERROR')),
+    lastDigestAt: props.getProperty('LAST_DIGEST_AT') || '',
     notify: getNotifySettings_(),
     mailQuota: quota
   };
@@ -3718,8 +3740,19 @@ function saveAutomationSettings(settings, currentUser, clientIp) {
   if (!Number.isInteger(digestHour) || digestHour < 0 || digestHour > 23) return { success: false, message: 'เวลาส่งสรุปรายวันต้องเป็น 0–23 นาฬิกา' };
   const keepDays = Number(settings.keepDays);
   if (!Number.isInteger(keepDays) || keepDays < 7 || keepDays > 365) return { success: false, message: 'เก็บไฟล์สำรองได้ 7–365 วัน' };
+  const backupHour = settings.backupHour == null || settings.backupHour === '' ? getBackupHour_() : Number(settings.backupHour);
+  if (!Number.isInteger(backupHour) || backupHour < 0 || backupHour > 23) return { success: false, message: 'เวลาสำรองข้อมูลต้องเป็น 0–23 นาฬิกา' };
+  const folderText = String(settings.backupFolder || '').trim();
+  const folderId = driveFolderIdFromText_(folderText);
+  if (folderText && !folderId) return { success: false, message: 'ลิงก์โฟลเดอร์ Google Drive ไม่ถูกต้อง (คัดลอกลิงก์จากแถบที่อยู่ของโฟลเดอร์)' };
+  if (folderId) {
+    try { DriveApp.getFolderById(folderId).getName(); }
+    catch (e) { return { success: false, message: isDriveAuthError_(e && e.message) ? 'สคริปต์ยังไม่ได้รับสิทธิ์ Google Drive: เจ้าของโปรเจกต์ต้องเปิด Apps Script editor เลือกฟังก์ชัน authorizeAutomation แล้วกด Run และกดอนุญาตก่อน' : 'เปิดโฟลเดอร์นี้ไม่ได้ ตรวจว่าบัญชีเจ้าของสคริปต์มีสิทธิ์แก้ไขโฟลเดอร์' }; }
+  }
   const value = { emails: Array.from(new Set(emails)), onLeave: !!settings.onLeave, onOvertime: !!settings.onOvertime, dailyDigest: !!settings.dailyDigest, digestHour: digestHour };
   const props = PropertiesService.getScriptProperties();
+  props.setProperty('BACKUP_HOUR', String(backupHour));
+  if (folderId) props.setProperty('BACKUP_FOLDER_ID', folderId);
   props.setProperty(NOTIFY_SETTINGS_KEY_, JSON.stringify(value));
   props.setProperty('BACKUP_KEEP_DAYS', String(keepDays));
   try {
@@ -3728,7 +3761,7 @@ function saveAutomationSettings(settings, currentUser, clientIp) {
     return { success: false, message: 'บันทึกการตั้งค่าแล้ว แต่ตั้งเวลาอัตโนมัติไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
   }
   logSystemAction_('Super Admin', authUser.name, 'UPDATE_AUTOMATION', clientIp, 'อีเมล ' + value.emails.length + ' รายการ, สรุปรายวัน ' + (value.dailyDigest ? digestHour + ':00' : 'ปิด') + ', เก็บสำรอง ' + keepDays + ' วัน');
-  return { success: true, message: 'บันทึกแล้ว ระบบจะสำรองข้อมูลทุกคืนเวลา 02:00' + (value.dailyDigest ? ' และส่งสรุปรายวันเวลา ' + String(digestHour).padStart(2, '0') + ':00' : '') };
+  return { success: true, message: 'บันทึกแล้ว ระบบจะสำรองข้อมูลทุกวันเวลา ' + String(backupHour).padStart(2, '0') + ':00' + (value.dailyDigest ? ' และส่งสรุปรายวันเวลา ' + String(digestHour).padStart(2, '0') + ':00' : '') };
 }
 
 function sendTestEmail(currentUser, clientIp) {

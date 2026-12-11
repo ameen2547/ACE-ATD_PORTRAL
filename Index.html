@@ -1831,11 +1831,25 @@
             <div class="card card-custom p-3 p-md-4 h-100">
               <h5 class="fw-bold mb-3"><i class="fa-solid fa-cloud-arrow-up text-primary me-2"></i>สำรองข้อมูล</h5>
               <ul class="list-group list-group-flush small mb-3">
-                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">สำรองอัตโนมัติทุกคืน 02:00</span><strong id="autoBackupScheduled">-</strong></li>
+                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">สำรองอัตโนมัติทุกวัน <span id="autoBackupHourText">02:00</span></span><strong id="autoBackupScheduled">-</strong></li>
                 <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">สำรองล่าสุด</span><strong id="autoLastBackup">-</strong></li>
                 <li class="list-group-item px-0 text-danger d-none" id="autoLastBackupError"></li>
                 <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">โฟลเดอร์ใน Google Drive</span><a id="autoBackupFolder" href="#" target="_blank" rel="noopener" class="d-none">เปิดโฟลเดอร์</a><span id="autoBackupFolderNone">ยังไม่มี</span></li>
               </ul>
+              <div class="alert alert-warning small d-none" id="autoAuthHelp">
+                <strong>ต้องอนุญาตสิทธิ์ Google Drive ก่อน</strong> (ทำครั้งเดียว โดยบัญชีเจ้าของสคริปต์)
+                <ol class="mb-0 ps-3 mt-1">
+                  <li>เปิดโปรเจกต์ใน Apps Script editor</li>
+                  <li>ตรวจว่า appsscript.json มี scope <code>https:&#47;&#47;www.googleapis.com/auth/drive</code></li>
+                  <li>เลือกฟังก์ชัน <code>authorizeAutomation</code> ด้านบน แล้วกด Run และกดอนุญาต</li>
+                  <li>กลับมาหน้านี้ กด "บันทึกการตั้งค่าสำรอง" แล้วกด "สำรองข้อมูลตอนนี้" เพื่อทดสอบ</li>
+                </ol>
+              </div>
+              <div class="row g-2 mb-3">
+                <div class="col-5"><label class="form-label small fw-bold" for="autoBackupHour">เวลาสำรองอัตโนมัติ (นาฬิกา)</label><input type="number" id="autoBackupHour" class="form-control form-control-sm" min="0" max="23" value="2"></div>
+                <div class="col-7"><label class="form-label small fw-bold" for="autoBackupFolderInput">โฟลเดอร์ Drive (ลิงก์ ไม่บังคับ)</label><input type="text" id="autoBackupFolderInput" class="form-control form-control-sm" maxlength="300" placeholder="ว่างไว้ = สร้างโฟลเดอร์ให้อัตโนมัติ"></div>
+              </div>
+              <button type="button" class="btn btn-outline-secondary w-100 mb-2" id="btnSaveBackupSettings"><i class="fa-solid fa-gear me-1"></i>บันทึกการตั้งค่าสำรอง</button>
               <button type="button" class="btn btn-primary fw-bold" id="btnBackupNow"><i class="fa-solid fa-floppy-disk me-1"></i>สำรองข้อมูลตอนนี้</button>
             </div>
           </div>
@@ -6982,6 +6996,10 @@ function handleSavePositions() {
           ((res && res.members) || []).filter(function(m) { return m.employmentStatus !== 'Resigned'; }).forEach(function(m) {
             $select.append(new Option(m.stgeName + ' · ' + m.team + (m.employeeId ? ' · ' + m.employeeId : ''), JSON.stringify({ stgeName: String(m.stgeName), team: String(m.team || ''), employeeId: String(m.employeeId || '') })));
           });
+          if ($.fn.select2) {
+            if ($select.hasClass('select2-hidden-accessible')) $select.select2('destroy');
+            $select.select2({ theme: 'bootstrap-5', width: '100%', placeholder: '-- พิมพ์ค้นหาชื่อ / ทีม / รหัส --', allowClear: true, language: { noResults: function() { return 'ไม่พบพนักงานที่ตรงกับคำค้น'; } } });
+          }
         });
       }
       loadLeaveTypes(function() { fillLeaveTypeSelect($('#adminLeaveType')); renderLeaveQuotaFields(); });
@@ -7320,6 +7338,10 @@ function handleSavePositions() {
         $('#autoDailyDigest').prop('checked', res.notify.dailyDigest);
         $('#autoDigestHour').val(res.notify.digestHour);
         $('#autoKeepDays').val(res.keepDays);
+        $('#autoBackupHour').val(res.backupHour);
+        $('#autoBackupHourText').text(String(res.backupHour).padStart(2, '0') + ':00');
+        $('#autoBackupFolderInput').val(res.folderUrl || '');
+        $('#autoAuthHelp').toggleClass('d-none', !res.needsAuthorization);
         loadArchiveStatus();
         $('#autoMailQuota').text((res.digestScheduled ? 'สรุปรายวันตั้งเวลาไว้แล้ว · ' : 'สรุปรายวันยังไม่ได้ตั้งเวลา · ') + (res.mailQuota != null ? 'โควตาอีเมลวันนี้เหลือ ' + res.mailQuota + ' ฉบับ' : ''));
       }, 'กำลังโหลดสถานะ...');
@@ -7346,7 +7368,7 @@ function handleSavePositions() {
     }
 
     function saveAutomation() {
-      const settings = { emails: $('#autoEmails').val(), onLeave: $('#autoOnLeave').is(':checked'), onOvertime: $('#autoOnOvertime').is(':checked'), dailyDigest: $('#autoDailyDigest').is(':checked'), digestHour: Number($('#autoDigestHour').val()), keepDays: Number($('#autoKeepDays').val()) };
+      const settings = { emails: $('#autoEmails').val(), onLeave: $('#autoOnLeave').is(':checked'), onOvertime: $('#autoOnOvertime').is(':checked'), dailyDigest: $('#autoDailyDigest').is(':checked'), digestHour: Number($('#autoDigestHour').val()), keepDays: Number($('#autoKeepDays').val()), backupHour: Number($('#autoBackupHour').val()), backupFolder: $('#autoBackupFolderInput').val() };
       callServer('saveAutomationSettings', [settings, currentUser, clientIp], function(res) {
         showModalAlert(res.success ? 'บันทึกแล้ว' : 'บันทึกไม่ได้', res.message, res.success ? 'success' : 'error');
         if (res.success) window.setTimeout(loadAutomationStatus, 600);
@@ -7355,6 +7377,7 @@ function handleSavePositions() {
 
     $(document).ready(function() {
       $('#btnArchiveNow').on('click', archiveNow);
+      $('#btnSaveBackupSettings').on('click', saveAutomation);
       $('#btnReloadMyLeave').on('click', loadMyLeavePage);
       $('#btnSubmitMyLeave').on('click', submitMyLeave);
       $('#empLeaveStart').on('change', function() { if (!$('#empLeaveEnd').val() || $('#empLeaveEnd').val() < this.value) $('#empLeaveEnd').val(this.value); });
