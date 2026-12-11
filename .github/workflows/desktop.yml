@@ -47,7 +47,7 @@ jobs:
           APP_VERSION: ${{ inputs.version || '1.0.0' }}
         run: |
           if [[ -n "$APP_URL" && ! "$APP_URL" =~ ^https://script\.google\.com/ ]]; then echo "app_url must start with https://script.google.com/"; exit 1; fi
-          node -e 'require("fs").writeFileSync("config.json", JSON.stringify({ appUrl: process.env.APP_URL }))'
+          if [[ -n "$APP_URL" ]]; then node -e 'require("fs").writeFileSync("config.json", JSON.stringify({ appUrl: process.env.APP_URL }))'; fi
           npm pkg set version="$APP_VERSION"
       - run: npm install --no-audit --no-fund
       - run: npm run ${{ matrix.script }}
