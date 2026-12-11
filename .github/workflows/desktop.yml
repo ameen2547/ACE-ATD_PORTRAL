@@ -1,0 +1,57 @@
+name: Build desktop app
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: 'Web app URL (https://script.google.com/macros/s/.../exec)'
+        required: true
+      version:
+        description: 'App version'
+        required: false
+        default: '1.0.0'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            script: dist:win
+            name: ACE-Windows
+          - os: macos-latest
+            script: dist:mac
+            name: ACE-Mac
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Write config
+        shell: bash
+        env:
+          APP_URL: ${{ inputs.app_url }}
+          APP_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$APP_URL" =~ ^https://script\.google\.com/ ]]; then echo "app_url must start with https://script.google.com/"; exit 1; fi
+          node -e 'require("fs").writeFileSync("config.json", JSON.stringify({ appUrl: process.env.APP_URL }))'
+          npm pkg set version="$APP_VERSION"
+      - run: npm install --no-audit --no-fund
+      - run: npm run ${{ matrix.script }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+          if-no-files-found: error

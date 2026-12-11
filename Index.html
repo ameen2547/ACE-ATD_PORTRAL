@@ -917,6 +917,9 @@
       <a class="nav-link" data-tab="account-sessions">
         <i class="fa-solid fa-laptop-code"></i> <span>จัดการบัญชี &amp; อุปกรณ์</span>
       </a>
+      <a class="nav-link" id="btnShowDesktopInstallGuide" role="button">
+        <i class="fa-solid fa-desktop"></i> <span>ติดตั้งบน PC / Mac</span>
+      </a>
       <a class="nav-link" id="btnShowMobileInstallGuide" role="button">
         <i class="fa-solid fa-mobile-screen-button"></i> <span>วิธีติดตั้งบนมือถือ</span>
       </a>
@@ -2058,6 +2061,38 @@
     </div>
   </div>
 
+  <div class="modal fade" id="desktopInstallModal" tabindex="-1" aria-labelledby="desktopInstallTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+      <div class="modal-body p-3 p-sm-4">
+        <div class="d-flex align-items-start gap-3 mb-3">
+          <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 text-white" style="width:42px;height:42px;background:var(--lx-brand-grad,#7254cc)"><i class="fa-solid fa-desktop"></i></div>
+          <div class="flex-grow-1"><h5 id="desktopInstallTitle" class="fw-bold mb-1">ติดตั้ง ACE บนคอมพิวเตอร์ (PC / Mac)</h5><div class="small text-muted">เปิดระบบเป็นหน้าต่างแยก มีไอคอนบน Desktop / Dock เหมือนโปรแกรมทั่วไป</div></div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6"><div class="border rounded-3 p-3 h-100">
+            <div class="fw-bold mb-2"><span class="badge bg-dark me-1">วิธีที่ 1</span>ผ่าน Chrome / Edge (แนะนำ)</div>
+            <ol class="small mb-2 ps-3">
+              <li class="mb-1">เปิดลิงก์ระบบด้านล่างใน <b>Google Chrome</b> หรือ <b>Microsoft Edge</b></li>
+              <li class="mb-1"><b>Chrome:</b> กดเมนู ⋮ → <i>แคสต์ บันทึก และแชร์</i> → <b>ติดตั้งหน้าเว็บเป็นแอป</b> (เวอร์ชันเก่า: <i>เครื่องมือเพิ่มเติม → สร้างทางลัด</i> แล้วติ๊ก <b>เปิดเป็นหน้าต่าง</b>)</li>
+              <li class="mb-1"><b>Edge:</b> กดเมนู ⋯ → <i>แอป</i> → <b>ติดตั้งไซต์นี้เป็นแอป</b></li>
+              <li>ไอคอน ACE จะอยู่บน Desktop / Start menu (Windows) หรือ Launchpad / Dock (Mac) อัปเดตตามระบบอัตโนมัติ</li>
+            </ol>
+          </div></div>
+          <div class="col-md-6"><div class="border rounded-3 p-3 h-100">
+            <div class="fw-bold mb-2"><span class="badge bg-dark me-1">วิธีที่ 2</span>ไฟล์ติดตั้งโปรแกรม</div>
+            <div class="small mb-2">Windows (.exe) และ Mac (.dmg) ดาวน์โหลดแล้วดับเบิลคลิกติดตั้ง</div>
+            <a id="desktopDownloadLink" class="btn btn-primary btn-sm d-none" target="_blank" rel="noopener"><i class="fa-solid fa-download me-1"></i>ดาวน์โหลดไฟล์ติดตั้ง</a>
+            <div id="desktopDownloadMissing" class="small text-muted">ผู้ดูแลระบบยังไม่ได้ใส่ลิงก์ดาวน์โหลด</div>
+            <div class="small text-muted mt-2">ครั้งแรกที่เปิด Windows อาจขึ้น "Windows protected your PC" ให้กด <i>More info → Run anyway</i> ส่วน Mac ให้คลิกขวาที่แอป → <i>Open</i></div>
+          </div></div>
+        </div>
+        <label class="form-label small fw-bold mt-3 mb-1" for="desktopAppUrl">ลิงก์ระบบ</label>
+        <div class="input-group input-group-sm"><input id="desktopAppUrl" class="form-control" readonly><button class="btn btn-outline-secondary" type="button" id="btnCopyAppUrl"><i class="fa-regular fa-copy me-1"></i>คัดลอก</button></div>
+      </div>
+    </div></div>
+  </div>
+
   <div class="modal fade" id="mobileInstallNoticeModal" tabindex="-1" aria-labelledby="mobileInstallNoticeTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
       <div class="modal-body p-3 p-sm-4">
@@ -3179,6 +3214,8 @@
         try { localStorage.setItem('ace_mobile_install_notice_dismissed_v1', '1'); } catch (error) {}
       });
       $('#btnShowMobileInstallGuide').on('click', showMobileInstallGuide);
+      $('#btnShowDesktopInstallGuide').on('click', showDesktopInstallGuide);
+      $('#btnCopyAppUrl').on('click', function() { const v = $('#desktopAppUrl').val(); if (navigator.clipboard && v) navigator.clipboard.writeText(v).then(function() { $('#btnCopyAppUrl').html('\x3Ci class="fa-solid fa-check me-1">\x3C/i>คัดลอกแล้ว'); }); });
       $('#importNameMismatchModal').on('click', '.btn-mismatch-use-candidate', function() {
         const index = Number($(this).data('idx'));
         const candidate = JSON.parse(decodeURIComponent($(this).attr('data-candidate')));
@@ -3546,6 +3583,16 @@
       const loadingEl = document.getElementById('loadingModal');
       if (loadingEl && loadingEl.classList.contains('show')) $(loadingEl).one('hidden.bs.modal', showNotice);
       else showNotice();
+    }
+
+    function showDesktopInstallGuide() {
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('desktopInstallModal')).show();
+      google.script.run.withSuccessHandler(function(info) {
+        info = info || {};
+        $('#desktopAppUrl').val(info.appUrl || '');
+        $('#desktopDownloadLink').toggleClass('d-none', !info.downloadUrl).attr('href', info.downloadUrl || '#');
+        $('#desktopDownloadMissing').toggleClass('d-none', !!info.downloadUrl);
+      }).withFailureHandler(function() {}).getDesktopInstallInfo();
     }
 
     function showMobileInstallGuide() {

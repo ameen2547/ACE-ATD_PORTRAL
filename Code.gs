@@ -255,6 +255,15 @@ function doGet(e) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
 }
 
+// Public: web-app URL and optional desktop-installer download link for the install guide.
+function getDesktopInstallInfo() {
+  let url = '';
+  try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
+  let download = '';
+  try { download = PropertiesService.getScriptProperties().getProperty('DESKTOP_DOWNLOAD_URL') || ''; } catch (e) {}
+  return { appUrl: url, downloadUrl: /^https:\/\//.test(download) ? download : '' };
+}
+
 // Public clock endpoint: returns only server time and its display timezone.
 function getServerClockTime() {
   const now = new Date();

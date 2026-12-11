@@ -1,0 +1,27 @@
+{
+  "name": "ace-content-portal",
+  "productName": "ACE Content Portal",
+  "version": "1.0.0",
+  "description": "ACE Content Portal desktop app (opens the Apps Script web app in its own window)",
+  "main": "main.js",
+  "private": true,
+  "author": "ACE",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --universal --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.ace.contentportal",
+    "productName": "ACE Content Portal",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "config.json", "build/icon.png"],
+    "win": { "icon": "build/icon.png", "artifactName": "ACE-Content-Portal-Setup-${version}.exe" },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "ACE Content Portal" },
+    "mac": { "icon": "build/icon.png", "category": "public.app-category.business", "identity": null, "artifactName": "ACE-Content-Portal-${version}.dmg" }
+  }
+}
