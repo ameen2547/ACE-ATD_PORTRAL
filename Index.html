@@ -5224,6 +5224,28 @@ function handleAddMemberToTeam(e) {
     .addNewMemberToTeam(memberObj, currentUser, clientIp);
 }
 
+    let adminUsersCache = [];
+    let editingAdminUsername = '';
+    function setAdminModalMode(editing) {
+      $('#addAdminModal .modal-header-title').text(editing ? 'แก้ไขบัญชีผู้ดูแลระบบ' : 'เพิ่มผู้ดูแลระบบใหม่');
+      $('#newAdminUsername').prop('readonly', editing);
+      $('#newAdminPassword, #confirmAdminPassword').prop('required', !editing).val('');
+      $('#newAdminPassword').attr('placeholder', editing ? 'เว้นว่างถ้าไม่เปลี่ยนรหัสผ่าน' : '');
+      $('#newAdminRole').prop('disabled', editing);
+    }
+    function openEditAdmin(username) {
+      const u = adminUsersCache.filter(function(x) { return String(x.username) === username; })[0];
+      if (!u) return;
+      editingAdminUsername = username;
+      setAdminModalMode(true);
+      $('#newAdminUsername').val(u.username);
+      $('#newAdminName').val(u.name || '');
+      $('#newAdminTikTokId').val(u.idTikTok || '');
+      $('#newAdminRole').val(u.role === 'Super Admin' ? 'Super Admin' : 'Admin');
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('addAdminModal')).show();
+    }
+    $(document).on('hidden.bs.modal', '#addAdminModal', function() { if (editingAdminUsername) { editingAdminUsername = ''; setAdminModalMode(false); $('#formAddAdmin')[0].reset(); } });
+
     function loadAdminUsers() {
       google.script.run
         .withSuccessHandler(function(res) {
@@ -5245,12 +5267,14 @@ function handleAddMemberToTeam(e) {
                   '\x3Ctd>\x3Cspan class="badge ' + badgeClass + '">' + escapeHtml(u.role) + '\x3C/span>\x3C/td>' +
                   '\x3Ctd>\x3Csmall>' + escapeHtml(u.idTikTok || '-') + '\x3C/small>\x3C/td>' +
                   '\x3Ctd>\x3Csmall>' + escapeHtml(u.createdAt) + '\x3C/small>\x3C/td>' +
-                  '\x3Ctd>\x3Cbutton class="btn btn-sm btn-outline-danger btn-del-admin" data-username="' + escapeHtml(u.username) + '">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/td>' +
+                  '\x3Ctd class="text-nowrap">\x3Cbutton class="btn btn-sm btn-outline-secondary btn-edit-admin me-1" title="แก้ไข" data-username="' + escapeHtml(u.username) + '">\x3Ci class="fa-solid fa-pen">\x3C/i>\x3C/button>\x3Cbutton class="btn btn-sm btn-outline-danger btn-del-admin" title="ลบ" data-username="' + escapeHtml(u.username) + '">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/td>' +
                 '\x3C/tr>'
               );
             });
 
+            adminUsersCache = res.users;
             $('.btn-del-admin').on('click', function() { deleteAdminUser($(this).data('username')); });
+            $('.btn-edit-admin').on('click', function() { openEditAdmin(String($(this).data('username'))); });
           }
         })
         .manageAdminUsers('GET_ALL', null, currentUser, clientIp);
@@ -5258,6 +5282,20 @@ function handleAddMemberToTeam(e) {
 
     function handleCreateAdmin(e) {
       e.preventDefault();
+      if (editingAdminUsername) {
+        const pw = $('#newAdminPassword').val();
+        if (pw && !updatePasswordCheck('#newAdminPassword', '#confirmAdminPassword', '#adminPasswordCheck', false)) {
+          showModalAlert('ตรวจสอบรหัสผ่าน', 'รหัสผ่านใหม่ต้องมี 5–8 ตัวอักษรและยืนยันให้ตรงกัน', 'warning');
+          return;
+        }
+        showModalLoading('กำลังบันทึก...');
+        google.script.run.withSuccessHandler(function(res) {
+          hideModalLoading();
+          if (res.success) { $('#addAdminModal').modal('hide'); showModalAlert('สำเร็จ', res.message, 'success'); loadAdminUsers(); }
+          else showModalAlert('ข้อผิดพลาด', res.message, 'error');
+        }).manageAdminUsers('UPDATE', { username: editingAdminUsername, password: pw, name: $('#newAdminName').val(), idTikTok: $('#newAdminTikTokId').val() }, currentUser, clientIp);
+        return;
+      }
       if (!updatePasswordCheck('#newAdminPassword', '#confirmAdminPassword', '#adminPasswordCheck', false)) {
         showModalAlert('ตรวจสอบรหัสผ่าน', 'กรุณากำหนดรหัสผ่าน 5–8 ตัวอักษรและยืนยันให้ตรงกัน', 'warning');
         return;

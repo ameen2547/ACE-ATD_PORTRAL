@@ -2445,6 +2445,28 @@ function manageAdminUsers(action, userData, currentUserInfo, clientIp) {
       return { success: false, message: 'ไม่พบบัญชีแอดมิน' };
     }
 
+    if (action === 'UPDATE') {
+      const target = String(userData && userData.username || '').trim();
+      const newPassword = String(userData && userData.password || '');
+      if (newPassword && !isValidPasswordLength_(newPassword)) return { success: false, message: 'Password ต้องมี 5–8 ตัวอักษร (เว้นว่างถ้าไม่เปลี่ยน)' };
+      const newName = String(userData && userData.name || '').trim();
+      if (!newName) return { success: false, message: 'กรุณากรอกชื่อแสดงผล' };
+      for (let i = 1; i < data.length; i++) {
+        if (String(data[i][0]).trim().toLowerCase() === target.toLowerCase()) {
+          const row = i + 1;
+          sheet.getRange(row, 3).setValue(safeImportCellText_(newName.slice(0, 150)));
+          sheet.getRange(row, 6).setValue(safeImportCellText_(String(userData.idTikTok || '').trim().slice(0, 100)));
+          if (newPassword) {
+            sheet.getRange(row, 2).setValue(newPassword);
+            if (String(data[i][0]).trim() !== authUser.username) revokeUserSessions_('Admin', String(data[i][0]).trim());
+          }
+          logSystemAction_('Super Admin', authUser.name, 'UPDATE_ADMIN', clientIp, 'แก้ไขบัญชีแอดมิน: ' + target + (newPassword ? ' (เปลี่ยนรหัสผ่าน)' : ''));
+          return { success: true, message: 'บันทึกการแก้ไขบัญชี ' + target + ' แล้ว' };
+        }
+      }
+      return { success: false, message: 'ไม่พบบัญชีแอดมิน' };
+    }
+
     if (action === 'DELETE') {
       for (let i = 1; i < data.length; i++) {
         if (String(data[i][0]) === String(userData && userData.username)) {
