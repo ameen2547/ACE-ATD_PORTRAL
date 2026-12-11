@@ -884,6 +884,9 @@
         <a class="nav-link" data-tab="admin-exceptions">
           <i class="fa-solid fa-user-clock"></i> <span>ขาดงาน / ออกก่อนเวลา</span>
         </a>
+        <a class="nav-link" data-tab="admin-workdays">
+          <i class="fa-solid fa-calendar-check"></i> <span>คำนวณวันทำงาน</span>
+        </a>
         <a class="nav-link" data-tab="admin-leave">
           <i class="fa-solid fa-umbrella-beach"></i> <span>วันลา &amp; วันหยุด</span> <span class="badge bg-danger ms-1 d-none" id="navLeavePendingBadge">0</span>
         </a>
@@ -911,6 +914,9 @@
           <i class="fa-solid fa-cloud-arrow-up"></i> <span>สำรองข้อมูล &amp; แจ้งเตือน</span>
         </a>
       </div>
+      <a class="nav-link" data-tab="account-sessions">
+        <i class="fa-solid fa-laptop-code"></i> <span>จัดการบัญชี &amp; อุปกรณ์</span>
+      </a>
       <a class="nav-link" id="btnShowMobileInstallGuide" role="button">
         <i class="fa-solid fa-mobile-screen-button"></i> <span>วิธีติดตั้งบนมือถือ</span>
       </a>
@@ -1631,6 +1637,42 @@
           </div>
           <div class="alert alert-light border small mb-3" id="excInfo">เลือกเดือนแล้วกด "แสดง" ระบบตัดสินเฉพาะวันที่มีข้อมูลสแกนนำเข้าแล้ว วันทำงานตั้งได้ที่หน้า "ตั้งค่ากะเวลา" (ทีม) หรือหน้าแก้ไขพนักงาน (รายคน)</div>
           <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>Stage Name</th><th>ทีม</th><th class="text-center">วันทำงาน</th><th class="text-center">มาทำงาน</th><th class="text-center text-danger">ขาด</th><th class="text-center text-warning">สาย</th><th class="text-center">ออกก่อน</th><th class="text-center">ไม่มีเวลาออก</th><th class="text-center">ลา</th><th></th></tr></thead><tbody id="excTableBody"><tr><td colspan="10" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ADMIN: WORKING-DAY CALCULATION -->
+      <section id="view-admin-workdays" class="d-none">
+        <div class="card card-custom p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-calendar-check text-primary me-2"></i>คำนวณวันทำงาน</h5>
+            <div class="d-flex flex-wrap gap-2 align-items-end">
+              <div><label class="form-label small fw-bold mb-0" for="wdMonth">เดือน</label><input type="month" id="wdMonth" class="form-control form-control-sm"></div>
+              <div><label class="form-label small fw-bold mb-0" for="wdTeam">ทีม</label><select id="wdTeam" class="form-select form-select-sm"><option value="ALL">ทุกทีม</option></select></div>
+              <div><label class="form-label small fw-bold mb-0" for="wdSearch">ค้นหา</label><input type="search" id="wdSearch" class="form-control form-control-sm" placeholder="ชื่อ / รหัส"></div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnLoadWorkdays"><i class="fa-solid fa-calculator me-1"></i>คำนวณ</button>
+              <button type="button" class="btn btn-success btn-sm" id="btnSaveWorkdays" disabled><i class="fa-solid fa-floppy-disk me-1"></i>บันทึก <span id="wdDirtyCount"></span></button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnExportWorkdays"><i class="fa-solid fa-file-excel me-1"></i>Excel</button>
+            </div>
+          </div>
+          <div class="alert alert-light border small mb-3" id="wdInfo">ระบบคำนวณ "วันมาทำงาน" จากข้อมูลสแกนนิ้วให้อัตโนมัติ ถ้าต้องการใช้ตัวเลขอื่น ให้พิมพ์ในช่อง "กรอกเอง" แล้วกดบันทึก (เว้นว่าง = ใช้ค่าที่ระบบคำนวณ) ค่าที่กรอกจะถูกใช้ในไฟล์สรุปทำเงินเดือนด้วย</div>
+          <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>พนักงาน</th><th>ทีม</th><th class="text-center">ตามตาราง</th><th class="text-center">มาทำงาน</th><th class="text-center">ลา</th><th class="text-center">ขาด</th><th class="text-center">วันหยุด</th><th class="text-center" style="width:110px">กรอกเอง (วัน)</th><th style="min-width:160px">หมายเหตุ</th><th class="text-center">ใช้คำนวณ</th></tr></thead><tbody id="wdTableBody"><tr><td colspan="10" class="text-center text-muted">เลือกเดือนแล้วกด "คำนวณ"</td></tr></tbody><tfoot id="wdTableFoot"></tfoot></table></div>
+        </div>
+      </section>
+
+      <!-- ACCOUNT: SESSIONS & DEVICES -->
+      <section id="view-account-sessions" class="d-none">
+        <div class="card card-custom p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-laptop-code text-primary me-2"></i>จัดการบัญชี &amp; อุปกรณ์ที่เข้าสู่ระบบ</h5>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <select id="sessScope" class="form-select form-select-sm d-none" style="width:auto"><option value="MINE">เฉพาะบัญชีของฉัน</option><option value="ALL">ทุกบัญชี (Super Admin)</option></select>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnReloadSessions"><i class="fa-solid fa-rotate me-1"></i>โหลดใหม่</button>
+              <button type="button" class="btn btn-outline-danger btn-sm" id="btnSignOutOthers"><i class="fa-solid fa-right-from-bracket me-1"></i>ออกจากระบบอุปกรณ์อื่นทั้งหมด</button>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-3 border rounded-3 p-3 mb-3" id="sessAccountBox"></div>
+          <p class="small text-muted mb-2">อุปกรณ์ที่เข้าสู่ระบบในช่วง 30 วันล่าสุด หากพบอุปกรณ์ที่ไม่รู้จัก ให้กด "ออกจากระบบ" แล้วเปลี่ยนรหัสผ่าน (การเข้าสู่ระบบแต่ละครั้งใช้ได้สูงสุด 6 ชั่วโมง)</p>
+          <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>อุปกรณ์</th><th id="sessAccountCol" class="d-none">บัญชี</th><th>IP</th><th>เข้าสู่ระบบเมื่อ</th><th>ใช้งานล่าสุด</th><th>สถานะ</th><th class="text-center"></th></tr></thead><tbody id="sessTableBody"><tr><td colspan="7" class="text-center text-muted">กำลังโหลด...</td></tr></tbody></table></div>
         </div>
       </section>
 
@@ -2355,7 +2397,7 @@
         const realRun = google.script.run;
         const READ_TTL_MS = 90000;
         const READ_METHODS = {
-          getHistoricalAnalyticsData: 1, getComprehensiveSummaries: 1, getShiftSettings: 1, getImportShiftThresholds: 1,
+          getHistoricalAnalyticsData: 1, getWorkdayCalc: 1, getComprehensiveSummaries: 1, getShiftSettings: 1, getImportShiftThresholds: 1,
           getOvertimeLogs: 1, getMyOvertimeLogs: 1, getOvertimeTeamOptions: 1, getPositionsList: 1,
           getEmployeeAttendance: 1, getMemberProfileDetails: 1, getLeaveOptions: 1, getHolidays: 1,
           getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1,
@@ -3588,6 +3630,7 @@
     }
 
     function setupUserProfileUI() {
+      registerThisDevice();
       $('#sidebar').removeClass('d-none');
       $('#btnToggleSidebar').removeClass('d-none');
       $('body').addClass('mobile-nav-visible');
@@ -5815,6 +5858,12 @@ function handleAddMemberToTeam(e) {
       } else if (tabName === 'admin-leave') {
         showView('view-admin-leave');
         initAdminLeavePage();
+      } else if (tabName === 'admin-workdays') {
+        showView('view-admin-workdays');
+        initWorkdaysPage();
+      } else if (tabName === 'account-sessions') {
+        showView('view-account-sessions');
+        loadAccountSessions();
       } else if (tabName === 'super-automation') {
         showView('view-super-automation');
         loadAutomationStatus();
@@ -5822,7 +5871,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation').addClass('d-none');
+      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-admin-workdays, #view-account-sessions').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -7373,6 +7422,131 @@ function handleSavePositions() {
       }, 'กำลังบันทึก...');
     }
 
+    /* ---------- Admin: working-day calculation ---------- */
+    let workdayCache = null;
+    const workdayDirty = {};
+    const WD_BADGE = ' \x3Cspan class="badge bg-primary-subtle text-primary-emphasis">กรอกเอง\x3C/span>';
+    function initWorkdaysPage() {
+      if (!$('#wdMonth').val()) { $('#wdMonth').val(currentMonthValue()); fillTeamSelects(['#wdTeam']); }
+      loadWorkdays();
+    }
+    function workdayRowKey(r) { return (r.employeeId || '') + '|' + r.stgeName + '|' + r.team; }
+    function loadWorkdays() {
+      if (Object.keys(workdayDirty).length && !window.confirm('มีค่าที่ยังไม่ได้บันทึก ต้องการคำนวณใหม่และทิ้งค่าที่แก้ไว้หรือไม่?')) return;
+      Object.keys(workdayDirty).forEach(function(k) { delete workdayDirty[k]; });
+      callServer('getWorkdayCalc', [$('#wdMonth').val(), $('#wdTeam').val(), currentUser], function(res) {
+        workdayCache = res && res.success ? res : null;
+        if (!workdayCache) { $('#wdTableBody').html('\x3Ctr>\x3Ctd colspan="10" class="text-center text-muted">' + escapeHtml((res && res.message) || 'คำนวณไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        $('#wdInfo').text('ข้อมูลสแกนถึงวันที่ ' + (res.judgeUntil || '-') + ' · วันหลังจากนี้ยังไม่นับ · พิมพ์ในช่อง "กรอกเอง" เพื่อใช้ตัวเลขของคุณแทน (เว้นว่าง = ใช้ค่าที่ระบบคำนวณ) แล้วกดบันทึก ค่าที่กรอกจะใช้ในไฟล์สรุปทำเงินเดือนด้วย');
+        renderWorkdays();
+      }, 'กำลังคำนวณวันทำงาน...');
+    }
+    function renderWorkdays() {
+      const $body = $('#wdTableBody').empty();
+      updateWorkdayDirty();
+      if (!workdayCache) return;
+      const q = String($('#wdSearch').val() || '').trim().toLowerCase();
+      const rows = workdayCache.rows.slice().sort(function(a, b) { return a.team.localeCompare(b.team) || a.stgeName.localeCompare(b.stgeName); })
+        .filter(function(r) { return !q || (r.stgeName + ' ' + (r.fullName || '') + ' ' + (r.employeeId || '')).toLowerCase().indexOf(q) >= 0; });
+      if (!rows.length) { $body.append('\x3Ctr>\x3Ctd colspan="10" class="text-center text-muted">ไม่พบพนักงาน\x3C/td>\x3C/tr>'); $('#wdTableFoot').empty(); return; }
+      let total = 0;
+      rows.forEach(function(r) {
+        const key = workdayRowKey(r);
+        const d = workdayDirty[key];
+        const val = d ? d.days : (r.overrideDays == null ? '' : r.overrideDays);
+        const note = d ? d.note : (r.overrideNote || '');
+        const finalDays = val === '' ? r.calculatedDays : Number(val);
+        total += Number(finalDays) || 0;
+        const by = r.overrideBy ? '\x3Cdiv class="small text-muted">แก้โดย ' + escapeHtml(r.overrideBy) + ' ' + escapeHtml(r.overrideAt) + '\x3C/div>' : '';
+        $body.append('\x3Ctr data-key="' + escapeHtml(key) + '">\x3Ctd>\x3Cstrong>' + escapeHtml(r.stgeName) + '\x3C/strong>\x3Cdiv class="small text-muted">' + escapeHtml(r.employeeId || '') + '\x3C/div>\x3C/td>\x3Ctd>' + escapeHtml(r.team) + '\x3C/td>\x3Ctd class="text-center">' + r.scheduledDays + '\x3C/td>\x3Ctd class="text-center">' + r.calculatedDays + '\x3C/td>\x3Ctd class="text-center">' + r.leaveDays + '\x3C/td>\x3Ctd class="text-center text-danger">' + r.absentDays + '\x3C/td>\x3Ctd class="text-center">' + r.holidayDays + '\x3C/td>' +
+          '\x3Ctd>\x3Cinput type="number" class="form-control form-control-sm text-center wd-days' + (d ? ' border-warning' : '') + '" min="0" max="31" step="0.5" placeholder="' + r.calculatedDays + '" value="' + escapeHtml(String(val)) + '">\x3C/td>' +
+          '\x3Ctd>\x3Cinput type="text" class="form-control form-control-sm wd-note" maxlength="200" placeholder="เหตุผล (ถ้ามี)" value="' + escapeHtml(note) + '">' + by + '\x3C/td>' +
+          '\x3Ctd class="text-center fw-bold wd-final">' + finalDays + (val !== '' ? WD_BADGE : '') + '\x3C/td>\x3C/tr>');
+      });
+      $('#wdTableFoot').html('\x3Ctr>\x3Cth colspan="9" class="text-end">รวมวันทำงานที่ใช้คำนวณ (' + rows.length + ' คน)\x3C/th>\x3Cth class="text-center">' + total + '\x3C/th>\x3C/tr>');
+    }
+    function updateWorkdayDirty() {
+      const n = Object.keys(workdayDirty).length;
+      $('#wdDirtyCount').text(n ? '(' + n + ')' : '');
+      $('#btnSaveWorkdays').prop('disabled', !n);
+    }
+    function onWorkdayInput() {
+      const $tr = $(this).closest('tr');
+      const key = String($tr.data('key'));
+      const r = workdayCache && workdayCache.rows.filter(function(x) { return workdayRowKey(x) === key; })[0];
+      if (!r) return;
+      const days = String($tr.find('.wd-days').val()).trim();
+      const note = String($tr.find('.wd-note').val());
+      const orig = r.overrideDays == null ? '' : String(r.overrideDays);
+      if (days === orig && note === (r.overrideNote || '')) delete workdayDirty[key];
+      else workdayDirty[key] = { employeeId: r.employeeId || '', stgeName: r.stgeName, team: r.team, days: days, note: note };
+      $tr.find('.wd-days').toggleClass('border-warning', !!workdayDirty[key]);
+      $tr.find('.wd-final').html((days === '' ? r.calculatedDays : Number(days)) + (days !== '' ? WD_BADGE : ''));
+      updateWorkdayDirty();
+    }
+    function saveWorkdays() {
+      const entries = Object.keys(workdayDirty).map(function(k) { return workdayDirty[k]; });
+      if (!entries.length) return;
+      const bad = entries.filter(function(e) { return e.days !== '' && (isNaN(Number(e.days)) || Number(e.days) < 0 || Number(e.days) > 31); });
+      if (bad.length) return showModalAlert('ตรวจสอบตัวเลข', 'จำนวนวันต้องอยู่ระหว่าง 0–31: ' + bad.map(function(e) { return e.stgeName; }).join(', '), 'warning');
+      callServer('saveWorkdayOverrides', [$('#wdMonth').val(), entries, currentUser, clientIp], function(res) {
+        if (res && res.success) { Object.keys(workdayDirty).forEach(function(k) { delete workdayDirty[k]; }); loadWorkdays(); }
+        showModalAlert(res && res.success ? 'บันทึกแล้ว' : 'บันทึกไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', res && res.success ? 'success' : 'error');
+      }, 'กำลังบันทึกวันทำงาน...');
+    }
+    function exportWorkdays() {
+      if (!workdayCache || typeof XLSX === 'undefined') return showModalAlert('ยังไม่มีข้อมูล', 'กด "คำนวณ" ก่อน แล้วจึง Export', 'warning');
+      const rows = [['รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ทีม', 'วันทำงานตามตาราง', 'มาทำงาน (ระบบคำนวณ)', 'ลา', 'ขาด', 'วันหยุด', 'กรอกเอง', 'หมายเหตุ', 'วันทำงานที่ใช้คำนวณ', 'แก้โดย']];
+      workdayCache.rows.forEach(function(r) { rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.scheduledDays, r.calculatedDays, r.leaveDays, r.absentDays, r.holidayDays, r.overrideDays == null ? '' : r.overrideDays, r.overrideNote || '', r.finalDays, r.overrideBy || '']); });
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), 'วันทำงาน');
+      XLSX.writeFile(book, 'ACE_Workdays_' + $('#wdMonth').val() + '.xlsx');
+    }
+
+    /* ---------- Account: sessions & devices ---------- */
+    function describeDevice() {
+      const ua = navigator.userAgent || '';
+      const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'อุปกรณ์อื่น';
+      const br = /Edg\x2F/.test(ua) ? 'Edge' : /OPR\x2F/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Line\x2F/.test(ua) ? 'LINE' : /CriOS|Chrome\x2F/.test(ua) ? 'Chrome' : /FxiOS|Firefox\x2F/.test(ua) ? 'Firefox' : /Safari\x2F/.test(ua) ? 'Safari' : 'เบราว์เซอร์';
+      return br + ' บน ' + os;
+    }
+    function registerThisDevice() {
+      if (!currentUser || !currentUser.sessionId || currentUser._deviceSent === currentUser.sessionId) return;
+      currentUser._deviceSent = currentUser.sessionId;
+      google.script.run.withFailureHandler(function() {}).registerSessionDevice(currentUser, describeDevice());
+    }
+    function deviceIcon(device) {
+      return /iPhone|Android/.test(device) ? 'fa-mobile-screen' : /iPad/.test(device) ? 'fa-tablet-screen-button' : 'fa-laptop';
+    }
+    function loadAccountSessions() {
+      if (!currentUser) return;
+      const isSuper = currentUser.userType === 'Admin' && currentUser.role === 'Super Admin';
+      $('#sessScope').toggleClass('d-none', !isSuper);
+      const scope = isSuper ? $('#sessScope').val() : 'MINE';
+      const who = currentUser.userType === 'Employee' ? currentUser.stgeName + ' · ทีม ' + currentUser.team : (currentUser.name || currentUser.username) + ' · ' + currentUser.role;
+      $('#sessAccountBox').html('\x3Cdiv class="rounded-circle d-flex align-items-center justify-content-center text-white flex-shrink-0" style="width:44px;height:44px;background:var(--lx-brand-grad,#7254cc)">\x3Ci class="fa-solid fa-user">\x3C/i>\x3C/div>\x3Cdiv class="flex-grow-1">\x3Cdiv class="fw-bold">' + escapeHtml(who) + '\x3C/div>\x3Cdiv class="small text-muted">อุปกรณ์นี้: ' + escapeHtml(describeDevice()) + '\x3C/div>\x3C/div>');
+      google.script.run.withSuccessHandler(function(res) {
+        const $body = $('#sessTableBody').empty();
+        $('#sessAccountCol').toggleClass('d-none', !(res && res.all));
+        if (!res || !res.success) { $body.append('\x3Ctr>\x3Ctd colspan="7" class="text-center text-muted">' + escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        if (!res.sessions.length) { $body.append('\x3Ctr>\x3Ctd colspan="7" class="text-center text-muted">ยังไม่มีประวัติ (เริ่มบันทึกตั้งแต่เข้าสู่ระบบครั้งถัดไปหลังอัปเดต)\x3C/td>\x3C/tr>'); return; }
+        res.sessions.forEach(function(x) {
+          const device = x.device || 'ไม่ทราบอุปกรณ์';
+          const badge = x.current ? '\x3Cspan class="badge bg-success">อุปกรณ์นี้\x3C/span>' : x.status === 'Active' ? '\x3Cspan class="badge bg-primary">ใช้งานอยู่\x3C/span>' : x.status === 'Expired' ? '\x3Cspan class="badge bg-secondary">หมดอายุ\x3C/span>' : '\x3Cspan class="badge bg-light text-dark border">ออกจากระบบแล้ว\x3C/span>';
+          const action = x.status === 'Active' && !x.current ? '\x3Cbutton class="btn btn-sm btn-outline-danger btn-sess-out" data-id="' + escapeHtml(x.sessionId) + '">ออกจากระบบ\x3C/button>' : '';
+          $body.append('\x3Ctr>\x3Ctd>\x3Ci class="fa-solid ' + deviceIcon(device) + ' text-muted me-2">\x3C/i>' + escapeHtml(device) + '\x3C/td>' + (res.all ? '\x3Ctd>' + escapeHtml(x.name || x.username) + '\x3Cdiv class="small text-muted">' + escapeHtml(x.userType + (x.role ? ' · ' + x.role : '')) + '\x3C/div>\x3C/td>' : '') + '\x3Ctd class="small">' + escapeHtml(x.ip || '-') + '\x3C/td>\x3Ctd class="small text-nowrap">' + escapeHtml(x.signedInAt) + '\x3C/td>\x3Ctd class="small text-nowrap">' + escapeHtml(x.lastActiveAt) + '\x3C/td>\x3Ctd>' + badge + '\x3C/td>\x3Ctd class="text-center">' + action + '\x3C/td>\x3C/tr>');
+        });
+      }).withFailureHandler(function() { $('#sessTableBody').html('\x3Ctr>\x3Ctd colspan="7" class="text-center text-muted">โหลดไม่สำเร็จ\x3C/td>\x3C/tr>'); }).listAccountSessions(currentUser, scope);
+    }
+    function signOutSession(id) {
+      showModalConfirm('ออกจากระบบอุปกรณ์?', id === 'OTHERS' ? 'อุปกรณ์อื่นทั้งหมดของบัญชีนี้จะต้องเข้าสู่ระบบใหม่' : 'อุปกรณ์นี้จะต้องเข้าสู่ระบบใหม่', function() {
+        google.script.run.withSuccessHandler(function(res) {
+          showModalAlert(res && res.success ? 'เรียบร้อย' : 'ทำรายการไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', res && res.success ? 'success' : 'error');
+          loadAccountSessions();
+        }).signOutAccountSession(currentUser, id, clientIp);
+      });
+    }
+
     /* ---------- Admin: attendance exceptions ---------- */
     function initExceptionsPage() {
       if (!$('#excMonth').val()) {
@@ -7410,15 +7584,15 @@ function handleSavePositions() {
     function exportPayrollSummary() {
       if (typeof XLSX === 'undefined') { showModalAlert('ยังโหลดไม่เสร็จ', 'กรุณารอสักครู่แล้วลองใหม่', 'warning'); return; }
       const month = $('#excMonth').val() || currentMonthValue();
-      callServer('getAttendanceExceptions', [month, $('#excTeam').val() || 'ALL', currentUser], function(res) {
+      callServer('getWorkdayCalc', [month, $('#excTeam').val() || 'ALL', currentUser], function(res) {
         if (!res || !res.success) { showModalAlert('สร้างสรุปไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', 'error'); return; }
         const leaveTypes = [['SICK', 'ลาป่วย'], ['PERSONAL', 'ลากิจ'], ['VACATION', 'ลาพักร้อน'], ['OTHER', 'ลาอื่น ๆ']];
-        const header = ['รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ทีม', 'ตำแหน่ง', 'วันทำงานตามตาราง', 'มาทำงาน (วัน)', 'ขาด (วัน)', 'มาสาย (ครั้ง)', 'สายรวม (นาที)', 'ออกก่อน (ครั้ง)', 'ออกก่อนรวม (นาที)', 'ไม่มีเวลาออก (ครั้ง)']
+        const header = ['รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ทีม', 'ตำแหน่ง', 'วันทำงานตามตาราง', 'มาทำงาน (วัน)', 'วันทำงานที่ใช้คำนวณ (กรอกเอง/ระบบ)', 'ขาด (วัน)', 'มาสาย (ครั้ง)', 'สายรวม (นาที)', 'ออกก่อน (ครั้ง)', 'ออกก่อนรวม (นาที)', 'ไม่มีเวลาออก (ครั้ง)']
           .concat(leaveTypes.map(function(t) { return t[1] + ' (วัน)'; })).concat(['ลารวม (วัน)', 'วันหยุด (วัน)', 'ชั่วโมงทำงานรวม', 'OT อนุมัติ (ชม.)']);
         const rows = [header];
         res.rows.slice().sort(function(a, b) { return a.team.localeCompare(b.team) || a.stgeName.localeCompare(b.stgeName); }).forEach(function(r) {
           const byType = r.leaveByType || {};
-          rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.role || '', r.scheduledDays, r.presentDays, r.absentDays, r.lateDays, r.lateMinutes || 0, r.earlyDays, r.earlyMinutes || 0, r.missingOutDays]
+          rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.role || '', r.scheduledDays, r.presentDays, r.finalDays, r.absentDays, r.lateDays, r.lateMinutes || 0, r.earlyDays, r.earlyMinutes || 0, r.missingOutDays]
             .concat(leaveTypes.map(function(t) { return byType[t[0]] || 0; })).concat([r.leaveDays, r.holidayDays, r.workHours || 0, r.otHours || 0]));
         });
         const note = [['สรุปเงินเดือน ACE - Work Attendance เดือน ' + month], ['ข้อมูลสแกนถึงวันที่ ' + (res.judgeUntil || '-') + ' · วันหลังจากนี้ยังไม่นับ'], ['สร้างเมื่อ ' + new Date().toLocaleString('th-TH')]];
@@ -7593,6 +7767,15 @@ function handleSavePositions() {
       $(document).on('click', '.exc-row', function() { $('.exc-detail[data-index="' + $(this).data('index') + '"]').toggleClass('d-none'); });
       $('#newMemberUseTeamDays').on('change', function() { $('#newMemberWorkDays').toggleClass('d-none', this.checked); });
       $('#btnLoadLeaves').on('click', loadAdminLeaves);
+      $('#btnLoadWorkdays').on('click', loadWorkdays);
+      $('#btnSaveWorkdays').on('click', saveWorkdays);
+      $('#btnExportWorkdays').on('click', exportWorkdays);
+      $('#wdSearch').on('input', renderWorkdays);
+      $('#wdTableBody').on('input', '.wd-days, .wd-note', onWorkdayInput);
+      $('#btnReloadSessions').on('click', loadAccountSessions);
+      $('#sessScope').on('change', loadAccountSessions);
+      $('#btnSignOutOthers').on('click', function() { signOutSession('OTHERS'); });
+      $('#sessTableBody').on('click', '.btn-sess-out', function() { signOutSession(String($(this).data('id'))); });
       $('#btnLeavesPdf').on('click', exportLeavesPdf);
       $('#btnLeavesExcel').on('click', exportLeavesExcel);
       $('#leaveFilterStatus, #leaveFilterTeam, #leaveFilterMonth').on('change', loadAdminLeaves);

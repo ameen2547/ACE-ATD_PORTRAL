@@ -46,9 +46,11 @@ function isValidPasswordLength_(password) {
   return length >= 5 && length <= 8;
 }
 
-function createAuthSession_(user) {
+function createAuthSession_(user, clientIp) {
   const token = Utilities.getUuid() + Utilities.getUuid();
+  const sessionId = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
   const session = {
+    sessionId: sessionId,
     userType: user.userType,
     username: user.username || user.stgeName || user.name,
     name: user.name || user.stgeName || user.username,
@@ -59,8 +61,139 @@ function createAuthSession_(user) {
     issuedAt: Date.now()
   };
   CacheService.getScriptCache().put('AUTH_SESSION_' + token, JSON.stringify(session), 21600);
+  registerAuthSession_(session, clientIp);
   user.sessionToken = token;
+  user.sessionId = sessionId;
   return user;
+}
+
+/* ---------- Account sessions / devices ---------- */
+const SESSION_SHEET_ = 'Auth_Sessions';
+const SESSION_HEADERS_ = ['SessionId', 'UserType', 'Username', 'Name', 'Role', 'Device', 'IP', 'SignedInAt', 'Status', 'EndedAt'];
+
+function sessionSheet_() {
+  return ensureSheetWithHeaders_(getDatabase(), SESSION_SHEET_, SESSION_HEADERS_);
+}
+
+// Writes straight to the sheet (no data-version bump: sessions do not affect reports).
+function registerAuthSession_(session, clientIp) {
+  try {
+    const sheet = sessionSheet_();
+    sheet.appendRow([session.sessionId, session.userType, String(session.username || ''), String(session.name || ''), String(session.role || ''), '', String(clientIp || '').slice(0, 60), new Date(), 'Active', '']);
+    if (sheet.getLastRow() > 3000) sheet.deleteRows(2, 500);
+  } catch (e) {}
+}
+
+function sessionRowIndex_(sheet, sessionId) {
+  const last = sheet.getLastRow();
+  if (last < 2 || !sessionId) return -1;
+  const from = Math.max(2, last - 1500);
+  const ids = sheet.getRange(from, 1, last - from + 1, 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === String(sessionId)) return from + i;
+  return -1;
+}
+
+function touchSession_(session) {
+  try {
+    if (!session || !session.sessionId) return;
+    const cache = CacheService.getScriptCache();
+    const key = 'SESS_SEEN_' + session.sessionId;
+    if (cache.get(key)) return;
+    cache.put(key, String(Date.now()), 21600);
+    cache.put('SESS_LAST_' + session.sessionId, String(Date.now()), 21600);
+  } catch (e) {}
+}
+
+function markSessionEnded_(sessionId, status) {
+  try {
+    const sheet = sessionSheet_();
+    const row = sessionRowIndex_(sheet, sessionId);
+    if (row > 0) sheet.getRange(row, 9, 1, 2).setValues([[status, new Date()]]);
+  } catch (e) {}
+}
+
+function registerSessionDevice(clientUser, device) {
+  const session = getAuthenticatedSession_(clientUser);
+  if (!session || !session.sessionId) return { success: false };
+  try {
+    const sheet = sessionSheet_();
+    const row = sessionRowIndex_(sheet, session.sessionId);
+    if (row > 0) sheet.getRange(row, 6).setValue(safeImportCellText_(String(device || '').slice(0, 200)));
+    return { success: true };
+  } catch (e) { return { success: false }; }
+}
+
+function listAccountSessions(clientUser, scope) {
+  const session = getAuthenticatedSession_(clientUser);
+  if (!session) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
+  const all = scope === 'ALL' && session.userType === 'Admin' && session.role === 'Super Admin';
+  try {
+    const sheet = sessionSheet_();
+    const last = sheet.getLastRow();
+    if (last < 2) return { success: true, sessions: [], all: all };
+    const from = Math.max(2, last - 1500);
+    const rows = sheet.getRange(from, 1, last - from + 1, SESSION_HEADERS_.length).getValues();
+    const cache = CacheService.getScriptCache();
+    const cutoff = Date.now() - 21600 * 1000;
+    const recentCutoff = Date.now() - 30 * 86400000;
+    const list = [];
+    rows.forEach(function(r) {
+      const signedIn = r[7] instanceof Date ? r[7].getTime() : new Date(r[7]).getTime();
+      if (!signedIn || signedIn < recentCutoff) return;
+      const mine = String(r[1]) === session.userType && String(r[2]).toLowerCase() === String(session.username).toLowerCase();
+      if (!all && !mine) return;
+      let status = String(r[8] || 'Active');
+      if (status === 'Active' && signedIn < cutoff) status = 'Expired';
+      if (status === 'Active') {
+        const revokedAt = Number(cache.get(authRevocationKey_(r[1], r[2])) || 0);
+        if ((revokedAt && signedIn <= revokedAt) || cache.get('SESS_REVOKED_' + r[0])) status = 'Signed out';
+      }
+      const lastActive = Number(cache.get('SESS_LAST_' + r[0]) || 0) || signedIn;
+      list.push({ sessionId: String(r[0]), userType: String(r[1]), username: String(r[2]), name: String(r[3]), role: String(r[4]), device: String(r[5] || ''), ip: String(r[6] || ''),
+        signedInAt: Utilities.formatDate(new Date(signedIn), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm'),
+        lastActiveAt: status === 'Active' ? Utilities.formatDate(new Date(lastActive), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') : (r[9] ? Utilities.formatDate(new Date(r[9]), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') : '-'),
+        status: status, current: String(r[0]) === String(session.sessionId) });
+    });
+    list.sort(function(a, b) { return (b.current - a.current) || ((b.status === 'Active') - (a.status === 'Active')) || b.signedInAt.localeCompare(a.signedInAt); });
+    return { success: true, sessions: list.slice(0, 300), all: all };
+  } catch (e) {
+    return { success: false, message: 'โหลดรายการอุปกรณ์ไม่สำเร็จ: ' + e.toString() };
+  }
+}
+
+function signOutAccountSession(clientUser, sessionId, clientIp) {
+  const session = getAuthenticatedSession_(clientUser);
+  if (!session) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
+  const isSuper = session.userType === 'Admin' && session.role === 'Super Admin';
+  try {
+    const sheet = sessionSheet_();
+    const targets = [];
+    if (sessionId === 'OTHERS') {
+      const last = sheet.getLastRow();
+      if (last >= 2) {
+        const from = Math.max(2, last - 1500);
+        sheet.getRange(from, 1, last - from + 1, 9).getValues().forEach(function(r, i) {
+          if (String(r[1]) === session.userType && String(r[2]).toLowerCase() === String(session.username).toLowerCase() && String(r[8]) === 'Active' && String(r[0]) !== session.sessionId) targets.push({ id: String(r[0]), row: from + i });
+        });
+      }
+    } else {
+      const row = sessionRowIndex_(sheet, sessionId);
+      if (row < 0) return { success: false, message: 'ไม่พบอุปกรณ์นี้' };
+      const r = sheet.getRange(row, 1, 1, 3).getValues()[0];
+      const mine = String(r[1]) === session.userType && String(r[2]).toLowerCase() === String(session.username).toLowerCase();
+      if (!mine && !isSuper) return { success: false, message: 'ไม่มีสิทธิ์ออกจากระบบอุปกรณ์นี้' };
+      targets.push({ id: String(r[0]), row: row });
+    }
+    const cache = CacheService.getScriptCache();
+    targets.forEach(function(t) {
+      cache.put('SESS_REVOKED_' + t.id, '1', 21600);
+      sheet.getRange(t.row, 9, 1, 2).setValues([['Signed out', new Date()]]);
+    });
+    logSystemAction_(session.userType, session.username, 'REVOKE_SESSION', clientIp, 'ออกจากระบบอุปกรณ์ ' + targets.length + ' เครื่อง');
+    return { success: true, message: targets.length ? 'ออกจากระบบ ' + targets.length + ' อุปกรณ์แล้ว' : 'ไม่มีอุปกรณ์อื่นที่ยังใช้งานอยู่', count: targets.length };
+  } catch (e) {
+    return { success: false, message: 'ทำรายการไม่สำเร็จ: ' + e.toString() };
+  }
 }
 
 function getAuthenticatedSession_(clientUser) {
@@ -71,10 +204,11 @@ function getAuthenticatedSession_(clientUser) {
     if (!stored) return null;
     const session = JSON.parse(stored);
     const revokedAt = Number(CacheService.getScriptCache().get(authRevocationKey_(session.userType, session.username)) || 0);
-    if (revokedAt && Number(session.issuedAt || 0) <= revokedAt) {
+    if ((revokedAt && Number(session.issuedAt || 0) <= revokedAt) || (session.sessionId && CacheService.getScriptCache().get('SESS_REVOKED_' + session.sessionId))) {
       CacheService.getScriptCache().remove('AUTH_SESSION_' + token);
       return null;
     }
+    touchSession_(session);
     return session;
   } catch (e) {
     return null;
@@ -106,7 +240,11 @@ function isAuthorizedUser_(clientUser, requiredRole) {
 
 function logoutUser(clientUser) {
   const token = clientUser && String(clientUser.sessionToken || '');
-  if (/^[a-f0-9-]{72}$/i.test(token)) CacheService.getScriptCache().remove('AUTH_SESSION_' + token);
+  if (/^[a-f0-9-]{72}$/i.test(token)) {
+    const session = getAuthenticatedSession_(clientUser);
+    if (session && session.sessionId) markSessionEnded_(session.sessionId, 'Signed out');
+    CacheService.getScriptCache().remove('AUTH_SESSION_' + token);
+  }
   return { success: true };
 }
 
@@ -1059,7 +1197,7 @@ function loginEmployee(stgeName, password, clientIp, team) {
 
         CacheService.getScriptCache().remove(loginAttempt.key);
         logSystemAction_('Employee', curStge, 'LOGIN_SUCCESS', clientIp, 'เข้าสู่ระบบสำเร็จ (Stage Name: ' + curStge + ')');
-        return { success: true, user: createAuthSession_(empData) };
+        return { success: true, user: createAuthSession_(empData, clientIp) };
       }
     }
 
@@ -1097,7 +1235,7 @@ function loginAdmin(username, password, clientIp) {
         const adminData = { username: uName, name: name, role: role, idTikTok: idTikTok, userType: 'Admin' };
         CacheService.getScriptCache().remove(loginAttempt.key);
         logSystemAction_('Admin', uName, 'LOGIN_SUCCESS', clientIp, 'เข้าสู่ระบบแอดมินสำเร็จ (' + role + ')');
-        return { success: true, user: createAuthSession_(adminData) };
+        return { success: true, user: createAuthSession_(adminData, clientIp) };
       }
     }
 
@@ -2847,7 +2985,7 @@ function logSystemAction_Direct_(spreadsheetObj, userType, username, action, ip,
       sheet.appendRow([logId, timestamp, userType || 'Unknown', username || 'Anonymous', action, ip || '-', details || ''].map(safeLogCellText_));
     }
     // Every change made through the app is logged, so this keeps cached pages fresh.
-    if (!/^(LOGIN|LOGOUT|REVEAL_|TEST_EMAIL|BACKUP)/.test(String(action || ''))) bumpDataVersion_();
+    if (!/^(LOGIN|LOGOUT|REVEAL_|TEST_EMAIL|BACKUP|REVOKE_SESSION)/.test(String(action || ''))) bumpDataVersion_();
   } catch (e) {}
 }
 
@@ -3524,6 +3662,84 @@ function getAttendanceExceptions(yearMonth, team, currentUser) {
     });
   } catch (e) {
     return { success: false, message: 'คำนวณไม่สำเร็จ: ' + e.toString() };
+  }
+}
+
+/* ---------- Working-day calculation with manual overrides ---------- */
+const WORKDAY_SHEET_ = 'Workday_Overrides';
+const WORKDAY_HEADERS_ = ['PERIOD', 'EMPLOYEE_ID', 'STAGE_NAME', 'TEAM', 'DAYS', 'NOTE', 'UPDATED_BY', 'UPDATED_AT'];
+
+function workdayKey_(employeeId, stgeName, team) {
+  return employeeId ? 'ID:' + String(employeeId).trim().toLowerCase() : 'N:' + String(stgeName || '').trim().toLowerCase() + '|' + String(team || '').trim().toLowerCase();
+}
+
+function readWorkdayOverrides_(ss, month) {
+  const sheet = ss.getSheetByName(WORKDAY_SHEET_);
+  const map = {};
+  if (!sheet || sheet.getLastRow() < 2) return map;
+  sheet.getDataRange().getValues().slice(1).forEach(function(r, i) {
+    const period = r[0] instanceof Date ? Utilities.formatDate(r[0], 'Asia/Bangkok', 'yyyy-MM') : String(r[0] || '').trim().replace(/^'/, '').slice(0, 7);
+    if (period !== month || r[4] === '' || r[4] == null) return;
+    map[workdayKey_(r[1], r[2], r[3])] = { days: Number(r[4]), note: String(r[5] || ''), updatedBy: String(r[6] || ''), updatedAt: r[7] ? Utilities.formatDate(new Date(r[7]), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') : '', row: i + 2 };
+  });
+  return map;
+}
+
+function getWorkdayCalc(yearMonth, team, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const base = getAttendanceExceptions(yearMonth, team, currentUser);
+  if (!base || !base.success) return base;
+  const month = String(yearMonth).trim();
+  const overrides = readWorkdayOverrides_(getDatabase(), month);
+  const rows = base.rows.map(function(r) {
+    const o = overrides[workdayKey_(r.employeeId, r.stgeName, r.team)] || (r.employeeId ? overrides[workdayKey_('', r.stgeName, r.team)] : null);
+    const calculated = r.presentDays;
+    return Object.assign({}, r, { details: undefined, calculatedDays: calculated, overrideDays: o ? o.days : null, overrideNote: o ? o.note : '', overrideBy: o ? o.updatedBy : '', overrideAt: o ? o.updatedAt : '', finalDays: o ? o.days : calculated });
+  });
+  return { success: true, judgeUntil: base.judgeUntil, lastScanDate: base.lastScanDate, rows: rows };
+}
+
+function saveWorkdayOverrides(yearMonth, entries, currentUser, clientIp) {
+  const session = isAuthorizedUser_(currentUser, 'Admin');
+  if (!session) return { success: false, message: 'ไม่มีสิทธิ์แก้ไข' };
+  const month = String(yearMonth || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือน' };
+  if (!Array.isArray(entries) || !entries.length) return { success: false, message: 'ไม่มีรายการที่แก้ไข' };
+  if (entries.length > 500) return { success: false, message: 'บันทึกได้ครั้งละไม่เกิน 500 คน' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = getDatabase();
+    const sheet = ensureSheetWithHeaders_(ss, WORKDAY_SHEET_, WORKDAY_HEADERS_);
+    const existing = readWorkdayOverrides_(ss, month);
+    const allRows = sheet.getLastRow() >= 2 ? sheet.getDataRange().getValues() : [];
+    const findRow = function(key) {
+      for (let i = 1; i < allRows.length; i++) {
+        const period = allRows[i][0] instanceof Date ? Utilities.formatDate(allRows[i][0], 'Asia/Bangkok', 'yyyy-MM') : String(allRows[i][0] || '').trim().replace(/^'/, '').slice(0, 7);
+        if (period === month && workdayKey_(allRows[i][1], allRows[i][2], allRows[i][3]) === key) return i + 1;
+      }
+      return -1;
+    };
+    let saved = 0, cleared = 0;
+    entries.forEach(function(e) {
+      const stge = String(e && e.stgeName || '').trim();
+      if (!stge) return;
+      const key = workdayKey_(e.employeeId, stge, e.team);
+      const raw = e.days === '' || e.days == null ? '' : Number(e.days);
+      if (raw !== '' && (!isFinite(raw) || raw < 0 || raw > 31 || Math.round(raw * 2) !== raw * 2)) throw new Error('จำนวนวันของ ' + stge + ' ต้องเป็น 0–31 (ทีละครึ่งวัน)');
+      const row = findRow(key);
+      const values = ["'" + month, String(e.employeeId || ''), stge, String(e.team || ''), raw === '' ? '' : raw, safeImportCellText_(String(e.note || '').slice(0, 200)), String(session.name || session.username), new Date()];
+      if (row > 0) { sheet.getRange(row, 1, 1, values.length).setValues([values]); }
+      else if (raw !== '') { sheet.appendRow(values); allRows.push(values); }
+      if (raw === '') cleared++; else saved++;
+    });
+    bumpDataVersion_();
+    logSystemAction_('Admin', session.username, 'SAVE_WORKDAYS', clientIp, 'บันทึกวันทำงานเดือน ' + month + ': แก้ ' + saved + ' คน, ล้าง ' + cleared + ' คน');
+    return { success: true, message: 'บันทึกวันทำงานแล้ว ' + saved + ' คน' + (cleared ? ' · ใช้ค่าคำนวณ ' + cleared + ' คน' : '') };
+  } catch (err) {
+    return { success: false, message: String(err && err.message || err) };
+  } finally {
+    lock.releaseLock();
   }
 }
 
