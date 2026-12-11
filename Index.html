@@ -1655,6 +1655,8 @@
               <div><label class="form-label small fw-bold mb-0" for="leaveFilterStatus">สถานะ</label><select id="leaveFilterStatus" class="form-select form-select-sm"><option value="ALL">ทั้งหมด</option><option value="Pending">รออนุมัติ</option><option value="Approved">อนุมัติแล้ว</option><option value="Rejected">ไม่อนุมัติ</option><option value="Cancelled">ยกเลิก</option></select></div>
               <div><label class="form-label small fw-bold mb-0" for="leaveFilterTeam">ทีม</label><select id="leaveFilterTeam" class="form-select form-select-sm"><option value="ALL">ทุกทีม</option></select></div>
               <button type="button" class="btn btn-primary btn-sm" id="btnLoadLeaves"><i class="fa-solid fa-rotate me-1"></i>โหลด</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnLeavesPdf"><i class="fa-solid fa-file-pdf me-1"></i>PDF</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnLeavesExcel"><i class="fa-solid fa-file-excel me-1"></i>Excel</button>
             </div>
           </div>
           <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>พนักงาน</th><th>ทีม</th><th>ประเภท</th><th>วันที่</th><th class="text-center">วัน</th><th>เหตุผล</th><th>สถานะ</th><th class="text-center">จัดการ</th></tr></thead><tbody id="leaveTableBody"><tr><td colspan="8" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
@@ -2830,6 +2832,101 @@
       return String(value == null ? '' : value).replace(/[&<>\"']/g, function(ch) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' })[ch]; });
     }
 
+    /* Branded PDF: header style 2 + acknowledgement box drawn on every page */
+    function loadPdfLogo_() {
+      return new Promise(function(resolve) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function() { resolve(img); };
+        img.onerror = function() { resolve(null); };
+        setTimeout(function() { resolve(null); }, 5000);
+        img.src = companyLogoUrl;
+      });
+    }
+    function roundRectPath_(ctx, x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+    function drawPdfHeaderCanvas_(doc, widthPx, meta, logo) {
+      const W = widthPx, H = Math.round(widthPx * 0.085), c = doc.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d'), u = H / 100, font = "'Kanit','IBM Plex Sans Thai',Arial,sans-serif";
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#120b26'); bg.addColorStop(0.55, '#2a1650'); bg.addColorStop(1, '#3d2275');
+      roundRectPath_(ctx, 0, 0, W, H, 10 * u); ctx.fillStyle = bg; ctx.fill();
+      const strip = ctx.createLinearGradient(0, 0, W, 0);
+      strip.addColorStop(0, '#e255e6'); strip.addColorStop(0.5, '#8b6fd6'); strip.addColorStop(1, '#4ba3e3');
+      ctx.fillStyle = strip; ctx.fillRect(10 * u, H - 5 * u, W - 20 * u, 5 * u);
+      const tile = 68 * u, tx = 16 * u, ty = (H - tile) / 2 - 2 * u;
+      roundRectPath_(ctx, tx, ty, tile, tile, 12 * u); ctx.fillStyle = '#05040b'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1.5 * u; ctx.stroke();
+      if (logo) { try { ctx.drawImage(logo, tx + 5 * u, ty + 5 * u, tile - 10 * u, tile - 10 * u); } catch (e) {} }
+      else { ctx.fillStyle = '#fff'; ctx.font = '700 ' + (24 * u) + 'px ' + font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ACE', tx + tile / 2, ty + tile / 2); }
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 ' + (30 * u) + 'px ' + font;
+      ctx.fillText('ACE CONTENT PORTAL', tx + tile + 18 * u, H * 0.47);
+      ctx.fillStyle = '#d9ccff'; ctx.font = '400 ' + (15 * u) + 'px ' + font;
+      ctx.fillText(String(meta.subtitle || 'ระบบบริหารเวลาทำงาน VJ / MC'), tx + tile + 18 * u, H * 0.72);
+      const badgeText = 'ฉบับจริง';
+      ctx.font = '600 ' + (14 * u) + 'px ' + font;
+      const bw = ctx.measureText(badgeText).width + 26 * u, bh = 24 * u, bx = W - 18 * u - bw, by = 14 * u;
+      roundRectPath_(ctx, bx, by, bw, bh, bh / 2); ctx.fillStyle = strip; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(badgeText, bx + bw / 2, by + bh * 0.7);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffffff'; ctx.font = '600 ' + (17 * u) + 'px ' + font;
+      ctx.fillText(String(meta.title || 'รายงาน'), bx - 14 * u, by + bh * 0.72);
+      ctx.fillStyle = '#e9e3ff'; ctx.font = '400 ' + (13.5 * u) + 'px ' + font;
+      ctx.fillText('งวดข้อมูล: ' + String(meta.period || '-'), W - 18 * u, H * 0.66);
+      ctx.fillText('วันที่พิมพ์: ' + new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }), W - 18 * u, H * 0.84);
+      return c;
+    }
+    function drawPdfAckCanvas_(doc, widthPx) {
+      const W = widthPx, H = Math.round(widthPx * 0.04), c = doc.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d'), u = H / 100, font = "'Kanit','IBM Plex Sans Thai',Arial,sans-serif";
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+      const bw = W * 0.5, bx = W - bw;
+      roundRectPath_(ctx, bx + 2, 4 * u, bw - 4, H - 8 * u, 12 * u); ctx.fillStyle = '#faf8ff'; ctx.fill();
+      ctx.strokeStyle = '#8b6fd6'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#2a1650'; ctx.font = '600 ' + (30 * u) + 'px ' + font; ctx.textBaseline = 'middle';
+      ctx.fillText('ลงชื่อรับทราบ', bx + 18 * u, H / 2);
+      ctx.strokeStyle = '#9aa0b4'; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5;
+      const l1 = bx + bw * 0.27, l2 = bx + bw * 0.62;
+      ctx.beginPath(); ctx.moveTo(l1, H * 0.68); ctx.lineTo(l2, H * 0.68); ctx.stroke();
+      ctx.fillStyle = '#2a1650'; ctx.fillText('วันที่', l2 + 14 * u, H / 2);
+      ctx.beginPath(); ctx.moveTo(l2 + 90 * u, H * 0.68); ctx.lineTo(W - 22 * u, H * 0.68); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#7a7f93'; ctx.font = '400 ' + (24 * u) + 'px ' + font;
+      ctx.fillText('ACE CONTENT PORTAL · เอกสารสำหรับใช้ภายในองค์กร', 4, H / 2);
+      return c;
+    }
+    function saveBrandedPdf_(doc, report, options, meta) {
+      const landscape = options.jsPDF && options.jsPDF.orientation === 'landscape';
+      const pageW = landscape ? 297 : 210, side = 8;
+      const contentW = pageW - side * 2, headerH = contentW * 0.085, ackH = contentW * 0.04;
+      const opts = Object.assign({}, options, { margin: [headerH + side + 4, side, ackH + side + 4, side] });
+      const inlineHeader = report.querySelector('header.header, header.head');
+      return Promise.all([loadPdfLogo_(), Promise.resolve(doc.fonts && doc.fonts.ready).catch(function() {})]).then(function(r) {
+        const logo = r[0];
+        let headerImg, ackImg;
+        try { headerImg = drawPdfHeaderCanvas_(doc, 2400, meta || {}, logo).toDataURL('image/png'); }
+        catch (e) { headerImg = drawPdfHeaderCanvas_(doc, 2400, meta || {}, null).toDataURL('image/png'); }
+        ackImg = drawPdfAckCanvas_(doc, 2400).toDataURL('image/png');
+        if (inlineHeader) inlineHeader.style.display = 'none';
+        return html2pdf().set(opts).from(report).toPdf().get('pdf').then(function(pdf) {
+          const n = pdf.internal.getNumberOfPages();
+          const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+          for (let i = 1; i <= n; i++) {
+            pdf.setPage(i);
+            pdf.addImage(headerImg, 'PNG', side, side, pw - side * 2, headerH);
+            pdf.addImage(ackImg, 'PNG', side, ph - side - ackH, pw - side * 2, ackH);
+            pdf.setFontSize(7); pdf.setTextColor(140, 140, 160);
+            pdf.text(i + ' / ' + n, pw / 2, ph - 3, { align: 'center' });
+          }
+          pdf.save(opts.filename);
+        });
+      }).finally(function() { if (inlineHeader) inlineHeader.style.display = ''; });
+    }
+
     function mountReportDocument_(targetWindow, html) {
       const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
       const targetDocument = targetWindow.document;
@@ -3974,7 +4071,7 @@
         if (downloadButton) downloadButton.disabled = true;
         const imagesReady = !logo || logo.complete ? Promise.resolve() : new Promise(resolve => { logo.onload = resolve; logo.onerror = resolve; setTimeout(resolve, 5000); });
         Promise.all([Promise.resolve(pdfDocument.fonts && pdfDocument.fonts.ready), imagesReady])
-          .then(function() { return html2pdf().set(options).from(report).save(filename); })
+          .then(function() { return saveBrandedPdf_(pdfDocument, report, Object.assign({ filename: filename }, options), { title: title, period: month }); })
           .then(function() {
             hideModalLoading();
             const status = pdfDocument.getElementById('pdfStatus');
@@ -4428,7 +4525,7 @@ function renderMonthlyAttendancePDF(month) {
     button.disabled = true;
     const logoReady = !logo || logo.complete ? Promise.resolve() : new Promise(resolve => { logo.onload = resolve; logo.onerror = resolve; setTimeout(resolve, 5000); });
     Promise.all([Promise.resolve(monthlyReportDocument.fonts && monthlyReportDocument.fonts.ready), logoReady])
-      .then(function() { return html2pdf().set(options).from(report).save(options.filename); })
+      .then(function() { return saveBrandedPdf_(monthlyReportDocument, report, options, { title: 'รายงานสรุปการเข้างาน', period: monthTitle }); })
       .then(function() { button.textContent = 'ดาวน์โหลด PDF อีกครั้ง'; button.disabled = false; })
       .catch(function(error) {
         button.disabled = false;
@@ -7053,12 +7150,76 @@ function handleSavePositions() {
       });
     }
 
+    let adminLeavesCache = [];
+    const LEAVE_STATUS_TH = { Pending: 'รออนุมัติ', Approved: 'อนุมัติแล้ว', Rejected: 'ไม่อนุมัติ', Cancelled: 'ยกเลิก' };
+    function leaveExportFilterLabel_() {
+      return 'เดือน ' + ($('#leaveFilterMonth').val() || '-') + ' · สถานะ ' + $('#leaveFilterStatus option:selected').text() + ' · ทีม ' + $('#leaveFilterTeam option:selected').text();
+    }
+    function leaveExportRows_() {
+      return adminLeavesCache.map(function(l, i) {
+        return { 'ลำดับ': i + 1, 'รหัสพนักงาน': l.employeeId || '', 'Stage Name': l.stgeName, 'ทีม': l.team, 'ประเภทการลา': l.typeLabel, 'วันที่เริ่ม': l.startDate, 'วันที่สิ้นสุด': l.endDate, 'ช่วงเวลา': l.portion === 'AM' ? 'เช้า' : l.portion === 'PM' ? 'บ่าย' : 'ทั้งวัน', 'จำนวนวัน': Number(l.days) || 0, 'เหตุผล': l.reason || '', 'สถานะ': LEAVE_STATUS_TH[l.status] || l.status, 'ผู้พิจารณา': l.reviewedBy || '', 'หมายเหตุผู้พิจารณา': l.reviewNote || '' };
+      });
+    }
+    function exportLeavesExcel() {
+      if (!adminLeavesCache.length) return showModalAlert('ไม่มีข้อมูล', 'กดโหลดรายการลาก่อน แล้วค่อยส่งออก', 'warning');
+      if (typeof XLSX === 'undefined') return showModalAlert('ส่งออกไม่ได้', 'โหลดเครื่องมือ Excel ไม่สำเร็จ กรุณารีเฟรชหน้า', 'error');
+      const rows = leaveExportRows_();
+      const byPerson = {};
+      rows.forEach(function(r) {
+        if (r['สถานะ'] !== LEAVE_STATUS_TH.Approved) return;
+        const k = r['Stage Name'] + '|' + r['ทีม'];
+        if (!byPerson[k]) byPerson[k] = { 'รหัสพนักงาน': r['รหัสพนักงาน'], 'Stage Name': r['Stage Name'], 'ทีม': r['ทีม'], 'รวมวันลาที่อนุมัติ': 0 };
+        byPerson[k]['รวมวันลาที่อนุมัติ'] += r['จำนวนวัน'];
+        byPerson[k][r['ประเภทการลา']] = (byPerson[k][r['ประเภทการลา']] || 0) + r['จำนวนวัน'];
+      });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'รายการลา');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.keys(byPerson).map(function(k) { return byPerson[k]; })), 'สรุปรายคน');
+      XLSX.writeFile(wb, 'ACE_Leave_Report_' + ($('#leaveFilterMonth').val() || 'all') + '.xlsx');
+    }
+    function exportLeavesPdf() {
+      if (!adminLeavesCache.length) return showModalAlert('ไม่มีข้อมูล', 'กดโหลดรายการลาก่อน แล้วค่อยส่งออก', 'warning');
+      if (typeof html2pdf !== 'function') return showModalAlert('ส่งออก PDF ไม่ได้', 'โหลดเครื่องมือสร้าง PDF ไม่สำเร็จ กรุณารีเฟรชหน้าแล้วลองใหม่', 'error');
+      const w = window.open('', '_blank');
+      if (!w) return showModalAlert('ถูกบล็อกการเปิดแท็บใหม่', 'โปรดอนุญาต Pop-up บนเบราว์เซอร์เพื่อแสดงรายงาน', 'warning');
+      const rows = leaveExportRows_();
+      const totals = { Pending: 0, Approved: 0, Rejected: 0, Cancelled: 0 };
+      adminLeavesCache.forEach(function(l) { if (totals[l.status] != null) totals[l.status] += Number(l.days) || 0; });
+      const period = $('#leaveFilterMonth').val() || '-';
+      const body = rows.map(function(r) {
+        return '<tr><td>' + r['ลำดับ'] + '</td><td class="left"><b>' + escapeHtml(r['Stage Name']) + '</b><br><small>' + escapeHtml(r['รหัสพนักงาน']) + '</small></td><td>' + escapeHtml(r['ทีม']) + '</td><td>' + escapeHtml(r['ประเภทการลา']) + '</td><td>' + escapeHtml(r['วันที่เริ่ม'] + (r['วันที่สิ้นสุด'] !== r['วันที่เริ่ม'] ? ' – ' + r['วันที่สิ้นสุด'] : '')) + '</td><td>' + escapeHtml(r['ช่วงเวลา']) + '</td><td>' + r['จำนวนวัน'] + '</td><td class="left">' + escapeHtml(r['เหตุผล'] || '-') + '</td><td>' + escapeHtml(r['สถานะ']) + '</td><td>' + escapeHtml(r['ผู้พิจารณา'] || '-') + '</td></tr>';
+      }).join('');
+      const html = '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>รายงานการลา ' + escapeHtml(period) + '</title><link href="https:\/\/fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet"><style>' +
+        '*{box-sizing:border-box}body{font-family:Kanit,Arial,sans-serif;color:#141225;background:#f3f2f8;margin:0;padding:18px;font-size:10px}.actions{max-width:1120px;margin:0 auto 12px;display:flex;justify-content:flex-end;gap:8px}.actions button{border:0;border-radius:6px;padding:8px 14px;font:600 12px Kanit;cursor:pointer;background:#141225;color:#fff}.actions .download{background:#7254cc}.report{max-width:1120px;margin:auto;background:#fff;padding:22px 26px;border-radius:8px}.header{background:linear-gradient(100deg,#120b26,#3d2275);color:#fff;padding:14px 18px;border-radius:10px;margin-bottom:14px;font-size:16px;font-weight:700}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.kpi{border:1px solid #ddd8ee;border-radius:8px;padding:9px;text-align:center}.kpi label{display:block;color:#5d5a72;font-size:9px}.kpi strong{font-size:16px;color:#7254cc}.filters{color:#6b6880;font-size:9px;margin-bottom:8px}table{width:100%;border-collapse:collapse;font-size:9px}th{background:#141225;color:#fff;padding:6px 5px;border:1px solid #ddd8ee}td{padding:5px;border:1px solid #ddd8ee;text-align:center}td.left{text-align:left}tbody tr:nth-child(even){background:#f8f7fc}tr{break-inside:avoid}.signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px;break-inside:avoid}.sign{border:1px solid #ddd8ee;border-radius:8px;padding:10px;text-align:center;min-height:70px}.line{border-bottom:1px dashed #9aa0b4;margin:22px 6px 5px}@page{size:A4 landscape;margin:8mm}@media print{body{padding:0;background:#fff}.actions{display:none}.report{padding:0}thead{display:table-header-group}}' +
+        '</style></head><body><div class="actions"><button id="printLeaveReport">พิมพ์รายงาน</button><button id="downloadLeaveReport" class="download">ดาวน์โหลด PDF</button></div><main class="report" id="report">' +
+        '<header class="header">ACE CONTENT PORTAL · รายงานการลา ' + escapeHtml(period) + '</header>' +
+        '<section class="kpis"><div class="kpi"><label>คำขอทั้งหมด</label><strong>' + rows.length + ' รายการ</strong></div><div class="kpi"><label>อนุมัติแล้ว</label><strong>' + totals.Approved + ' วัน</strong></div><div class="kpi"><label>รออนุมัติ</label><strong>' + totals.Pending + ' วัน</strong></div><div class="kpi"><label>ไม่อนุมัติ / ยกเลิก</label><strong>' + (totals.Rejected + totals.Cancelled) + ' วัน</strong></div></section>' +
+        '<div class="filters">เงื่อนไข: ' + escapeHtml(leaveExportFilterLabel_()) + '</div>' +
+        '<table><thead><tr><th>#</th><th>พนักงาน</th><th>ทีม</th><th>ประเภท</th><th>วันที่</th><th>ช่วง</th><th>วัน</th><th>เหตุผล</th><th>สถานะ</th><th>ผู้พิจารณา</th></tr></thead><tbody>' + body + '</tbody></table>' +
+        '<section class="signatures"><div class="sign"><b>ผู้จัดทำรายงาน</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้รับทราบ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้อนุมัติ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div></section>' +
+        '</main></body></html>';
+      const d = mountReportDocument_(w, html);
+      const report = d.getElementById('report');
+      d.getElementById('printLeaveReport').addEventListener('click', function() { w.print(); });
+      const btn = d.getElementById('downloadLeaveReport');
+      const options = { filename: 'ACE_Leave_Report_' + period + '.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 1.5, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1120 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'] } };
+      function go() {
+        btn.disabled = true;
+        saveBrandedPdf_(d, report, options, { title: 'รายงานการลา', period: period })
+          .then(function() { btn.disabled = false; btn.textContent = 'ดาวน์โหลด PDF อีกครั้ง'; })
+          .catch(function(e) { btn.disabled = false; showModalAlert('ส่งออก PDF ไม่สำเร็จ', (e && e.message) || 'ลองกดดาวน์โหลดในแท็บรายงานอีกครั้ง', 'error'); });
+      }
+      btn.addEventListener('click', go);
+      go();
+    }
+
     function loadAdminLeaves() {
       const filter = { period: $('#leaveFilterMonth').val(), status: $('#leaveFilterStatus').val(), team: $('#leaveFilterTeam').val() };
       callServer('getLeaveRequests', [filter, currentUser], function(res) {
         const $body = $('#leaveTableBody').empty();
         if (!res || !res.success) { $body.append('\x3Ctr>\x3Ctd colspan="8" class="text-center text-muted">' + escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
         updateLeavePendingBadge();
+        adminLeavesCache = res.leaves.slice();
         if (!res.leaves.length) { $body.append('\x3Ctr>\x3Ctd colspan="8" class="text-center text-muted">ไม่พบคำขอลา\x3C/td>\x3C/tr>'); return; }
         res.leaves.forEach(function(l) {
           let actions = '';
@@ -7432,6 +7593,8 @@ function handleSavePositions() {
       $(document).on('click', '.exc-row', function() { $('.exc-detail[data-index="' + $(this).data('index') + '"]').toggleClass('d-none'); });
       $('#newMemberUseTeamDays').on('change', function() { $('#newMemberWorkDays').toggleClass('d-none', this.checked); });
       $('#btnLoadLeaves').on('click', loadAdminLeaves);
+      $('#btnLeavesPdf').on('click', exportLeavesPdf);
+      $('#btnLeavesExcel').on('click', exportLeavesExcel);
       $('#leaveFilterStatus, #leaveFilterTeam, #leaveFilterMonth').on('change', loadAdminLeaves);
       $('#btnAdminRecordLeave').on('click', adminRecordLeave);
       $('#holidayYear').on('change', loadHolidays);
