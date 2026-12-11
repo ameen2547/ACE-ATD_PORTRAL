@@ -252,6 +252,7 @@ function doGet(e) {
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
     .setTitle('ACE - Work Attendance | ระบบบันทึกและสรุปเวลาเข้า-ออกงาน')
+    .setFaviconUrl('https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
 }
 
