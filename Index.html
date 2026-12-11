@@ -630,22 +630,26 @@
 
     /* =====================================================================
        Theme: เรียบหรู มินิมอล (elegant minimal)
-       Warm paper background, white surfaces with hairline borders, ink-black
-       primary actions and one quiet champagne accent. Loaded last so it
+       Cool light background, white surfaces with hairline borders, black
+       primary actions, ACE violet accent and the logo's gradient as a thin signature. Loaded last so it
        restyles every screen without changing their markup.
        ===================================================================== */
     :root {
-      --lx-bg: #f6f5f2;
+      /* ACE brand: black with a magenta → violet → sky-blue gradient (from the logo) */
+      --lx-bg: #f6f6f9;
       --lx-surface: #ffffff;
-      --lx-line: #e6e3dd;
-      --lx-line-soft: #efede8;
-      --lx-ink: #1b1b1a;
-      --lx-ink-2: #3a3936;
-      --lx-muted: #6f6c66;
-      --lx-accent: #9a7b4f;
-      --lx-accent-soft: #f3ede3;
+      --lx-line: #e4e3ec;
+      --lx-line-soft: #efeef4;
+      --lx-ink: #0f0e17;
+      --lx-ink-2: #34323f;
+      --lx-muted: #686676;
+      --lx-accent: #7254cc;
+      --lx-accent-soft: #f1edfb;
+      --lx-magenta: #d94fd9;
+      --lx-sky: #3f9be0;
+      --lx-brand-grad: linear-gradient(100deg, #e255e6 0%, #8b6fd6 50%, #4ba3e3 100%);
       --lx-ok: #3f6b4e;
-      --lx-warn: #9a6a1f;
+      --lx-warn: #a8329f;
       --lx-bad: #9b3b32;
       --lx-radius: 14px;
       --primary-color: var(--lx-ink);
@@ -654,8 +658,8 @@
       --bs-body-color: var(--lx-ink);
       --bs-body-bg: var(--lx-bg);
       --bs-border-color: var(--lx-line);
-      --bs-primary: #1b1b1a; --bs-primary-rgb: 27,27,26;
-      --bs-link-color: var(--lx-ink); --bs-link-color-rgb: 27,27,26; --bs-link-hover-color: var(--lx-accent);
+      --bs-primary: #0f0e17; --bs-primary-rgb: 15,14,23;
+      --bs-link-color: var(--lx-ink); --bs-link-color-rgb: 15,14,23; --bs-link-hover-color: var(--lx-accent);
       --page-line: var(--lx-line); --page-shadow: none; --page-radius: var(--lx-radius);
     }
     html body { font-family: 'IBM Plex Sans Thai', 'Kanit', system-ui, sans-serif; background: var(--lx-bg); color: var(--lx-ink); font-weight: 400; letter-spacing: .005em; -webkit-font-smoothing: antialiased; }
@@ -685,7 +689,7 @@
     body .nav-menu .nav-link i { color: #8f8b84 !important; font-size: .92rem; width: 18px; }
     body .nav-menu .nav-link:hover { background: var(--lx-bg) !important; color: var(--lx-ink) !important; transform: none !important; }
     body .nav-menu .nav-link.active { background: var(--lx-accent-soft) !important; color: var(--lx-ink) !important; font-weight: 500; }
-    body .nav-menu .nav-link.active::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--lx-accent); }
+    body .nav-menu .nav-link.active::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: linear-gradient(180deg, #e255e6, #8b6fd6, #4ba3e3); }
     body .nav-menu .nav-link.active i { color: var(--lx-accent) !important; }
     body #btnConfirmLogout { color: var(--lx-bad) !important; }
     body #btnConfirmLogout i { color: var(--lx-bad) !important; }
@@ -693,7 +697,7 @@
     body .nav-menu::-webkit-scrollbar-thumb { background: var(--lx-line); }
 
     /* Top bar */
-    body .top-navbar { background: rgba(246,245,242,.86); border-bottom: 1px solid var(--lx-line); box-shadow: none; backdrop-filter: saturate(1.2) blur(12px); }
+    body .top-navbar { background: rgba(246,246,249,.86); border-bottom: 1px solid var(--lx-line); box-shadow: none; backdrop-filter: saturate(1.2) blur(12px); }
     body #pageTitle { color: var(--lx-ink) !important; font-weight: 500 !important; letter-spacing: -.005em; font-size: 1.02rem; }
     body .top-navbar .btn, body .top-navbar .badge, body .server-clock-badge { background: var(--lx-surface) !important; color: var(--lx-ink-2) !important; border: 1px solid var(--lx-line) !important; box-shadow: none !important; border-radius: 999px !important; font-weight: 500 !important; }
     body .server-clock-label { color: var(--lx-muted) !important; }
@@ -736,12 +740,12 @@
     /* Forms */
     body .form-control, body .form-select, body .select2-container--bootstrap-5 .select2-selection, body .input-group-text { border-color: var(--lx-line) !important; border-radius: 10px; background-color: var(--lx-surface); color: var(--lx-ink); box-shadow: none !important; }
     body .input-group-text { background: var(--lx-bg) !important; color: var(--lx-muted); }
-    body .form-control:focus, body .form-select:focus { border-color: var(--lx-accent) !important; box-shadow: 0 0 0 3px rgba(154,123,79,.14) !important; }
+    body .form-control:focus, body .form-select:focus { border-color: var(--lx-accent) !important; box-shadow: 0 0 0 3px rgba(114,84,204,.15) !important; }
     body .form-label, body label { color: var(--lx-ink-2); font-weight: 500; }
     body .form-check-input:checked { background-color: var(--lx-ink); border-color: var(--lx-ink); }
 
     /* Tables */
-    body .table { --bs-table-bg: transparent; --bs-table-striped-bg: #faf9f6; --bs-table-hover-bg: #f8f6f2; color: var(--lx-ink); border-color: var(--lx-line-soft); }
+    body .table { --bs-table-bg: transparent; --bs-table-striped-bg: #fafafc; --bs-table-hover-bg: #f7f6fb; color: var(--lx-ink); border-color: var(--lx-line-soft); }
     body .table > thead th, body .table thead.table-light th, body .table thead.table-dark th { background: var(--lx-surface) !important; color: var(--lx-muted) !important; font-weight: 500 !important; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--lx-line) !important; border-top: 0 !important; }
     body .table td { border-color: var(--lx-line-soft) !important; vertical-align: middle; }
 
@@ -761,7 +765,7 @@
     body .alert-info, body .alert-primary { background: var(--lx-accent-soft); border-color: #e7dcc9; }
 
     /* Modals, dropdowns */
-    body .modal-content { border: 1px solid var(--lx-line); border-radius: 18px; box-shadow: 0 24px 60px rgba(27,27,26,.12); }
+    body .modal-content { border: 1px solid var(--lx-line); border-radius: 18px; box-shadow: 0 24px 60px rgba(15,14,23,.14); }
     body .modal-header { border-bottom: 1px solid var(--lx-line-soft); }
     body .modal-footer { border-top: 1px solid var(--lx-line-soft); }
     body .modal-header[class*="bg-"] { background: var(--lx-surface) !important; color: var(--lx-ink) !important; }
@@ -776,7 +780,7 @@
     /* Upload */
     body .file-drop-zone { background: var(--lx-surface) !important; border: 1px dashed #cfcac1 !important; border-radius: var(--lx-radius) !important; box-shadow: none !important; }
     body .file-drop-zone::before, body .file-drop-zone::after { display: none !important; }
-    body .file-drop-zone:hover, body .file-drop-zone.is-dragover { border-color: var(--lx-accent) !important; background: #fdfcfa !important; }
+    body .file-drop-zone:hover, body .file-drop-zone.is-dragover { border-color: var(--lx-accent) !important; background: #fbfaff !important; }
     body .upload-cloud-icon, body .upload-heading-icon { background: var(--lx-bg) !important; color: var(--lx-accent) !important; box-shadow: none !important; border: 1px solid var(--lx-line); }
     body .upload-format-chip { background: var(--lx-bg) !important; border: 1px solid var(--lx-line) !important; color: var(--lx-ink-2) !important; }
 
@@ -798,10 +802,16 @@
     body .clickable-stge { color: var(--lx-ink) !important; text-decoration: underline; text-decoration-color: var(--lx-line); text-underline-offset: 3px; }
     body .clickable-stge:hover { text-decoration-color: var(--lx-accent); }
 
-    body .data-group-row td { background: #f8f6f2 !important; color: var(--lx-ink) !important; font-weight: 500 !important; border-top: 1px solid var(--lx-line) !important; }
+    body .data-group-row td { background: #f7f6fb !important; color: var(--lx-ink) !important; font-weight: 500 !important; border-top: 1px solid var(--lx-line) !important; }
     body .data-group-row td i { color: var(--lx-accent) !important; }
     body .data-group-row td::after { color: var(--lx-muted) !important; }
 
+    body .sidebar-brand { position: relative; }
+    body .sidebar-brand::after { content: ''; position: absolute; left: 1.2rem; right: 1.2rem; bottom: -1px; height: 1px; background: var(--lx-brand-grad); opacity: .7; }
+    body .sidebar-logo-img, body .login-logo-img, body .top-navbar img[alt="ACE Logo"] { border-radius: 8px; }
+    body #view-login .card-custom { position: relative; overflow: hidden; }
+    body #view-login .card-custom::before { content: ''; display: block !important; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--lx-brand-grad); }
+    body .badge.bg-warning, body .badge-late { background: #fbe9fb !important; color: #a32ba6 !important; }
     body #sidebar.d-none ~ #main-content { margin-left: 0 !important; }
     body #view-login.auth-container { min-height: calc(100vh - 160px); display: flex; flex-direction: column; justify-content: center; }
     body #view-login .card-custom { max-width: 440px; margin-left: auto; margin-right: auto; width: 100%; }
@@ -809,7 +819,7 @@
     /* Quiet loading indicator used instead of the full-screen dialog for page reads */
     .lx-loading-bar { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 2000; pointer-events: none; opacity: 0; transition: opacity .2s; overflow: hidden; }
     .lx-loading-bar.active { opacity: 1; }
-    .lx-loading-bar::before { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--lx-accent); animation: lxSlide 1.1s ease-in-out infinite; }
+    .lx-loading-bar::before { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--lx-brand-grad); animation: lxSlide 1.1s ease-in-out infinite; }
     @keyframes lxSlide { from { left: -35%; } to { left: 100%; } }
     @media (prefers-reduced-motion: reduce) { .lx-loading-bar::before { animation: none; left: 0; width: 100%; opacity: .5; } }
   </style>
@@ -7391,7 +7401,7 @@ function handleSavePositions() {
        colours set by the page are mapped by hue to the theme's colours. */
     (function themeCharts() {
       if (!window.Chart) return;
-      const P = { green: [79, 122, 95], gold: [176, 138, 82], red: [155, 59, 50], ink: [43, 42, 40], stone: [168, 162, 153] };
+      const P = { green: [75, 140, 214], gold: [217, 79, 217], red: [190, 52, 95], ink: [114, 84, 204], stone: [160, 158, 176] };
       function parse(c) {
         if (typeof c !== 'string') return null;
         let m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
@@ -7413,11 +7423,11 @@ function handleSavePositions() {
       }
       function mapValue(v) { return Array.isArray(v) ? v.map(mapColor) : mapColor(v); }
       Chart.defaults.font.family = "'IBM Plex Sans Thai', 'Kanit', system-ui, sans-serif";
-      Chart.defaults.color = '#6f6c66';
-      Chart.defaults.borderColor = '#efede8';
+      Chart.defaults.color = '#686676';
+      Chart.defaults.borderColor = '#efeef4';
       Chart.defaults.plugins.legend.labels.boxWidth = 10;
       Chart.defaults.plugins.legend.labels.boxHeight = 10;
-      Chart.defaults.plugins.tooltip.backgroundColor = '#1b1b1a';
+      Chart.defaults.plugins.tooltip.backgroundColor = '#0f0e17';
       Chart.defaults.plugins.tooltip.cornerRadius = 8;
       Chart.defaults.elements.line.borderWidth = 2;
       Chart.defaults.elements.point.radius = 0;
