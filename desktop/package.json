@@ -18,10 +18,32 @@
   "build": {
     "appId": "com.ace.contentportal",
     "productName": "ACE Content Portal",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "config.json", "build/icon.png"],
-    "win": { "icon": "build/icon.png", "artifactName": "ACE-Content-Portal-Setup-${version}.exe" },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "ACE Content Portal" },
-    "mac": { "icon": "build/icon.png", "category": "public.app-category.business", "identity": null, "artifactName": "ACE-Content-Portal-${version}.dmg" }
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "config.json",
+      "setup.html",
+      "build/icon.png"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "artifactName": "ACE-Content-Portal-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "ACE Content Portal"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.business",
+      "identity": null,
+      "artifactName": "ACE-Content-Portal-${version}.dmg"
+    }
   }
 }
