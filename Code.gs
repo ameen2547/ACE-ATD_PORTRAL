@@ -258,11 +258,14 @@ function doGet(e) {
 
 // Public: web-app URL and optional desktop-installer download link for the install guide.
 function getDesktopInstallInfo() {
-  let url = '';
-  try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
   let download = '';
   try { download = PropertiesService.getScriptProperties().getProperty('DESKTOP_DOWNLOAD_URL') || ''; } catch (e) {}
-  return { appUrl: url, downloadUrl: /^https:\/\//.test(download) ? download : '' };
+  return {
+    appUrl: 'https://script.google.com/macros/s/AKfycbxZHguoGmCs0B1Ddxo1YZN_KIlRfSabaKkQ3CfrTwkjuh6Fmr-JHel9rQZlE9LxszpA7g/exec',
+    downloadUrl: /^https:\/\//.test(download) ? download : '',
+    macUrl: 'https://drive.google.com/file/d/1b-9sPU51ZHymM1RtYK4W1M8AQsuYXRsW/view?usp=drive_link',
+    winUrl: 'https://drive.google.com/file/d/1jQ4biRGegNCOnWwQY6T8J-7ncZ_uemon/view?usp=drive_link'
+  };
 }
 
 // Public clock endpoint: returns only server time and its display timezone.

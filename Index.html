@@ -2082,13 +2082,15 @@
           <div class="col-md-6"><div class="border rounded-3 p-3 h-100">
             <div class="fw-bold mb-2"><span class="badge bg-dark me-1">วิธีที่ 2</span>ไฟล์ติดตั้งโปรแกรม</div>
             <div class="small mb-2">Windows (.exe) และ Mac (.dmg) ดาวน์โหลดแล้วดับเบิลคลิกติดตั้ง</div>
-            <a id="desktopDownloadLink" class="btn btn-primary btn-sm d-none" target="_blank" rel="noopener"><i class="fa-solid fa-download me-1"></i>ดาวน์โหลดไฟล์ติดตั้ง</a>
-            <div id="desktopDownloadMissing" class="small text-muted">ผู้ดูแลระบบยังไม่ได้ใส่ลิงก์ดาวน์โหลด</div>
+            <div class="d-flex flex-wrap gap-2">
+              <a id="desktopDownloadWin" class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="https:\/\/drive.google.com/file/d/1jQ4biRGegNCOnWwQY6T8J-7ncZ_uemon/view?usp=drive_link"><i class="fa-brands fa-windows me-1"></i>ดาวน์โหลดสำหรับ Windows</a>
+              <a id="desktopDownloadMac" class="btn btn-dark btn-sm" target="_blank" rel="noopener" href="https:\/\/drive.google.com/file/d/1b-9sPU51ZHymM1RtYK4W1M8AQsuYXRsW/view?usp=drive_link"><i class="fa-brands fa-apple me-1"></i>ดาวน์โหลดสำหรับ Mac</a>
+            </div>
             <div class="small text-muted mt-2">ครั้งแรกที่เปิด Windows อาจขึ้น "Windows protected your PC" ให้กด <i>More info → Run anyway</i> ส่วน Mac ให้คลิกขวาที่แอป → <i>Open</i></div>
           </div></div>
         </div>
         <label class="form-label small fw-bold mt-3 mb-1" for="desktopAppUrl">ลิงก์ระบบ</label>
-        <div class="input-group input-group-sm"><input id="desktopAppUrl" class="form-control" readonly><button class="btn btn-outline-secondary" type="button" id="btnCopyAppUrl"><i class="fa-regular fa-copy me-1"></i>คัดลอก</button></div>
+        <div class="input-group input-group-sm"><input id="desktopAppUrl" class="form-control" readonly value="https:\/\/script.google.com/macros/s/AKfycbxZHguoGmCs0B1Ddxo1YZN_KIlRfSabaKkQ3CfrTwkjuh6Fmr-JHel9rQZlE9LxszpA7g/exec"><button class="btn btn-outline-secondary" type="button" id="btnCopyAppUrl"><i class="fa-regular fa-copy me-1"></i>คัดลอก</button></div>
       </div>
     </div></div>
   </div>
@@ -3589,9 +3591,9 @@
       bootstrap.Modal.getOrCreateInstance(document.getElementById('desktopInstallModal')).show();
       google.script.run.withSuccessHandler(function(info) {
         info = info || {};
-        $('#desktopAppUrl').val(info.appUrl || '');
-        $('#desktopDownloadLink').toggleClass('d-none', !info.downloadUrl).attr('href', info.downloadUrl || '#');
-        $('#desktopDownloadMissing').toggleClass('d-none', !!info.downloadUrl);
+        if (info.appUrl) $('#desktopAppUrl').val(info.appUrl);
+        if (info.winUrl) $('#desktopDownloadWin').attr('href', info.winUrl);
+        if (info.macUrl) $('#desktopDownloadMac').attr('href', info.macUrl);
       }).withFailureHandler(function() {}).getDesktopInstallInfo();
     }
 
