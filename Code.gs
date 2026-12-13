@@ -4951,6 +4951,72 @@ function hrDateText_(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : '';
 }
 
+// Columns of the existing roster ('vj mc all', copied from the source spreadsheet) that
+// already hold employee-file data. Their values fill the employee file wherever the
+// file itself has nothing saved yet, so existing data shows up without re-typing.
+const EMP_PROFILE_ROSTER_ALIASES_ = {
+  phone: ['PHONE', 'TEL', 'TELEPHONE', 'MOBILE', 'MOBILE PHONE', 'PHONE NUMBER', 'CONTACT NUMBER', 'เบอร์โทร', 'เบอร์โทรศัพท์', 'โทรศัพท์', 'เบอร์', 'มือถือ'],
+  email: ['EMAIL', 'E-MAIL', 'MAIL', 'อีเมล', 'อีเมล์'],
+  lineId: ['LINE', 'LINE ID', 'LINEID', 'ไลน์', 'ไอดีไลน์'],
+  birthday: ['BIRTHDAY', 'BIRTH DATE', 'BIRTHDATE', 'DATE OF BIRTH', 'DOB', 'วันเกิด', 'วันเดือนปีเกิด'],
+  address: ['ADDRESS', 'ที่อยู่'],
+  emergencyName: ['EMERGENCY CONTACT', 'EMERGENCY NAME', 'ผู้ติดต่อฉุกเฉิน', 'บุคคลติดต่อฉุกเฉิน'],
+  emergencyRelation: ['EMERGENCY RELATION', 'RELATIONSHIP', 'ความสัมพันธ์'],
+  emergencyPhone: ['EMERGENCY PHONE', 'EMERGENCY TEL', 'เบอร์ฉุกเฉิน', 'เบอร์ติดต่อฉุกเฉิน'],
+  contractType: ['CONTRACT', 'CONTRACT TYPE', 'EMPLOYMENT TYPE', 'EMPLOYEE TYPE', 'ประเภทการจ้าง', 'ประเภทพนักงาน', 'ประเภทสัญญา'],
+  probationEnd: ['PROBATION END', 'PROBATION', 'วันครบทดลองงาน', 'ครบทดลองงาน'],
+  endDate: ['END DATE', 'RESIGN DATE', 'RESIGNATION DATE', 'LAST DAY', 'วันที่ลาออก', 'วันลาออก', 'วันที่พ้นสภาพ'],
+  endReason: ['RESIGN REASON', 'REASON FOR LEAVING', 'เหตุผลที่ลาออก', 'สาเหตุที่ลาออก'],
+  payType: ['PAY TYPE', 'WAGE TYPE', 'รูปแบบค่าจ้าง', 'ประเภทค่าจ้าง'],
+  payRate: ['SALARY', 'WAGE', 'PAY', 'PAY RATE', 'RATE', 'เงินเดือน', 'ค่าจ้าง', 'อัตราค่าจ้าง'],
+  bankName: ['BANK', 'BANK NAME', 'ธนาคาร'],
+  bankAccount: ['BANK ACCOUNT', 'ACCOUNT NO', 'ACCOUNT NUMBER', 'BANK ACC', 'เลขบัญชี', 'เลขที่บัญชี', 'บัญชีธนาคาร'],
+  note: ['NOTE', 'NOTES', 'REMARK', 'REMARKS', 'หมายเหตุ']
+};
+const EMP_ROSTER_HIDDEN_COLUMNS_ = ['PASSWORD', 'PASS', 'รหัสผ่าน'];
+
+// Reads the roster once: per Employee ID, the employee-file values found in existing
+// columns, and every other non-empty column (shown as "other data from the database").
+function readRosterProfileData_(ss) {
+  const out = {};
+  const sheet = ss.getSheetByName('vj mc all');
+  if (!sheet || sheet.getLastRow() < 2) return out;
+  const rows = sheet.getDataRange().getValues();
+  const headers = rows[0].map(h => hrText_(h));
+  const norm = h => normalizeRosterHeader_(h);
+  const idIdx = rosterFieldIndexes_(rows[0]).employeeId;
+  if (idIdx < 0) return out;
+  const used = {};
+  Object.keys(ROSTER_FIELD_ALIASES_).forEach(k => ROSTER_FIELD_ALIASES_[k].forEach(a => { used[norm(a)] = true; }));
+  EMP_ROSTER_HIDDEN_COLUMNS_.forEach(a => { used[norm(a)] = true; });
+  const fieldCols = {};
+  Object.keys(EMP_PROFILE_ROSTER_ALIASES_).forEach(function(key) {
+    const c = findRosterHeaderIndex_(headers, EMP_PROFILE_ROSTER_ALIASES_[key]);
+    if (c >= 0) { fieldCols[key] = c; used[norm(headers[c])] = true; }
+  });
+  const cellText = v => v instanceof Date ? (Utilities.formatDate(v, 'Asia/Bangkok', 'HH:mm:ss') === '00:00:00' || v.getFullYear() > 1900 ? hrDateText_(v) : Utilities.formatDate(v, 'Asia/Bangkok', 'HH:mm')) : hrText_(v);
+  for (let i = 1; i < rows.length; i++) {
+    const id = hrText_(rows[i][idIdx]).toUpperCase();
+    if (!id) continue;
+    const fields = {};
+    Object.keys(fieldCols).forEach(function(key) {
+      const raw = rows[i][fieldCols[key]];
+      const field = EMP_PROFILE_FIELDS_.find(f => f.key === key);
+      let value = field && field.kind === 'date' ? hrDateText_(raw) : cellText(raw);
+      if (field && field.kind === 'number' && value) { const n = Number(String(value).replace(/[, ]/g, '')); value = isFinite(n) ? String(n) : value; }
+      if (value) fields[key] = value;
+    });
+    const extra = [];
+    headers.forEach(function(h, c) {
+      if (!h || used[norm(h)] || /^SOURCE_COLUMN_\d+$/.test(h)) return;
+      const value = cellText(rows[i][c]);
+      if (value) extra.push({ label: h, value: value.slice(0, 300) });
+    });
+    out[id] = { fields: fields, extra: extra };
+  }
+  return out;
+}
+
 function readEmployeeProfiles_(ss) {
   const sheet = ss.getSheetByName(EMP_PROFILE_SHEET_);
   const map = {};
@@ -4974,6 +5040,19 @@ function publicProfile_(profile, canSeePay) {
   out.updatedBy = profile ? profile.updatedBy || '' : '';
   out.updatedAt = profile ? profile.updatedAt || '' : '';
   return out;
+}
+
+// Employee-file values: what was saved in the app, else what the existing roster holds.
+function mergedProfile_(saved, rosterData) {
+  const fields = rosterData ? rosterData.fields : {};
+  if (!saved && !rosterData) return null;
+  const merged = Object.assign({}, saved || {});
+  const fromRoster = [];
+  EMP_PROFILE_FIELDS_.forEach(function(f) {
+    if (!merged[f.key] && fields[f.key]) { merged[f.key] = fields[f.key]; fromRoster.push(f.key); }
+  });
+  merged._fromRoster = fromRoster;
+  return merged;
 }
 
 // Share of the non-pay profile fields that are filled in (0-100).
@@ -5089,6 +5168,7 @@ function getEmployeeHub(currentUser) {
     if (!list || list.success === false) return { success: false, message: (list && list.message) || 'โหลดรายชื่อพนักงานไม่สำเร็จ' };
     const ss = getDatabase();
     const profiles = readEmployeeProfiles_(ss);
+    const rosterData = readRosterProfileData_(ss);
     const today = todayKey_();
     const month = today.slice(0, 7);
     const in30 = addDaysToKey_(today, 30);
@@ -5107,7 +5187,8 @@ function getEmployeeHub(currentUser) {
     const alerts = { probation: [], birthdays: [], incomplete: [] };
     const teamCounts = {};
     const members = list.members.map(function(m) {
-      const profile = profiles[hrText_(m.employeeId).toUpperCase()] || null;
+      const idKey = hrText_(m.employeeId).toUpperCase();
+      const profile = mergedProfile_(profiles[idKey] || null, rosterData[idKey] || null);
       const active = m.employmentStatus !== 'Resigned';
       const startDate = hrDateText_(String(m.workStart || '').slice(0, 10));
       const person = { employeeId: m.employeeId, stgeName: String(m.stgeName), team: String(m.team || 'DEFAULT') };
@@ -5155,7 +5236,9 @@ function getEmployeeRecord(currentUser, employeeId, stgeName, team) {
     const ss = getDatabase();
     const id = hrText_(employeeId).toUpperCase();
     const canSeePay = authUser.role === 'Super Admin';
-    const profile = id ? readEmployeeProfiles_(ss)[id] || null : null;
+    const rosterData = id ? readRosterProfileData_(ss)[id] || null : null;
+    const profile = id ? mergedProfile_(readEmployeeProfiles_(ss)[id] || null, rosterData) : null;
+    const sensitiveFromRoster = !canSeePay ? EMP_PROFILE_FIELDS_.filter(f => f.sensitive).map(f => f.key) : [];
     const person = { employeeId: hrText_(employeeId), stgeName: details.member.stgeName, team: details.member.team };
     const year = todayKey_().slice(0, 4);
     const leaves = readLeaves_(ss).filter(l => leaveBelongsTo_(l, person)).sort((a, b) => b.startDate.localeCompare(a.startDate));
@@ -5171,6 +5254,8 @@ function getEmployeeRecord(currentUser, employeeId, stgeName, team) {
     return {
       success: true, member: Object.assign({ employeeId: hrText_(employeeId) }, details.member), stats: details.stats, recentLogs: details.recentLogs,
       profile: publicProfile_(profile, canSeePay), completeness: profileCompleteness_(profile), canSeePay: canSeePay,
+      fromRoster: profile && profile._fromRoster ? profile._fromRoster.filter(k => sensitiveFromRoster.indexOf(k) < 0) : [],
+      extraFields: rosterData ? rosterData.extra.filter(e => canSeePay || !/SALARY|WAGE|เงินเดือน|ค่าจ้าง|BANK|บัญชี|ธนาคาร/i.test(e.label)) : [],
       leaveBalances: leaveBalances_(person, leaves, year), leaves: leaves.slice(0, 20).map(l => ({ typeLabel: l.typeLabel, startDate: l.startDate, endDate: l.endDate, days: l.days, status: l.status, reason: l.reason })),
       history: history, year: year
     };
@@ -5208,11 +5293,16 @@ function saveEmployeeProfile(currentUser, employeeId, profileInput, clientIp) {
     const rowNumber = existing ? existing._row : sheet.getLastRow() + 1;
     const rowValues = existing ? sheet.getRange(rowNumber, 1, 1, headers.length).getDisplayValues()[0] : headers.map(() => '');
     const set = (header, value) => { const c = headers.indexOf(header); if (c >= 0) rowValues[c] = safeImportCellText_(value); };
+    const rosterFields = (readRosterProfileData_(ss)[id.toUpperCase()] || { fields: {} }).fields;
     const history = [];
     EMP_PROFILE_FIELDS_.forEach(function(f) {
       if (!Object.prototype.hasOwnProperty.call(clean, f.key)) return;
-      const before = existing ? existing[f.key] || '' : '';
-      if (before === clean[f.key]) return;
+      const saved = existing ? existing[f.key] || '' : '';
+      const before = saved || rosterFields[f.key] || '';
+      // A value that only repeats the existing database column is not copied, so the
+      // employee file keeps following that column until someone changes it here.
+      if (!saved && clean[f.key] === (rosterFields[f.key] || '')) return;
+      if (saved === clean[f.key]) return;
       history.push({ employeeId: member.employeeId, stgeName: member.stgeName, field: f.label, oldValue: f.sensitive ? (before ? '•••' : '') : before, newValue: f.sensitive ? (clean[f.key] ? 'แก้ไขแล้ว' : 'ลบออก') : clean[f.key] });
       set(f.header, clean[f.key]);
     });
@@ -5280,10 +5370,13 @@ function setRosterMode(currentUser, mode, clientIp, options) {
 function getPayrollProfileMap(currentUser) {
   if (!isAuthorizedUser_(currentUser, 'Super Admin')) return { success: false, map: {} };
   try {
-    const profiles = readEmployeeProfiles_(getDatabase());
+    const ss = getDatabase();
+    const saved = readEmployeeProfiles_(ss);
+    const rosterData = readRosterProfileData_(ss);
     const map = {};
-    Object.keys(profiles).forEach(function(id) {
-      const p = profiles[id];
+    Object.keys(rosterData).concat(Object.keys(saved)).forEach(function(id) {
+      if (map[id]) return;
+      const p = mergedProfile_(saved[id] || null, rosterData[id] || null) || {};
       map[id] = { contractType: p.contractType, payType: p.payType, payRate: p.payRate, bankName: p.bankName, bankAccount: p.bankAccount };
     });
     return { success: true, map: map };

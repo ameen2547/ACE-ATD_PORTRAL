@@ -846,6 +846,7 @@
     #appUpdateBanner .btn { white-space: nowrap; }
     body.mobile-nav-visible #appUpdateBanner { bottom: 5rem; }
     @media (max-width: 576px) { #appUpdateBanner { left: .75rem; right: .75rem; transform: none; max-width: none; } }
+    .hr-from-roster { border-color: var(--lx-accent, #7254cc) !important; background: var(--lx-accent-soft, #f1edfb) !important; }
     .sidebar-app-version { font-size: .72rem; color: var(--lx-muted, #686676); padding: .25rem 1.25rem 1rem; }
   </style>
 </head>
@@ -2333,6 +2334,7 @@
                 <div class="col-12 col-lg-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">ข้อมูลการทำงาน</div><dl class="row small mb-0" id="hrRecordWork"></dl></div></div>
                 <div class="col-12 col-lg-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">ติดต่อ</div><dl class="row small mb-0" id="hrRecordContact"></dl></div></div>
               </div>
+              <div class="border rounded-3 p-3 mt-3 d-none" id="hrRecordExtraBox"><div class="fw-bold mb-1">ข้อมูลอื่นจากฐานข้อมูลเดิม</div><div class="small text-muted mb-2">คอลัมน์อื่นในชีต vj mc all ของพนักงานคนนี้</div><dl class="row small mb-0" id="hrRecordExtra"></dl></div>
               <div class="fw-bold mt-3 mb-2">บันทึกเวลาล่าสุด</div>
               <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th>ชั่วโมง</th><th>สถานะ</th></tr></thead><tbody id="hrRecordLogs"></tbody></table></div>
             </div>
@@ -7580,7 +7582,12 @@ function handleSavePositions() {
         fill($('#hrPayType'), pays, p.payType);
         $('#hrProfileForm [data-hr]').each(function() { const key = $(this).data('hr'); if (key !== 'contractType' && key !== 'payType') $(this).val(p[key] || ''); });
         $('#hrPayBlock').toggleClass('d-none', !res.canSeePay);
-        $('#hrProfileUpdated').text(p.updatedAt ? 'แก้ไขล่าสุด ' + p.updatedAt + (p.updatedBy ? ' โดย ' + p.updatedBy : '') : 'ยังไม่เคยกรอกข้อมูล');
+        $('#hrProfileUpdated').text((p.updatedAt ? 'แก้ไขล่าสุด ' + p.updatedAt + (p.updatedBy ? ' โดย ' + p.updatedBy : '') : 'ยังไม่เคยแก้ในแอป') + ((res.fromRoster || []).length ? ' · ช่องที่มีขอบสีม่วงดึงมาจากฐานข้อมูลเดิม' : ''));
+        $('#hrProfileForm [data-hr]').removeClass('hr-from-roster').removeAttr('title');
+        (res.fromRoster || []).forEach(function(key) { $('#hrProfileForm [data-hr="' + key + '"]').addClass('hr-from-roster').attr('title', 'ดึงมาจากฐานข้อมูลเดิม (vj mc all)'); });
+        const extra = res.extraFields || [];
+        $('#hrRecordExtraBox').toggleClass('d-none', !extra.length);
+        $('#hrRecordExtra').html(extra.map(function(e) { return '\x3Cdt class="col-5 text-muted fw-normal">' + escapeHtml(e.label) + '\x3C/dt>\x3Cdd class="col-7 mb-1">' + escapeHtml(e.value) + '\x3C/dd>'; }).join(''));
 
         $('#hrLeaveBalances').html((res.leaveBalances || []).map(function(b) {
           return '\x3Cdiv class="col-6 col-md-3">\x3Cdiv class="border rounded-3 p-2">\x3Cdiv class="small text-muted">' + escapeHtml(b.label) + ' ปี ' + escapeHtml(res.year) + '\x3C/div>\x3Cdiv class="fw-bold">ใช้ ' + b.used + (b.quota > 0 ? ' / ' + b.quota : '') + ' วัน\x3C/div>\x3Cdiv class="small text-muted">' + (b.remaining != null ? 'เหลือ ' + b.remaining + ' วัน' : '') + (b.pending ? ' · รอ ' + b.pending : '') + '\x3C/div>\x3C/div>\x3C/div>';
