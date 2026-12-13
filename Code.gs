@@ -7,11 +7,25 @@
 
 const SOURCE_SPREADSHEET_ID = PropertiesService.getScriptProperties().getProperty('SOURCE_SPREADSHEET_ID') || ''; // Configure in Apps Script Script Properties; never commit real spreadsheet IDs.
 
+// Where the employee roster lives. 'source' (default, the original behaviour): the
+// external source spreadsheet is authoritative and the sync rewrites 'vj mc all'.
+// 'portal': the portal's own 'vj mc all' sheet is the employee database; members are
+// added and edited only in the app, and the source spreadsheet is no longer read or
+// written. Switched by a Super Admin on the Employee registry page (setRosterMode).
+const ROSTER_MODE_KEY_ = 'ROSTER_MODE';
+function rosterMode_() {
+  try { return PropertiesService.getScriptProperties().getProperty(ROSTER_MODE_KEY_) === 'portal' ? 'portal' : 'source'; } catch (e) { return 'source'; }
+}
+function isPortalRosterPrimary_() { return rosterMode_() === 'portal'; }
+// True when member changes must also be written to the source spreadsheet.
+function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRosterPrimary_(); }
+
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.5.0';
-const APP_RELEASE_DATE = '2026-12-13';
+const APP_VERSION = '1.6.0';
+const APP_RELEASE_DATE = '2026-12-14';
 const APP_CHANGELOG_ = [
+  { version: '1.6.0', date: '2026-12-14', title: 'ระบบจัดการพนักงานเป็นระบบหลัก: ทะเบียนพนักงาน ประวัติพนักงานครบ และเลือกให้พอร์ทัลเป็นฐานข้อมูลหลัก' },
   { version: '1.5.0', date: '2026-12-13', title: 'หน้าสถานะระบบ ตรวจสุขภาพทุกส่วน และแจ้งเตือนเมื่อมีเวอร์ชันใหม่' },
   { version: '1.4.0', date: '2026-12-13', title: 'สร้างรหัสเข้าระบบตัวเลข 5 หลักอัตโนมัติให้ VJ/MC ใหม่' },
   { version: '1.3.0', date: '2026-12-11', title: 'ดีไซน์เรียบหรู โหลดเร็วขึ้น export เงินเดือน งานรออนุมัติ ย้ายข้อมูลเก่า' },
@@ -252,9 +266,12 @@ function revokeUserSessions_(userType, username) {
   } catch (e) {}
 }
 
+// The signed-in person of this server call, used to stamp employee history rows.
+var CURRENT_ACTOR_ = '';
 function isAuthorizedUser_(clientUser, requiredRole) {
   const session = getAuthenticatedSession_(clientUser);
   if (!session) return null;
+  CURRENT_ACTOR_ = String(session.name || session.username || session.stgeName || '');
   if (requiredRole === 'Employee') return session.userType === 'Employee' ? session : null;
   if (session.userType !== 'Admin') return null;
   if (requiredRole === 'Super Admin') return session.role === 'Super Admin' ? session : null;
@@ -423,6 +440,7 @@ function rosterSyncedRecently_() {
 // Page loads re-sync the roster at most every few minutes; the source edit trigger
 // and the 15-minute trigger keep it fresh in between.
 function syncRosterIfStale_() {
+  if (isPortalRosterPrimary_()) return { success: true, message: '', skipped: true, portal: true };
   if (rosterSyncedRecently_()) return { success: true, message: '', skipped: true };
   return syncEmployeeRosterFromSource_();
 }
@@ -615,7 +633,7 @@ function applyRosterMemberChange_(identity, changes, options) {
   if (dbMatches.length > 1) return { success: false, message: 'พบพนักงานชื่อนี้มากกว่า 1 คน กรุณาระบุทีมหรือรหัสพนักงาน' };
   if (!dbMatches.length && !opts.allowCreate) return { success: false, message: 'ไม่พบพนักงานที่เลือก กรุณาโหลดรายชื่อใหม่' };
   let sourceResult = null;
-  if (SOURCE_SPREADSHEET_ID) {
+  if (sourceRosterActive_()) {
     try {
       const sourceSheet = openSourceRosterSheet_();
       if (!sourceSheet) throw new Error('ไม่พบชีตพนักงานในไฟล์ต้นฉบับ');
@@ -628,6 +646,7 @@ function applyRosterMemberChange_(identity, changes, options) {
   }
   const dbResult = writeRosterMemberRow_(dbSheet, identity, changes, { allowCreate: !!opts.allowCreate });
   if (dbResult.status === 'ambiguous' || dbResult.status === 'missing') return { success: false, message: 'ไม่พบพนักงานที่เลือก กรุณาโหลดรายชื่อใหม่' };
+  try { recordRosterChangeHistory_(ss, dbRows, dbMatches[0] || 0, changes, dbResult.status === 'added'); } catch (e) {}
   CacheService.getScriptCache().remove('EMPLOYEE_LOGIN_NAME_OPTIONS_V2');
   return { success: true, status: dbResult.status, row: dbResult.row };
 }
@@ -647,7 +666,12 @@ function rosterRowsEqual_(oldRows, newRows) {
 // Raw source columns are retained; canonical columns are added for app features.
 // Every roster sync (page load, source edit, 15-minute trigger, button) records its
 // outcome so the System status page can show when it last ran and whether it worked.
-function syncEmployeeRosterFromSource_() {
+function syncEmployeeRosterFromSource_(options) {
+  // Portal-primary: the app's own roster is authoritative, so nothing is read from or
+  // written over by the source spreadsheet (only setRosterMode imports, with force).
+  if (isPortalRosterPrimary_() && !(options && options.force)) {
+    return { success: true, skipped: true, portal: true, message: 'ใช้พอร์ทัลเป็นฐานข้อมูลพนักงานหลัก จึงไม่ซิงค์จากไฟล์ต้นฉบับ' };
+  }
   const result = syncEmployeeRosterFromSourceCore_();
   try {
     const busy = result && !result.success && /กำลังซิงค์/.test(String(result.message || ''));
@@ -1758,7 +1782,7 @@ function getAllMembersWithTeams(currentUser, skipSync) {
         workDays: employeeIdIdx >= 0 ? (scheduleMap[String(data[i][employeeIdIdx] || '').trim().toUpperCase()] || '') : ''
       });
     }
-    return { success: true, members: members, syncSuccess: !!syncResult.success, message: syncResult.success ? '' : 'แสดงข้อมูลเดิมจากฐานข้อมูล แต่ซิงค์ไฟล์ต้นฉบับไม่สำเร็จ: ' + (syncResult.message || 'ไม่ทราบสาเหตุ') };
+    return { success: true, members: members, rosterMode: rosterMode_(), syncSuccess: !!syncResult.success, message: syncResult.success ? '' : 'แสดงข้อมูลเดิมจากฐานข้อมูล แต่ซิงค์ไฟล์ต้นฉบับไม่สำเร็จ: ' + (syncResult.message || 'ไม่ทราบสาเหตุ') };
   } catch (e) {
     return { success: false, members: [], message: 'โหลดรายชื่อพนักงานไม่สำเร็จ: ' + (e && e.message ? e.message : String(e)) };
   }
@@ -1860,6 +1884,7 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
     if (!result.success) return result;
     // Personal work days (empty = use the team's work days).
     if (memberObj.workDays !== undefined) saveEmployeeWorkDays_(ss, employeeId, stgeName, changes.team || oldValue('team'), memberObj.workDays, authUser.name || authUser.username);
+    if (!isNew && oldEmployeeId && oldEmployeeId !== employeeId) { try { renameEmployeeProfileId_(ss, oldEmployeeId, employeeId); } catch (e) {} }
 
     // A new password, a lock or a resignation must end the member's current sessions.
     const revoked = !isNew && (changes.password || changes.status === 'Locked' || changes.employmentStatus === 'Resigned');
@@ -2759,7 +2784,7 @@ function deleteMember(stgeName, currentUser, clientIp, team, role) {
       return { success: false, message: 'ไม่พบพนักงาน หรือมีชื่อซ้ำจนระบุทีม/ตำแหน่งไม่ได้ จึงยังไม่ลบข้อมูล' };
     }
     // Delete from the source roster first; otherwise the next sync would bring the member back.
-    if (SOURCE_SPREADSHEET_ID) {
+    if (sourceRosterActive_()) {
       let sourceDeleted = false;
       try { sourceDeleted = deleteMemberFromSheet(openSourceRosterSheet_(), stageName, team, role); }
       catch (e) { return { success: false, message: 'ลบจากไฟล์ต้นฉบับไม่สำเร็จ จึงยังไม่ลบข้อมูล: ' + (e && e.message ? e.message : e) }; }
@@ -4662,13 +4687,24 @@ function getSystemStatus(currentUser, clientVersion, options) {
   });
 
   // ---------- Roster sync ----------
-  systemCheck_(checks, 'sync', 'source', 'ไฟล์รายชื่อต้นฉบับ', function() {
+  const portalPrimary = isPortalRosterPrimary_();
+  systemCheck_(checks, 'sync', 'rosterMode', 'ฐานข้อมูลพนักงานหลัก', function() {
+    const changed = all.ROSTER_MODE_CHANGED_AT ? ' · เปลี่ยนเมื่อ ' + all.ROSTER_MODE_CHANGED_AT + (all.ROSTER_MODE_CHANGED_BY ? ' โดย ' + all.ROSTER_MODE_CHANGED_BY : '') : '';
+    if (portalPrimary) return { detail: 'พอร์ทัล (เพิ่ม/แก้ไขพนักงานในแอปได้โดยตรง ไม่ซิงค์จากไฟล์ต้นฉบับ)' + changed, at: all.ROSTER_MODE_CHANGED_AT || '', action: 'admin-hr' };
+    return { detail: 'ไฟล์ต้นฉบับ (ระบบซิงค์เขียนทับรายชื่อจากไฟล์ต้นฉบับ)' + changed, action: 'admin-hr' };
+  });
+  if (portalPrimary) {
+    systemCheck_(checks, 'sync', 'rosterSync', 'ซิงค์รายชื่อจากไฟล์ต้นฉบับ', function() {
+      return { status: 'off', detail: 'ปิดอยู่ เพราะใช้พอร์ทัลเป็นฐานข้อมูลหลัก' + (hasTrigger('rosterScheduledSyncTrigger') ? ' (ยังมี trigger ซิงค์ค้างอยู่แต่ไม่ทำงาน)' : '') };
+    });
+  }
+  if (!portalPrimary) systemCheck_(checks, 'sync', 'source', 'ไฟล์รายชื่อต้นฉบับ', function() {
     if (!SOURCE_SPREADSHEET_ID) return { status: 'error', detail: 'ยังไม่ได้ตั้งค่า Script Property SOURCE_SPREADSHEET_ID', hint: 'ตั้งค่าใน Apps Script editor > Project Settings > Script Properties' };
     const source = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
     const sheet = source.getSheetByName('vj mc all') || source.getSheets()[0];
     return { detail: source.getName() + ' · ' + Math.max(0, sheet.getLastRow() - 1).toLocaleString() + ' แถว' };
   });
-  systemCheck_(checks, 'sync', 'rosterSync', 'ซิงค์รายชื่อพนักงานล่าสุด', function() {
+  if (!portalPrimary) systemCheck_(checks, 'sync', 'rosterSync', 'ซิงค์รายชื่อพนักงานล่าสุด', function() {
     const last = readJsonProp_(props, 'ROSTER_LAST_SYNC', null);
     const cachedMs = Number(CacheService.getScriptCache().get(ROSTER_SYNC_KEY_) || 0);
     if (!last) {
@@ -4682,7 +4718,7 @@ function getSystemStatus(currentUser, clientVersion, options) {
     const lastError = readJsonProp_(props, 'ROSTER_LAST_SYNC_ERROR', null);
     return { detail: detail + (lastError ? ' · ผิดพลาดครั้งล่าสุด ' + lastError.at : ''), at: last.at };
   });
-  systemCheck_(checks, 'sync', 'rosterTriggers', 'ซิงค์อัตโนมัติ (เมื่อไฟล์ต้นฉบับเปลี่ยน + ทุก 15 นาที)', function() {
+  if (!portalPrimary) systemCheck_(checks, 'sync', 'rosterTriggers', 'ซิงค์อัตโนมัติ (เมื่อไฟล์ต้นฉบับเปลี่ยน + ทุก 15 นาที)', function() {
     const onEdit = hasTrigger('rosterSourceEditTrigger') || hasTrigger('sourceRosterChanged_') || hasTrigger('sourceRosterChanged');
     const timed = hasTrigger('rosterScheduledSyncTrigger') || hasTrigger('scheduledSourceRosterSync_') || hasTrigger('scheduledSourceRosterSync');
     if (onEdit && timed) return { detail: 'ติดตั้งแล้ว' + (hasTrigger('rosterScheduledSyncTrigger') ? '' : ' (แบบเก่า กดติดตั้งใหม่เพื่อให้ทำงานแน่นอน)'), status: hasTrigger('rosterScheduledSyncTrigger') ? 'ok' : 'warn', fix: hasTrigger('rosterScheduledSyncTrigger') ? '' : 'install-roster-triggers' };
@@ -4731,7 +4767,7 @@ function getSystemStatus(currentUser, clientVersion, options) {
 
   // ---------- Settings ----------
   systemCheck_(checks, 'config', 'props', 'การตั้งค่า Script Properties', function() {
-    const missing = ['SPREADSHEET_ID', 'SOURCE_SPREADSHEET_ID'].filter(k => !all[k]);
+    const missing = (portalPrimary ? ['SPREADSHEET_ID'] : ['SPREADSHEET_ID', 'SOURCE_SPREADSHEET_ID']).filter(k => !all[k]);
     const optional = ['DESKTOP_DOWNLOAD_URL', 'BACKUP_FOLDER_ID'].filter(k => all[k]);
     if (missing.length) return { status: 'error', detail: 'ขาด: ' + missing.join(', ') };
     return { detail: 'ค่าที่จำเป็นครบ' + (optional.length ? ' · ตั้งค่าเพิ่มเติม: ' + optional.join(', ') : '') };
@@ -4839,7 +4875,9 @@ function rosterScheduledSyncTrigger(e) { if (isFromProjectTrigger_(e)) syncEmplo
 // Fixes only the problems the system can solve by itself. Problems that need a person
 // (permissions, Script Properties, pasting files, choosing settings) have no fix key.
 const SYSTEM_FIXES_ = {
-  'install-roster-triggers': { label: 'ติดตั้งซิงค์รายชื่ออัตโนมัติ', run: function() { return installRosterSyncTriggers_(); } },
+  'install-roster-triggers': { label: 'ติดตั้งซิงค์รายชื่ออัตโนมัติ', run: function() {
+    if (isPortalRosterPrimary_()) return { success: true, message: 'ใช้พอร์ทัลเป็นฐานข้อมูลหลัก ไม่ต้องติดตั้งซิงค์' };
+    return installRosterSyncTriggers_(); } },
   'sync-roster': { label: 'ซิงค์รายชื่อพนักงาน', run: function() {
     const r = syncEmployeeRosterFromSource_(); return { success: !!r.success, message: r.message + (r.count != null ? ' (' + r.count + ' คน)' : '') }; } },
   'install-automation': { label: 'ตั้งเวลาสำรองข้อมูลและสรุปรายวัน', run: function() {
@@ -4865,4 +4903,391 @@ function fixSystemIssues(currentUser, fixKeys, clientIp) {
   logSystemAction_('Super Admin', authUser.name, 'SYSTEM_AUTO_FIX', clientIp, results.map(r => (r.success ? '✓ ' : '✗ ') + r.label).join(', '));
   return { success: okCount === results.length, fixed: okCount, total: results.length, results: results,
     message: okCount === results.length ? 'แก้ไขเรียบร้อย ' + okCount + ' รายการ' : 'แก้ได้ ' + okCount + ' จาก ' + results.length + ' รายการ' };
+}
+
+/**
+ * ============================================================================
+ * Employee management (the core of the portal)
+ * - Employee_Profiles: HR details per Employee ID (contact, emergency contact,
+ *   contract, probation, resignation, pay and bank details, notes).
+ * - Employee_History: every change to a member's record (who, when, old -> new).
+ * - Employee registry page data (getEmployeeHub) and one employee's full record.
+ * - setRosterMode: makes the portal the employee database (final import from the
+ *   source spreadsheet, then the sync is switched off), or switches back.
+ * Pay and bank details are shown and changed by Super Admins only.
+ * ============================================================================
+ */
+const EMP_PROFILE_SHEET_ = 'Employee_Profiles';
+const EMP_HISTORY_SHEET_ = 'Employee_History';
+const EMP_HISTORY_HEADERS_ = ['At', 'EmployeeID', 'StageName', 'Field', 'OldValue', 'NewValue', 'By'];
+const EMP_PROFILE_FIELDS_ = [
+  { key: 'phone', header: 'Phone', label: 'เบอร์โทร', max: 40, kind: 'phone' },
+  { key: 'email', header: 'Email', label: 'อีเมล', max: 120, kind: 'email' },
+  { key: 'lineId', header: 'LineID', label: 'LINE ID', max: 80 },
+  { key: 'birthday', header: 'Birthday', label: 'วันเกิด', kind: 'date' },
+  { key: 'address', header: 'Address', label: 'ที่อยู่', max: 500 },
+  { key: 'emergencyName', header: 'EmergencyName', label: 'ผู้ติดต่อฉุกเฉิน', max: 120 },
+  { key: 'emergencyRelation', header: 'EmergencyRelation', label: 'ความสัมพันธ์', max: 60 },
+  { key: 'emergencyPhone', header: 'EmergencyPhone', label: 'เบอร์ติดต่อฉุกเฉิน', max: 40, kind: 'phone' },
+  { key: 'contractType', header: 'ContractType', label: 'ประเภทการจ้าง', max: 60 },
+  { key: 'probationEnd', header: 'ProbationEnd', label: 'วันครบทดลองงาน', kind: 'date' },
+  { key: 'endDate', header: 'EndDate', label: 'วันที่พ้นสภาพ', kind: 'date' },
+  { key: 'endReason', header: 'EndReason', label: 'เหตุผลที่พ้นสภาพ', max: 300 },
+  { key: 'payType', header: 'PayType', label: 'รูปแบบค่าจ้าง', max: 40, sensitive: true },
+  { key: 'payRate', header: 'PayRate', label: 'อัตราค่าจ้าง', kind: 'number', sensitive: true },
+  { key: 'bankName', header: 'BankName', label: 'ธนาคาร', max: 80, sensitive: true },
+  { key: 'bankAccount', header: 'BankAccount', label: 'เลขบัญชี', max: 40, sensitive: true },
+  { key: 'note', header: 'Note', label: 'บันทึกเพิ่มเติม', max: 1000 }
+];
+const EMP_PROFILE_HEADERS_ = ['EmployeeID', 'StageName', 'Team'].concat(EMP_PROFILE_FIELDS_.map(f => f.header)).concat(['UpdatedBy', 'UpdatedAt']);
+const EMP_CONTRACT_TYPES_ = ['พนักงานประจำ', 'ทดลองงาน', 'สัญญาจ้าง', 'พาร์ทไทม์', 'ฟรีแลนซ์'];
+const EMP_PAY_TYPES_ = ['รายเดือน', 'รายวัน', 'รายชั่วโมง', 'รายชิ้นงาน/คอมมิชชัน'];
+const ROSTER_FIELD_LABELS_ = { fullName: 'ชื่อ-นามสกุล', stgeName: 'Stage Name', team: 'ทีม', role: 'ตำแหน่ง', workStart: 'วันเริ่มงาน', password: 'รหัสผ่าน', idTikTok: 'TikTok ID', shift: 'กะ', status: 'สถานะบัญชี', employmentStatus: 'สถานะการทำงาน', employeeId: 'รหัสพนักงาน' };
+
+function hrText_(value) { return String(value == null ? '' : value).trim(); }
+function hrDateText_(value) {
+  if (value instanceof Date) return Utilities.formatDate(value, 'Asia/Bangkok', 'yyyy-MM-dd');
+  const text = hrText_(value).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : '';
+}
+
+function readEmployeeProfiles_(ss) {
+  const sheet = ss.getSheetByName(EMP_PROFILE_SHEET_);
+  const map = {};
+  if (!sheet || sheet.getLastRow() < 2) return map;
+  const rows = sheet.getDataRange().getDisplayValues();
+  const headers = rows[0].map(h => hrText_(h));
+  const col = name => headers.indexOf(name);
+  for (let i = 1; i < rows.length; i++) {
+    const id = hrText_(rows[i][col('EmployeeID')]).toUpperCase();
+    if (!id) continue;
+    const profile = { _row: i + 1, employeeId: id, updatedBy: col('UpdatedBy') >= 0 ? rows[i][col('UpdatedBy')] : '', updatedAt: col('UpdatedAt') >= 0 ? rows[i][col('UpdatedAt')] : '' };
+    EMP_PROFILE_FIELDS_.forEach(function(f) { const c = col(f.header); profile[f.key] = c >= 0 ? hrText_(rows[i][c]) : ''; });
+    map[id] = profile;
+  }
+  return map;
+}
+
+function publicProfile_(profile, canSeePay) {
+  const out = {};
+  EMP_PROFILE_FIELDS_.forEach(function(f) { if (!f.sensitive || canSeePay) out[f.key] = profile ? profile[f.key] || '' : ''; });
+  out.updatedBy = profile ? profile.updatedBy || '' : '';
+  out.updatedAt = profile ? profile.updatedAt || '' : '';
+  return out;
+}
+
+// Share of the non-pay profile fields that are filled in (0-100).
+function profileCompleteness_(profile) {
+  const keys = ['phone', 'email', 'lineId', 'birthday', 'address', 'emergencyName', 'emergencyPhone', 'contractType'];
+  if (!profile) return 0;
+  return Math.round(keys.filter(k => profile[k]).length * 100 / keys.length);
+}
+
+function appendEmployeeHistory_(ss, entries) {
+  if (!entries || !entries.length) return;
+  const sheet = ensureSheetWithHeaders_(ss, EMP_HISTORY_SHEET_, EMP_HISTORY_HEADERS_);
+  const at = nowText_();
+  const values = entries.map(e => [at, e.employeeId || '', e.stgeName || '', e.field || '', e.oldValue == null ? '' : e.oldValue, e.newValue == null ? '' : e.newValue, e.by || CURRENT_ACTOR_ || 'System']
+    .map(v => safeImportCellText_(String(v).slice(0, 500))));
+  const range = sheet.getRange(sheet.getLastRow() + 1, 1, values.length, EMP_HISTORY_HEADERS_.length);
+  range.setNumberFormat('@');
+  range.setValues(values);
+}
+
+// Called after every roster write made through the app (add, edit, status, team move).
+function recordRosterChangeHistory_(ss, dbRows, rowNumber, changes, isNew) {
+  const idx = rosterFieldIndexes_(dbRows[0] || []);
+  const oldRow = rowNumber ? dbRows[rowNumber - 1] || [] : [];
+  const old = key => (idx[key] >= 0 && oldRow[idx[key]] != null ? (oldRow[idx[key]] instanceof Date ? hrDateText_(oldRow[idx[key]]) : hrText_(oldRow[idx[key]])) : '');
+  const employeeId = hrText_(changes.employeeId) || old('employeeId');
+  const stage = hrText_(changes.stgeName) || old('stgeName') || old('fullName');
+  if (isNew) { appendEmployeeHistory_(ss, [{ employeeId: employeeId, stgeName: stage, field: 'สร้างพนักงาน', newValue: [changes.team, changes.role].filter(Boolean).join(' / ') }]); return; }
+  const entries = [];
+  Object.keys(changes).forEach(function(key) {
+    if (!ROSTER_FIELD_LABELS_[key]) return;
+    const before = old(key), after = hrText_(changes[key]);
+    const same = key === 'workStart' ? before.slice(0, 10) === after.slice(0, 10) : before === after;
+    if (same) return;
+    if (key === 'password') entries.push({ employeeId: employeeId, stgeName: stage, field: 'รหัสผ่าน', oldValue: '', newValue: 'เปลี่ยนรหัสผ่าน' });
+    else entries.push({ employeeId: employeeId, stgeName: stage, field: ROSTER_FIELD_LABELS_[key], oldValue: before, newValue: after });
+  });
+  appendEmployeeHistory_(ss, entries);
+}
+
+// Keeps a member's profile and history attached when their Employee ID is changed.
+function renameEmployeeProfileId_(ss, oldId, newId) {
+  const from = hrText_(oldId).toUpperCase(), to = hrText_(newId);
+  if (!from || !to || from === to.toUpperCase()) return;
+  [[EMP_PROFILE_SHEET_, 1], [EMP_HISTORY_SHEET_, 2]].forEach(function(spec) {
+    const sheet = ss.getSheetByName(spec[0]);
+    if (!sheet || sheet.getLastRow() < 2) return;
+    const range = sheet.getRange(2, spec[1], sheet.getLastRow() - 1, 1);
+    const ids = range.getDisplayValues();
+    let changed = false;
+    ids.forEach(function(row) { if (hrText_(row[0]).toUpperCase() === from) { row[0] = to; changed = true; } });
+    if (changed) { range.setNumberFormat('@'); range.setValues(ids); }
+  });
+}
+
+function validateProfileValue_(field, value) {
+  const text = hrText_(value);
+  if (!text) return { ok: true, value: '' };
+  if (field.kind === 'date') {
+    const d = hrDateText_(text);
+    return d && normalizeImportDate_(d) ? { ok: true, value: d } : { ok: false, message: field.label + ' ต้องเป็นวันที่ (ปี-เดือน-วัน)' };
+  }
+  if (field.kind === 'number') {
+    const n = Number(text.replace(/,/g, ''));
+    return isFinite(n) && n >= 0 && n < 100000000 ? { ok: true, value: String(n) } : { ok: false, message: field.label + ' ต้องเป็นตัวเลข' };
+  }
+  if (text.length > (field.max || 300)) return { ok: false, message: field.label + ' ยาวเกิน ' + field.max + ' ตัวอักษร' };
+  if (field.kind === 'phone' && !/^[0-9+\-() ,]{3,40}$/.test(text)) return { ok: false, message: field.label + ' ใส่ได้เฉพาะตัวเลข + - ( ) และเว้นวรรค' };
+  if (field.kind === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return { ok: false, message: 'รูปแบบอีเมลไม่ถูกต้อง' };
+  return { ok: true, value: text };
+}
+
+function findRosterMemberById_(ss, employeeId) {
+  const people = [];
+  const sheet = ss.getSheetByName('vj mc all');
+  if (!sheet || sheet.getLastRow() < 2) return null;
+  const rows = sheet.getDataRange().getValues();
+  const idx = rosterFieldIndexes_(rows[0]);
+  if (idx.employeeId < 0) return null;
+  const want = hrText_(employeeId).toUpperCase();
+  for (let i = 1; i < rows.length; i++) {
+    if (hrText_(rows[i][idx.employeeId]).toUpperCase() !== want) continue;
+    people.push({
+      employeeId: hrText_(rows[i][idx.employeeId]),
+      stgeName: hrText_((idx.stgeName >= 0 ? rows[i][idx.stgeName] : '') || (idx.fullName >= 0 ? rows[i][idx.fullName] : '')),
+      fullName: idx.fullName >= 0 ? hrText_(rows[i][idx.fullName]) : '',
+      team: idx.team >= 0 ? hrText_(rows[i][idx.team]) || 'DEFAULT' : 'DEFAULT',
+      role: idx.role >= 0 ? hrText_(rows[i][idx.role]) || 'Employee' : 'Employee'
+    });
+  }
+  return people.length === 1 ? people[0] : null;
+}
+
+function rosterModeInfo_() {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  let lastSync = null;
+  try { lastSync = props.ROSTER_LAST_SYNC ? JSON.parse(props.ROSTER_LAST_SYNC) : null; } catch (e) {}
+  return {
+    mode: isPortalRosterPrimary_() ? 'portal' : 'source',
+    sourceConfigured: !!SOURCE_SPREADSHEET_ID,
+    changedAt: props.ROSTER_MODE_CHANGED_AT || '',
+    changedBy: props.ROSTER_MODE_CHANGED_BY || '',
+    lastSync: lastSync
+  };
+}
+
+/** Employee registry page: everyone, HR summary per person, headline numbers and alerts. */
+function getEmployeeHub(currentUser) {
+  try {
+    const authUser = isAuthorizedUser_(currentUser, 'Admin');
+    if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูลพนักงาน' };
+    const list = getAllMembersWithTeams(currentUser, false);
+    if (!list || list.success === false) return { success: false, message: (list && list.message) || 'โหลดรายชื่อพนักงานไม่สำเร็จ' };
+    const ss = getDatabase();
+    const profiles = readEmployeeProfiles_(ss);
+    const today = todayKey_();
+    const month = today.slice(0, 7);
+    const in30 = addDaysToKey_(today, 30);
+
+    const presentNames = {};
+    readAttendanceRows_(ss).forEach(function(row, i) {
+      if (i === 0 || attendanceDateKey_(row[2]) !== today) return;
+      presentNames[(hrText_(row[1]) + '|' + hrText_(row[10])).toLowerCase()] = true;
+      presentNames[hrText_(row[1]).toLowerCase()] = true;
+    });
+    const leaves = readLeaves_(ss);
+    const leaveToday = leaves.filter(l => l.status === 'Approved' && l.startDate <= today && l.endDate >= today);
+    const pendingLeaves = leaves.filter(l => l.status === 'Pending').length;
+
+    const stats = { total: 0, active: 0, resigned: 0, locked: 0, newThisMonth: 0, presentToday: 0, onLeaveToday: 0, pendingLeaves: pendingLeaves, incompleteProfiles: 0, teams: 0 };
+    const alerts = { probation: [], birthdays: [], incomplete: [] };
+    const teamCounts = {};
+    const members = list.members.map(function(m) {
+      const profile = profiles[hrText_(m.employeeId).toUpperCase()] || null;
+      const active = m.employmentStatus !== 'Resigned';
+      const startDate = hrDateText_(String(m.workStart || '').slice(0, 10));
+      const person = { employeeId: m.employeeId, stgeName: String(m.stgeName), team: String(m.team || 'DEFAULT') };
+      const onLeave = active && leaveToday.some(l => leaveBelongsTo_(l, person));
+      const present = active && !!(presentNames[(person.stgeName + '|' + person.team).toLowerCase()] || presentNames[person.stgeName.toLowerCase()]);
+      const complete = profileCompleteness_(profile);
+      stats.total++;
+      if (active) { stats.active++; teamCounts[person.team] = (teamCounts[person.team] || 0) + 1; } else stats.resigned++;
+      if (m.status === 'Locked') stats.locked++;
+      if (active && startDate && startDate.slice(0, 7) === month) stats.newThisMonth++;
+      if (present) stats.presentToday++;
+      if (onLeave) stats.onLeaveToday++;
+      if (active && complete < 50) { stats.incompleteProfiles++; if (alerts.incomplete.length < 50) alerts.incomplete.push(person); }
+      if (active && profile && profile.probationEnd && profile.probationEnd >= today && profile.probationEnd <= in30) alerts.probation.push({ employeeId: person.employeeId, stgeName: person.stgeName, team: person.team, date: profile.probationEnd });
+      if (active && profile && profile.birthday && profile.birthday.slice(5, 7) === month.slice(5, 7)) alerts.birthdays.push({ employeeId: person.employeeId, stgeName: person.stgeName, team: person.team, date: profile.birthday.slice(5) });
+      return {
+        employeeId: m.employeeId, stgeName: m.stgeName, fullName: m.fullName, team: m.team, role: m.role, idTikTok: m.idTikTok,
+        workStart: startDate, status: m.status, employmentStatus: m.employmentStatus, workDays: m.workDays, shift: m.shift,
+        phone: profile ? profile.phone : '', contractType: profile ? profile.contractType : '', probationEnd: profile ? profile.probationEnd : '',
+        completeness: complete, presentToday: present, onLeaveToday: onLeave
+      };
+    });
+    stats.teams = Object.keys(teamCounts).length;
+    alerts.probation.sort((a, b) => a.date.localeCompare(b.date));
+    alerts.birthdays.sort((a, b) => a.date.localeCompare(b.date));
+    return {
+      success: true, members: members, stats: stats, alerts: alerts,
+      teamCounts: Object.keys(teamCounts).sort().map(t => ({ team: t, count: teamCounts[t] })),
+      roster: rosterModeInfo_(), syncMessage: list.syncSuccess === false ? list.message : '',
+      canSeePay: authUser.role === 'Super Admin', isSuperAdmin: authUser.role === 'Super Admin',
+      contractTypes: EMP_CONTRACT_TYPES_, payTypes: EMP_PAY_TYPES_, today: today
+    };
+  } catch (e) {
+    return { success: false, message: 'โหลดทะเบียนพนักงานไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  }
+}
+
+/** One employee's full record: details, HR profile, attendance stats, leave and change history. */
+function getEmployeeRecord(currentUser, employeeId, stgeName, team) {
+  try {
+    const authUser = isAuthorizedUser_(currentUser, 'Admin');
+    if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูลพนักงาน' };
+    const details = getMemberProfileDetails(stgeName, currentUser, team, employeeId);
+    if (!details || !details.success) return details || { success: false, message: 'ไม่พบข้อมูลพนักงาน' };
+    const ss = getDatabase();
+    const id = hrText_(employeeId).toUpperCase();
+    const canSeePay = authUser.role === 'Super Admin';
+    const profile = id ? readEmployeeProfiles_(ss)[id] || null : null;
+    const person = { employeeId: hrText_(employeeId), stgeName: details.member.stgeName, team: details.member.team };
+    const year = todayKey_().slice(0, 4);
+    const leaves = readLeaves_(ss).filter(l => leaveBelongsTo_(l, person)).sort((a, b) => b.startDate.localeCompare(a.startDate));
+    const history = [];
+    const hSheet = ss.getSheetByName(EMP_HISTORY_SHEET_);
+    if (hSheet && hSheet.getLastRow() > 1 && id) {
+      const rows = hSheet.getRange(2, 1, hSheet.getLastRow() - 1, EMP_HISTORY_HEADERS_.length).getDisplayValues();
+      for (let i = rows.length - 1; i >= 0 && history.length < 60; i--) {
+        if (hrText_(rows[i][1]).toUpperCase() !== id) continue;
+        history.push({ at: rows[i][0], field: rows[i][3], oldValue: rows[i][4], newValue: rows[i][5], by: rows[i][6] });
+      }
+    }
+    return {
+      success: true, member: Object.assign({ employeeId: hrText_(employeeId) }, details.member), stats: details.stats, recentLogs: details.recentLogs,
+      profile: publicProfile_(profile, canSeePay), completeness: profileCompleteness_(profile), canSeePay: canSeePay,
+      leaveBalances: leaveBalances_(person, leaves, year), leaves: leaves.slice(0, 20).map(l => ({ typeLabel: l.typeLabel, startDate: l.startDate, endDate: l.endDate, days: l.days, status: l.status, reason: l.reason })),
+      history: history, year: year
+    };
+  } catch (e) {
+    return { success: false, message: 'โหลดข้อมูลพนักงานไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  }
+}
+
+/** Saves the HR profile of one employee. Pay and bank fields are applied for Super Admins only. */
+function saveEmployeeProfile(currentUser, employeeId, profileInput, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  if (!profileInput || typeof profileInput !== 'object') return { success: false, message: 'ข้อมูลไม่ถูกต้อง' };
+  const id = hrText_(employeeId);
+  if (!id || id.length > 80) return { success: false, message: 'ไม่พบรหัสพนักงาน กรุณาโหลดรายชื่อใหม่' };
+  const canSeePay = authUser.role === 'Super Admin';
+  const clean = {};
+  for (let i = 0; i < EMP_PROFILE_FIELDS_.length; i++) {
+    const f = EMP_PROFILE_FIELDS_[i];
+    if (f.sensitive && !canSeePay) continue;
+    if (!Object.prototype.hasOwnProperty.call(profileInput, f.key)) continue;
+    const checked = validateProfileValue_(f, profileInput[f.key]);
+    if (!checked.ok) return { success: false, message: checked.message };
+    clean[f.key] = checked.value;
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    const member = findRosterMemberById_(ss, id);
+    if (!member) return { success: false, message: 'ไม่พบพนักงานรหัส ' + id + ' (หรือรหัสซ้ำ) กรุณาโหลดรายชื่อใหม่' };
+    const sheet = ensureSheetWithHeaders_(ss, EMP_PROFILE_SHEET_, EMP_PROFILE_HEADERS_);
+    const existing = readEmployeeProfiles_(ss)[id.toUpperCase()] || null;
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(h => hrText_(h));
+    const rowNumber = existing ? existing._row : sheet.getLastRow() + 1;
+    const rowValues = existing ? sheet.getRange(rowNumber, 1, 1, headers.length).getDisplayValues()[0] : headers.map(() => '');
+    const set = (header, value) => { const c = headers.indexOf(header); if (c >= 0) rowValues[c] = safeImportCellText_(value); };
+    const history = [];
+    EMP_PROFILE_FIELDS_.forEach(function(f) {
+      if (!Object.prototype.hasOwnProperty.call(clean, f.key)) return;
+      const before = existing ? existing[f.key] || '' : '';
+      if (before === clean[f.key]) return;
+      history.push({ employeeId: member.employeeId, stgeName: member.stgeName, field: f.label, oldValue: f.sensitive ? (before ? '•••' : '') : before, newValue: f.sensitive ? (clean[f.key] ? 'แก้ไขแล้ว' : 'ลบออก') : clean[f.key] });
+      set(f.header, clean[f.key]);
+    });
+    if (!history.length && existing) return { success: true, message: 'ไม่มีข้อมูลที่เปลี่ยนแปลง', unchanged: true };
+    set('EmployeeID', member.employeeId); set('StageName', member.stgeName); set('Team', member.team);
+    set('UpdatedBy', authUser.name || authUser.username); set('UpdatedAt', nowText_());
+    const range = sheet.getRange(rowNumber, 1, 1, headers.length);
+    range.setNumberFormat('@');
+    range.setValues([rowValues]);
+    appendEmployeeHistory_(ss, history);
+    bumpDataVersion_();
+    logSystemAction_('Admin', authUser.name || authUser.username, 'UPDATE_MEMBER_PROFILE', clientIp, 'แก้ไขประวัติพนักงาน: ' + member.stgeName + ' (' + member.employeeId + ') · ' + history.map(h => h.field).join(', '));
+    return { success: true, message: 'บันทึกประวัติพนักงาน ' + member.stgeName + ' เรียบร้อยแล้ว', changed: history.length };
+  } catch (e) {
+    return { success: false, message: 'บันทึกไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Super Admin: choose where the employee roster lives.
+ * 'portal': imports the source spreadsheet one last time (unless skipImport), then stops
+ *   the sync and removes its triggers. Nothing is deleted; the source file is left as is.
+ * 'source': backs up the database, turns the sync back on and syncs now. The source file
+ *   then overwrites roster columns it has, so edits made only in the portal can be replaced.
+ */
+function setRosterMode(currentUser, mode, clientIp, options) {
+  const authUser = isAuthorizedUser_(currentUser, 'Super Admin');
+  if (!authUser) return { success: false, message: 'เฉพาะ Super Admin เท่านั้น' };
+  const target = mode === 'portal' ? 'portal' : mode === 'source' ? 'source' : '';
+  if (!target) return { success: false, message: 'โหมดไม่ถูกต้อง' };
+  const opts = options || {};
+  const props = PropertiesService.getScriptProperties();
+  const notes = [];
+  if (target === 'portal') {
+    if (SOURCE_SPREADSHEET_ID && !opts.skipImport) {
+      const imported = syncEmployeeRosterFromSource_({ force: true });
+      if (!imported.success) return { success: false, needsSkip: true, message: 'ดึงข้อมูลจากไฟล์ต้นฉบับรอบสุดท้ายไม่สำเร็จ จึงยังไม่เปลี่ยน: ' + imported.message + ' · ถ้าต้องการใช้ข้อมูลที่อยู่ในพอร์ทัลตอนนี้เลย ให้กดยืนยันแบบ "ไม่ดึงข้อมูล"' };
+      notes.push('ดึงข้อมูลรอบสุดท้าย ' + (imported.count != null ? imported.count + ' คน' : 'สำเร็จ'));
+    }
+    props.setProperty(ROSTER_MODE_KEY_, 'portal');
+    let removed = 0;
+    try { ScriptApp.getProjectTriggers().forEach(t => { if (ROSTER_TRIGGER_HANDLERS_.indexOf(t.getHandlerFunction()) >= 0) { ScriptApp.deleteTrigger(t); removed++; } }); }
+    catch (e) { notes.push('ลบ trigger ซิงค์ไม่ได้ (ไม่เป็นไร เพราะซิงค์ถูกปิดแล้ว)'); }
+    if (removed) notes.push('ปิดซิงค์อัตโนมัติ ' + removed + ' รายการ');
+  } else {
+    if (!SOURCE_SPREADSHEET_ID) return { success: false, message: 'ยังไม่ได้ตั้งค่า Script Property SOURCE_SPREADSHEET_ID จึงกลับไปใช้ไฟล์ต้นฉบับไม่ได้' };
+    const backup = backupDatabase_();
+    if (!backup.success && !opts.skipBackup) return { success: false, needsSkip: true, message: 'สำรองข้อมูลก่อนเปลี่ยนไม่สำเร็จ จึงยังไม่เปลี่ยน: ' + backup.message };
+    if (backup.success) notes.push('สำรองข้อมูลไว้ที่ ' + backup.name);
+    props.setProperty(ROSTER_MODE_KEY_, 'source');
+    try { installRosterSyncTriggers_(); notes.push('เปิดซิงค์อัตโนมัติแล้ว'); } catch (e) { notes.push('ติดตั้งซิงค์อัตโนมัติไม่สำเร็จ: ' + (e && e.message ? e.message : e)); }
+    const synced = syncEmployeeRosterFromSource_();
+    notes.push(synced.success ? 'ซิงค์แล้ว' + (synced.count != null ? ' ' + synced.count + ' คน' : '') : 'ซิงค์ไม่สำเร็จ: ' + synced.message);
+  }
+  props.setProperties({ ROSTER_MODE_CHANGED_AT: nowText_(), ROSTER_MODE_CHANGED_BY: String(authUser.name || authUser.username || '') });
+  CacheService.getScriptCache().remove('EMPLOYEE_LOGIN_NAME_OPTIONS_V2');
+  bumpDataVersion_();
+  logSystemAction_('Super Admin', authUser.name || authUser.username, 'SET_ROSTER_MODE_MEMBER', clientIp, (target === 'portal' ? 'ใช้พอร์ทัลเป็นฐานข้อมูลพนักงานหลัก' : 'กลับไปใช้ไฟล์ต้นฉบับเป็นหลัก') + (notes.length ? ' · ' + notes.join(' · ') : ''));
+  return { success: true, mode: target, roster: rosterModeInfo_(), message: (target === 'portal' ? 'ตอนนี้พอร์ทัลเป็นฐานข้อมูลพนักงานหลักแล้ว เพิ่ม/แก้ไขพนักงานในแอปได้เลย' : 'กลับไปใช้ไฟล์ต้นฉบับเป็นหลักแล้ว') + (notes.length ? ' (' + notes.join(' · ') + ')' : '') };
+}
+
+/** Super Admin: pay and bank details by Employee ID, added to the payroll export. */
+function getPayrollProfileMap(currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Super Admin')) return { success: false, map: {} };
+  try {
+    const profiles = readEmployeeProfiles_(getDatabase());
+    const map = {};
+    Object.keys(profiles).forEach(function(id) {
+      const p = profiles[id];
+      map[id] = { contractType: p.contractType, payType: p.payType, payRate: p.payRate, bankName: p.bankName, bankAccount: p.bankAccount };
+    });
+    return { success: true, map: map };
+  } catch (e) {
+    return { success: false, map: {}, message: String(e && e.message ? e.message : e) };
+  }
 }
