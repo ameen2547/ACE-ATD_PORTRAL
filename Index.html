@@ -1910,6 +1910,7 @@
               <div class="small text-muted" id="sysCheckedAt">ยังไม่ได้ตรวจ</div>
             </div>
             <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-success fw-bold d-none" id="btnSysFixAll"><i class="fa-solid fa-wand-magic-sparkles me-1"></i><span>แก้ไขอัตโนมัติ</span></button>
               <button type="button" class="btn btn-primary" id="btnSysRefresh"><i class="fa-solid fa-rotate me-1"></i>ตรวจสถานะอีกครั้ง</button>
               <button type="button" class="btn btn-outline-secondary" id="btnSysCheckUpdate"><i class="fa-solid fa-cloud-arrow-down me-1"></i>ตรวจหาอัปเดต</button>
               <button type="button" class="btn btn-outline-secondary" id="btnSysCopy"><i class="fa-regular fa-copy me-1"></i>คัดลอกรายงาน</button>
@@ -2204,7 +2205,7 @@
         <div class="modal-body">
           <div class="text-warning mb-3"><i class="fa-solid fa-circle-question fa-3x"></i></div>
           <h5 id="confirmModalTitle" class="fw-bold mb-2">ยืนยันทำรายการ</h5>
-          <p id="confirmModalBody" class="text-secondary mb-4"></p>
+          <p id="confirmModalBody" class="text-secondary mb-4" style="white-space: pre-line;"></p>
           <div class="d-flex justify-content-center gap-2">
             <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">ยกเลิก</button>
             <button type="button" class="btn btn-primary px-4 fw-bold" id="btnConfirmModalAction">ตกลง</button>
@@ -7875,7 +7876,8 @@ function handleSavePositions() {
 
     const SYS_STATUS_TEXT = { ok: 'ปกติ', warn: 'ควรตรวจ', error: 'ผิดพลาด', off: 'ปิดอยู่' };
     const SYS_GROUP_TEXT = { core: 'ระบบหลัก', sync: 'ซิงค์ & นำเข้าข้อมูล', auto: 'งานอัตโนมัติ', config: 'การตั้งค่า', update: 'การอัปเดต' };
-    const SYS_ACTION_TEXT = { 'super-automation': 'ไปหน้าสำรองข้อมูล', 'admin-upload': 'ไปหน้านำเข้าไฟล์', 'sync-roster': 'ซิงค์ตอนนี้', 'install-roster-triggers': 'ติดตั้งซิงค์อัตโนมัติ' };
+    const SYS_ACTION_TEXT = { 'super-automation': 'ไปหน้าสำรองข้อมูล & แจ้งเตือน', 'admin-upload': 'ไปหน้านำเข้าไฟล์สแกน' };
+    const SYS_FIX_TEXT = { 'install-roster-triggers': 'ติดตั้งซิงค์อัตโนมัติให้', 'sync-roster': 'ซิงค์ให้ตอนนี้', 'install-automation': 'ตั้งเวลาให้', 'backup-now': 'สำรองให้ตอนนี้' };
 
     function sysPill(status) {
       return '\x3Cspan class="sys-pill ' + escapeHtml(status) + '">\x3Cspan class="sys-dot ' + escapeHtml(status) + '" style="margin:0">\x3C/span>' + escapeHtml(SYS_STATUS_TEXT[status] || status) + '\x3C/span>';
@@ -7912,10 +7914,16 @@ function handleSavePositions() {
           '\x3Cdiv class="sys-label">' + escapeHtml(c.label) + '\x3C/div>' +
           (c.detail ? '\x3Cdiv class="sys-detail">' + escapeHtml(c.detail) + '\x3C/div>' : '') +
           (c.hint ? '\x3Cdiv class="sys-hint">\x3Ci class="fa-solid fa-circle-info me-1">\x3C/i>' + escapeHtml(c.hint) + '\x3C/div>' : '') +
-          (c.action && SYS_ACTION_TEXT[c.action] ? '\x3Cbutton type="button" class="btn btn-sm btn-outline-secondary mt-2 btn-sys-action" data-action="' + escapeHtml(c.action) + '">' + escapeHtml(SYS_ACTION_TEXT[c.action]) + '\x3C/button>' : '') +
+          (c.fix && SYS_FIX_TEXT[c.fix]
+            ? '\x3Cbutton type="button" class="btn btn-sm btn-success mt-2 btn-sys-fix" data-fix="' + escapeHtml(c.fix) + '">\x3Ci class="fa-solid fa-wand-magic-sparkles me-1">\x3C/i>' + escapeHtml(SYS_FIX_TEXT[c.fix]) + '\x3C/button>'
+            : (c.status === 'warn' || c.status === 'error'
+              ? '\x3Cdiv class="small mt-1">\x3Cspan class="text-muted">\x3Ci class="fa-solid fa-user-gear me-1">\x3C/i>ต้องแก้เอง\x3C/span>' + (c.action && SYS_ACTION_TEXT[c.action] ? ' · \x3Ca href="javascript:void(0)" class="btn-sys-action" data-action="' + escapeHtml(c.action) + '">' + escapeHtml(SYS_ACTION_TEXT[c.action]) + '\x3C/a>' : '') + '\x3C/div>'
+              : (c.action && SYS_ACTION_TEXT[c.action] ? '\x3Cdiv class="small mt-1">\x3Ca href="javascript:void(0)" class="btn-sys-action" data-action="' + escapeHtml(c.action) + '">' + escapeHtml(SYS_ACTION_TEXT[c.action]) + '\x3C/a>\x3C/div>' : ''))) +
           '\x3C/div>\x3Cdiv class="sys-meta">' + escapeHtml(SYS_STATUS_TEXT[c.status] || '') + (c.ago ? '\x3Cbr>' + escapeHtml(c.ago) : '') + '\x3C/div>\x3C/div>';
       });
       $('#sysChecks').html(html);
+      const fixes = systemFixKeys(res);
+      $('#btnSysFixAll').toggleClass('d-none', !fixes.length).find('span').text('แก้ไขอัตโนมัติ (' + fixes.length + ' รายการ)');
 
       const u = res.update;
       $('#sysServerVersion').html('\x3Cspan class="sys-version-chip">v' + escapeHtml(u.serverVersion) + '\x3C/span> \x3Cspan class="text-muted">' + escapeHtml(u.releaseDate) + '\x3C/span>');
@@ -7958,21 +7966,24 @@ function handleSavePositions() {
       return lines.join('\n');
     }
 
+    function systemFixKeys(res) {
+      const keys = [];
+      ((res && res.checks) || []).forEach(function(c) { if (c.fix && keys.indexOf(c.fix) < 0) keys.push(c.fix); });
+      return keys;
+    }
+
     function runSystemAction(action) {
-      if (action === 'super-automation' || action === 'admin-upload') { $('#sidebar .nav-link[data-tab="' + action + '"]').first().trigger('click'); return; }
-      if (action === 'sync-roster') {
-        callServer('syncSourceRosterNow', [currentUser], function(res) {
-          showModalAlert(res && res.success ? 'ซิงค์แล้ว' : 'ซิงค์ไม่สำเร็จ', (res && res.message) || '', res && res.success ? 'success' : 'error');
-          loadSystemStatus(false);
-        }, 'กำลังซิงค์รายชื่อจากไฟล์ต้นฉบับ...');
-        return;
-      }
-      if (action === 'install-roster-triggers') {
-        callServer('installRosterSyncTriggers', [currentUser, clientIp], function(res) {
-          showModalAlert(res && res.success ? 'ติดตั้งแล้ว' : 'ติดตั้งไม่สำเร็จ', (res && res.message) || '', res && res.success ? 'success' : 'error');
-          loadSystemStatus(false);
-        }, 'กำลังติดตั้งซิงค์อัตโนมัติ...');
-      }
+      if (action === 'super-automation' || action === 'admin-upload') $('#sidebar .nav-link[data-tab="' + action + '"]').first().trigger('click');
+    }
+
+    function runSystemFixes(keys) {
+      if (!keys.length) return;
+      callServer('fixSystemIssues', [currentUser, keys, clientIp], function(res) {
+        if (!res || !res.results) { showModalAlert('แก้ไขไม่สำเร็จ', (res && res.message) || '', 'error'); loadSystemStatus(false); return; }
+        const lines = res.results.map(function(r) { return (r.success ? '✓ ' : '✗ ') + r.label + (r.message ? ': ' + r.message : ''); });
+        showModalAlert(res.success ? 'แก้ไขเรียบร้อย' : res.message, lines.join('\n'), res.success ? 'success' : 'warning');
+        loadSystemStatus(false);
+      }, 'กำลังแก้ไขให้อัตโนมัติ (อาจใช้เวลาสักครู่)...');
     }
 
     $(document).ready(function() {
@@ -7985,6 +7996,12 @@ function handleSavePositions() {
         if (navigator.clipboard) navigator.clipboard.writeText(text).then(function() { $('#btnSysCopy').html('\x3Ci class="fa-solid fa-check me-1">\x3C/i>คัดลอกแล้ว'); window.setTimeout(function() { $('#btnSysCopy').html('\x3Ci class="fa-regular fa-copy me-1">\x3C/i>คัดลอกรายงาน'); }, 2000); });
       });
       $(document).on('click', '.btn-sys-action', function() { runSystemAction(String($(this).data('action'))); });
+      $(document).on('click', '.btn-sys-fix', function() { runSystemFixes([String($(this).data('fix'))]); });
+      $('#btnSysFixAll').on('click', function() {
+        const keys = systemFixKeys(lastSystemStatus);
+        const labels = keys.map(function(k) { return '• ' + (SYS_FIX_TEXT[k] || k); }).join('\n');
+        showModalConfirm('ให้ระบบแก้ไข ' + keys.length + ' รายการ?', labels + '\n\nรายการที่ต้องแก้เองจะไม่ถูกแตะต้อง', function() { runSystemFixes(keys); });
+      });
     });
 
     /* ---------- Super Admin: backups & notifications ---------- */

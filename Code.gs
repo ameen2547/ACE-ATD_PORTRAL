@@ -4598,7 +4598,7 @@ function systemCheck_(list, group, key, label, fn) {
   try { item = fn() || {}; }
   catch (e) { item = { status: 'error', detail: String(e && e.message ? e.message : e).slice(0, 300) }; }
   list.push({ group: group, key: key, label: label, status: item.status || 'ok', detail: item.detail || '', hint: item.hint || '',
-    at: item.at || '', ago: item.at ? ageText_(bangkokTextToMs_(item.at)) : '', action: item.action || '', ms: Date.now() - started });
+    at: item.at || '', ago: item.at ? ageText_(bangkokTextToMs_(item.at)) : '', action: item.action || '', fix: item.fix || '', ms: Date.now() - started });
 }
 
 function getSystemStatus(currentUser, clientVersion, options) {
@@ -4673,20 +4673,20 @@ function getSystemStatus(currentUser, clientVersion, options) {
     const cachedMs = Number(CacheService.getScriptCache().get(ROSTER_SYNC_KEY_) || 0);
     if (!last) {
       if (cachedMs) { const at = Utilities.formatDate(new Date(cachedMs), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'); return { detail: 'สำเร็จ', at: at }; }
-      return { status: 'warn', detail: 'ยังไม่มีบันทึกการซิงค์ (เริ่มบันทึกตั้งแต่เวอร์ชันนี้)', action: 'sync-roster' };
+      return { status: 'warn', detail: 'ยังไม่มีบันทึกการซิงค์ (เริ่มบันทึกตั้งแต่เวอร์ชันนี้)', fix: 'sync-roster' };
     }
-    if (!last.ok) return { status: 'error', detail: last.message || 'ซิงค์ไม่สำเร็จ', at: last.at, action: 'sync-roster' };
+    if (!last.ok) return { status: 'error', detail: last.message || 'ซิงค์ไม่สำเร็จ', at: last.at, fix: 'sync-roster' };
     const age = Date.now() - bangkokTextToMs_(last.at);
     const detail = (last.count != null ? last.count + ' คน · ' : '') + (last.message || 'สำเร็จ');
-    if (age > 6 * 3600000) return { status: 'warn', detail: detail, at: last.at, hint: 'ไม่ได้ซิงค์นานกว่า 6 ชั่วโมง ตรวจว่าการซิงค์อัตโนมัติยังติดตั้งอยู่', action: 'sync-roster' };
+    if (age > 6 * 3600000) return { status: 'warn', detail: detail, at: last.at, hint: 'ไม่ได้ซิงค์นานกว่า 6 ชั่วโมง ตรวจว่าการซิงค์อัตโนมัติยังติดตั้งอยู่', fix: 'sync-roster' };
     const lastError = readJsonProp_(props, 'ROSTER_LAST_SYNC_ERROR', null);
     return { detail: detail + (lastError ? ' · ผิดพลาดครั้งล่าสุด ' + lastError.at : ''), at: last.at };
   });
   systemCheck_(checks, 'sync', 'rosterTriggers', 'ซิงค์อัตโนมัติ (เมื่อไฟล์ต้นฉบับเปลี่ยน + ทุก 15 นาที)', function() {
     const onEdit = hasTrigger('rosterSourceEditTrigger') || hasTrigger('sourceRosterChanged_') || hasTrigger('sourceRosterChanged');
     const timed = hasTrigger('rosterScheduledSyncTrigger') || hasTrigger('scheduledSourceRosterSync_') || hasTrigger('scheduledSourceRosterSync');
-    if (onEdit && timed) return { detail: 'ติดตั้งแล้ว' + (hasTrigger('rosterScheduledSyncTrigger') ? '' : ' (แบบเก่า กดติดตั้งใหม่เพื่อให้ทำงานแน่นอน)'), status: hasTrigger('rosterScheduledSyncTrigger') ? 'ok' : 'warn', action: hasTrigger('rosterScheduledSyncTrigger') ? '' : 'install-roster-triggers' };
-    return { status: 'warn', detail: !onEdit && !timed ? 'ยังไม่ได้ติดตั้ง (รายชื่ออัปเดตเฉพาะตอนเปิดหน้าเว็บ)' : 'ติดตั้งไม่ครบ', action: 'install-roster-triggers' };
+    if (onEdit && timed) return { detail: 'ติดตั้งแล้ว' + (hasTrigger('rosterScheduledSyncTrigger') ? '' : ' (แบบเก่า กดติดตั้งใหม่เพื่อให้ทำงานแน่นอน)'), status: hasTrigger('rosterScheduledSyncTrigger') ? 'ok' : 'warn', fix: hasTrigger('rosterScheduledSyncTrigger') ? '' : 'install-roster-triggers' };
+    return { status: 'warn', detail: !onEdit && !timed ? 'ยังไม่ได้ติดตั้ง (รายชื่ออัปเดตเฉพาะตอนเปิดหน้าเว็บ)' : 'ติดตั้งไม่ครบ', fix: 'install-roster-triggers' };
   });
   systemCheck_(checks, 'sync', 'import', 'นำเข้าไฟล์สแกนนิ้วล่าสุด', function() {
     if (!all.LAST_IMPORT_AT) return { status: 'off', detail: 'ยังไม่มีบันทึก (เริ่มบันทึกตั้งแต่เวอร์ชันนี้)', action: 'admin-upload' };
@@ -4700,11 +4700,11 @@ function getSystemStatus(currentUser, clientVersion, options) {
     const lastAt = all.LAST_BACKUP_AT || '';
     const errText = all.LAST_BACKUP_ERROR || '';
     const errAt = errText.slice(0, 19);
-    if (errText && (!lastAt || errAt > lastAt)) return { status: 'error', detail: errText, at: errAt, hint: isDriveAuthError_(errText) ? authHint : 'กด "สำรองข้อมูลตอนนี้" เพื่อลองใหม่', action: 'super-automation' };
-    if (!scheduled) return { status: 'warn', detail: 'ยังไม่ได้ตั้งเวลาสำรองอัตโนมัติ' + (lastAt ? ' · สำรองล่าสุด ' + lastAt : ''), at: lastAt, action: 'super-automation' };
-    if (!lastAt) return { status: 'warn', detail: 'ตั้งเวลาไว้ ' + String(getBackupHour_()).padStart(2, '0') + ':00 แต่ยังไม่เคยสำรอง', action: 'super-automation' };
+    if (errText && (!lastAt || errAt > lastAt)) return { status: 'error', detail: errText, at: errAt, hint: isDriveAuthError_(errText) ? authHint : '', fix: isDriveAuthError_(errText) ? '' : 'backup-now', action: isDriveAuthError_(errText) ? 'super-automation' : '' };
+    if (!scheduled) return { status: 'warn', detail: 'ยังไม่ได้ตั้งเวลาสำรองอัตโนมัติ' + (lastAt ? ' · สำรองล่าสุด ' + lastAt : ''), at: lastAt, fix: 'install-automation' };
+    if (!lastAt) return { status: 'warn', detail: 'ตั้งเวลาไว้ ' + String(getBackupHour_()).padStart(2, '0') + ':00 แต่ยังไม่เคยสำรอง', fix: 'backup-now' };
     const stale = Date.now() - bangkokTextToMs_(lastAt) > 26 * 3600000;
-    return { status: stale ? 'warn' : 'ok', detail: (all.LAST_BACKUP_NAME || 'สำรองแล้ว') + ' · ทุกวัน ' + String(getBackupHour_()).padStart(2, '0') + ':00', at: lastAt, hint: stale ? 'ไม่ได้สำรองเกิน 1 วัน ตรวจหน้า "สำรองข้อมูล & แจ้งเตือน"' : '', action: stale ? 'super-automation' : '' };
+    return { status: stale ? 'warn' : 'ok', detail: (all.LAST_BACKUP_NAME || 'สำรองแล้ว') + ' · ทุกวัน ' + String(getBackupHour_()).padStart(2, '0') + ':00', at: lastAt, hint: stale ? 'ไม่ได้สำรองเกิน 1 วัน' : '', fix: stale ? 'backup-now' : '' };
   });
   systemCheck_(checks, 'auto', 'email', 'แจ้งเตือนทางอีเมล', function() {
     const notify = getNotifySettings_();
@@ -4717,7 +4717,7 @@ function getSystemStatus(currentUser, clientVersion, options) {
   systemCheck_(checks, 'auto', 'digest', 'สรุปรายวันทางอีเมล', function() {
     const notify = getNotifySettings_();
     if (!notify.dailyDigest || !notify.emails.length) return { status: 'off', detail: 'ปิดอยู่', action: 'super-automation' };
-    if (!hasTrigger('dailyDigestTrigger')) return { status: 'warn', detail: 'เปิดไว้แต่ยังไม่ได้ตั้งเวลา (กด "บันทึกและเปิดใช้งาน")', action: 'super-automation' };
+    if (!hasTrigger('dailyDigestTrigger')) return { status: 'warn', detail: 'เปิดไว้แต่ยังไม่ได้ตั้งเวลาส่ง', fix: 'install-automation' };
     const lastAt = all.LAST_DIGEST_AT || '';
     const stale = lastAt && Date.now() - bangkokTextToMs_(lastAt) > 26 * 3600000;
     return { status: stale ? 'warn' : 'ok', detail: 'ทุกวัน ' + String(notify.digestHour).padStart(2, '0') + ':00' + (lastAt ? '' : ' · ยังไม่เคยส่ง'), at: lastAt };
@@ -4770,6 +4770,7 @@ function getSystemStatus(currentUser, clientVersion, options) {
     return { detail: 'เป็นเวอร์ชันล่าสุดแล้ว (' + APP_VERSION + ')', at: latest.checkedAt };
   });
 
+  checks.forEach(c => { if (c.status === 'ok' || c.status === 'off') c.fix = ''; });
   const summary = { ok: 0, warn: 0, error: 0, off: 0 };
   checks.forEach(c => { summary[c.status] = (summary[c.status] || 0) + 1; });
   return {
@@ -4820,24 +4821,48 @@ function dataAreaActivity_(ss, all) {
   });
 }
 
-// Super Admin button: (re)installs the roster sync triggers with public handlers that
-// only run when called by one of this project's own triggers.
-function installRosterSyncTriggers(currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Super Admin');
-  if (!authUser) return { success: false, message: 'เฉพาะ Super Admin เท่านั้น' };
-  if (!SOURCE_SPREADSHEET_ID) return { success: false, message: 'ยังไม่ได้ตั้งค่า Script Property SOURCE_SPREADSHEET_ID' };
-  try {
-    const sourceSs = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
-    ScriptApp.getProjectTriggers().forEach(t => { if (ROSTER_TRIGGER_HANDLERS_.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
-    ScriptApp.newTrigger('rosterSourceEditTrigger').forSpreadsheet(sourceSs).onEdit().create();
-    ScriptApp.newTrigger('rosterSourceEditTrigger').forSpreadsheet(sourceSs).onChange().create();
-    ScriptApp.newTrigger('rosterScheduledSyncTrigger').timeBased().everyMinutes(15).create();
-  } catch (e) {
-    return { success: false, message: 'ติดตั้งไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
-  }
-  logSystemAction_('Super Admin', authUser.name, 'INSTALL_ROSTER_TRIGGERS', clientIp, 'ติดตั้งซิงค์รายชื่ออัตโนมัติ (แก้ไฟล์ต้นฉบับ + ทุก 15 นาที)');
-  return { success: true, message: 'ติดตั้งซิงค์อัตโนมัติแล้ว: ซิงค์ทันทีเมื่อไฟล์ต้นฉบับเปลี่ยน และตรวจซ้ำทุก 15 นาที' };
+// (Re)installs the roster sync triggers with public handlers that only run when called
+// by one of this project's own triggers. Used by the System status auto-fix.
+function installRosterSyncTriggers_() {
+  if (!SOURCE_SPREADSHEET_ID) return { success: false, message: 'ยังไม่ได้ตั้งค่า Script Property SOURCE_SPREADSHEET_ID (ต้องตั้งเอง)' };
+  const sourceSs = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
+  ScriptApp.getProjectTriggers().forEach(t => { if (ROSTER_TRIGGER_HANDLERS_.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('rosterSourceEditTrigger').forSpreadsheet(sourceSs).onEdit().create();
+  ScriptApp.newTrigger('rosterSourceEditTrigger').forSpreadsheet(sourceSs).onChange().create();
+  ScriptApp.newTrigger('rosterScheduledSyncTrigger').timeBased().everyMinutes(15).create();
+  return { success: true, message: 'ซิงค์ทันทีเมื่อไฟล์ต้นฉบับเปลี่ยน และตรวจซ้ำทุก 15 นาที' };
 }
 
 function rosterSourceEditTrigger(e) { if (isFromProjectTrigger_(e)) syncEmployeeRosterFromSource_(); }
 function rosterScheduledSyncTrigger(e) { if (isFromProjectTrigger_(e)) syncEmployeeRosterFromSource_(); }
+
+// Fixes only the problems the system can solve by itself. Problems that need a person
+// (permissions, Script Properties, pasting files, choosing settings) have no fix key.
+const SYSTEM_FIXES_ = {
+  'install-roster-triggers': { label: 'ติดตั้งซิงค์รายชื่ออัตโนมัติ', run: function() { return installRosterSyncTriggers_(); } },
+  'sync-roster': { label: 'ซิงค์รายชื่อพนักงาน', run: function() {
+    const r = syncEmployeeRosterFromSource_(); return { success: !!r.success, message: r.message + (r.count != null ? ' (' + r.count + ' คน)' : '') }; } },
+  'install-automation': { label: 'ตั้งเวลาสำรองข้อมูลและสรุปรายวัน', run: function() {
+    installAutomationTriggers_(); return { success: true, message: 'ตั้งเวลาสำรองทุกวัน ' + String(getBackupHour_()).padStart(2, '0') + ':00 แล้ว' }; } },
+  'backup-now': { label: 'สำรองข้อมูลตอนนี้', run: function() {
+    const r = backupDatabase_(); return { success: !!r.success, message: r.success ? 'สำรองแล้ว: ' + r.name : r.message }; } }
+};
+const SYSTEM_FIX_ORDER_ = ['install-roster-triggers', 'sync-roster', 'install-automation', 'backup-now'];
+
+function fixSystemIssues(currentUser, fixKeys, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Super Admin');
+  if (!authUser) return { success: false, message: 'เฉพาะ Super Admin เท่านั้น' };
+  const wanted = (Array.isArray(fixKeys) ? fixKeys : [fixKeys]).map(String);
+  const keys = SYSTEM_FIX_ORDER_.filter(k => wanted.indexOf(k) >= 0);
+  if (!keys.length) return { success: false, message: 'ไม่มีรายการที่ระบบแก้ให้อัตโนมัติได้' };
+  const results = keys.map(function(key) {
+    let r;
+    try { r = SYSTEM_FIXES_[key].run(authUser, clientIp) || {}; }
+    catch (e) { r = { success: false, message: String(e && e.message ? e.message : e).slice(0, 300) }; }
+    return { key: key, label: SYSTEM_FIXES_[key].label, success: !!r.success, message: String(r.message || '') };
+  });
+  const okCount = results.filter(r => r.success).length;
+  logSystemAction_('Super Admin', authUser.name, 'SYSTEM_AUTO_FIX', clientIp, results.map(r => (r.success ? '✓ ' : '✗ ') + r.label).join(', '));
+  return { success: okCount === results.length, fixed: okCount, total: results.length, results: results,
+    message: okCount === results.length ? 'แก้ไขเรียบร้อย ' + okCount + ' รายการ' : 'แก้ได้ ' + okCount + ' จาก ' + results.length + ' รายการ' };
+}
