@@ -5170,7 +5170,7 @@ function exportReportsToExcel() {
           if (result && result.rosterMode) {
             const portalMode = result.rosterMode === 'portal';
             $('#btnReloadMembersFromSource, #btnSyncAllDataMembers').toggleClass('d-none', portalMode);
-            $('#memberRosterModeNote').html(portalMode ? '\x3Ci class="fa-solid fa-database me-1">\x3C/i>พอร์ทัลเป็นฐานข้อมูลพนักงานหลัก: เพิ่ม/แก้ไขพนักงานที่นี่ได้เลย ไม่ซิงค์จากไฟล์ต้นฉบับ' : '\x3Ci class="fa-solid fa-arrows-rotate me-1">\x3C/i>รายชื่อซิงค์จากไฟล์ต้นฉบับ (เปลี่ยนเป็นพอร์ทัลเป็นหลักได้ที่หน้าทะเบียนพนักงาน)');
+            $('#memberRosterModeNote').html(portalMode ? '\x3Ci class="fa-solid fa-database me-1">\x3C/i>พอร์ทัลเป็นฐานข้อมูลพนักงานหลัก: เพิ่ม/แก้ไขพนักงานที่นี่ได้เลย ไม่ซิงค์จากไฟล์ต้นฉบับ' : '\x3Ci class="fa-solid fa-arrows-rotate me-1">\x3C/i>รายชื่อซิงค์จากไฟล์ต้นฉบับเหมือนเดิม');
           }
           allMembersCache = members;
 
@@ -7518,20 +7518,15 @@ function handleSavePositions() {
     function renderHrMode(roster, isSuper) {
       roster = roster || {};
       const portal = roster.mode === 'portal';
-      let html = '\x3Cdiv class="mb-2">\x3Cspan class="sys-pill ' + (portal ? 'ok' : 'warn') + '">' + (portal ? 'พอร์ทัลเป็นหลัก' : 'ไฟล์ต้นฉบับเป็นหลัก') + '\x3C/span>\x3C/div>';
+      let html;
       if (portal) {
-        html += '\x3Cp class="mb-2">เพิ่ม แก้ไข และปิดสถานะพนักงานในแอปนี้ได้โดยตรง ระบบไม่ซิงค์หรือเขียนทับจากไฟล์ต้นฉบับอีกแล้ว\x3C/p>';
+        html = '\x3Cdiv class="mb-2">\x3Cspan class="sys-pill warn">พอร์ทัลเป็นหลัก (ซิงค์ปิดอยู่)\x3C/span>\x3C/div>' +
+          '\x3Cp class="mb-2">ตอนนี้ไม่ได้ซิงค์รายชื่อจากไฟล์ต้นฉบับ กดปุ่มด้านล่างเพื่อกลับไปใช้ระบบเดิม\x3C/p>' +
+          (isSuper && roster.sourceConfigured ? '\x3Cbutton type="button" class="btn btn-primary btn-sm fw-bold" id="btnHrModeSource">กลับไปใช้ไฟล์ต้นฉบับ\x3C/button>' : '\x3Cdiv class="small">เฉพาะ Super Admin เปลี่ยนได้\x3C/div>');
       } else {
-        html += '\x3Cp class="mb-2">ตอนนี้รายชื่อมาจากไฟล์ต้นฉบับ ระบบซิงค์จะเขียนทับรายชื่อในพอร์ทัลเป็นระยะ' + (roster.lastSync && roster.lastSync.at ? ' (ซิงค์ล่าสุด ' + escapeHtml(roster.lastSync.at) + ')' : '') + '\x3C/p>' +
-          '\x3Cp class="mb-2">กด "ย้ายมาใช้พอร์ทัลเป็นหลัก" เพื่อดึงข้อมูลจากไฟล์ต้นฉบับรอบสุดท้าย แล้วปิดการซิงค์ ไฟล์ต้นฉบับจะไม่ถูกลบหรือแก้ไข\x3C/p>';
-      }
-      if (roster.changedAt) html += '\x3Cdiv class="small mb-2">เปลี่ยนเมื่อ ' + escapeHtml(roster.changedAt) + (roster.changedBy ? ' โดย ' + escapeHtml(roster.changedBy) : '') + '\x3C/div>';
-      if (isSuper) {
-        html += portal
-          ? (roster.sourceConfigured ? '\x3Cbutton type="button" class="btn btn-outline-secondary btn-sm" id="btnHrModeSource">กลับไปใช้ไฟล์ต้นฉบับ\x3C/button>' : '')
-          : '\x3Cbutton type="button" class="btn btn-primary btn-sm fw-bold" id="btnHrModePortal">\x3Ci class="fa-solid fa-right-to-bracket me-1">\x3C/i>ย้ายมาใช้พอร์ทัลเป็นหลัก\x3C/button>';
-      } else if (!portal) {
-        html += '\x3Cdiv class="small">เฉพาะ Super Admin เปลี่ยนได้\x3C/div>';
+        html = '\x3Cdiv class="mb-2">\x3Cspan class="sys-pill ok">ไฟล์ต้นฉบับ (ระบบเดิม)\x3C/span>\x3C/div>' +
+          '\x3Cp class="mb-2">รายชื่อพนักงานซิงค์จากไฟล์ต้นฉบับเหมือนเดิม เพิ่ม/แก้ไขพนักงานในแอปจะบันทึกลงไฟล์ต้นฉบับด้วย' + (roster.lastSync && roster.lastSync.at ? ' · ซิงค์ล่าสุด ' + escapeHtml(roster.lastSync.at) : '') + '\x3C/p>' +
+          '\x3Cbutton type="button" class="btn btn-outline-secondary btn-sm" id="btnHrSyncNow">\x3Ci class="fa-solid fa-arrows-rotate me-1">\x3C/i>ซิงค์รายชื่อตอนนี้\x3C/button>';
       }
       $('#hrModeBody').removeClass('text-muted').html(html);
     }
@@ -7637,7 +7632,12 @@ function handleSavePositions() {
       $(document).on('click', '.hr-open', function() { openHrRecord(String($(this).data('empid') || ''), String($(this).data('stge') || ''), String($(this).data('team') || '')); });
       $(document).on('click', '.hr-go', function() { $('#sidebar .nav-link[data-tab="' + $(this).data('tab') + '"]').first().trigger('click'); });
       $(document).on('click', '#hrShowIncomplete', function() { $('#hrStatus').val('Incomplete'); renderHrTable(); });
-      $(document).on('click', '#btnHrModePortal', function() { setRosterModeUi('portal', false); });
+      $(document).on('click', '#btnHrSyncNow', function() {
+        callServer('syncSourceRosterNow', [currentUser], function(res) {
+          if (res && res.success) { membersRosterLoadedOnce = false; loadEmployeeHub(true); }
+          else showModalAlert('ซิงค์ไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', 'error');
+        }, 'กำลังซิงค์รายชื่อจากไฟล์ต้นฉบับ...');
+      });
       $(document).on('click', '#btnHrModeSource', function() { setRosterModeUi('source', false); });
       $('#hrProfileForm').on('submit', saveHrProfile);
       $('#btnHrEditCore').on('click', function() {
