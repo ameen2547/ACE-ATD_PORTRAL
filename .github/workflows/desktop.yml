@@ -1,5 +1,8 @@
 name: Build desktop app
 
+# Builds the Windows and Mac installers. On the main branch, a new version number in
+# desktop/package.json also publishes a GitHub release "desktop-v<version>"; installed
+# apps (1.1.0 and later) find that release and update themselves.
 on:
   push:
     paths:
@@ -8,13 +11,14 @@ on:
   workflow_dispatch:
     inputs:
       app_url:
-        description: 'Web app URL (https://script.google.com/macros/s/.../exec)'
+        description: 'Web app URL (https://script.google.com/macros/s/.../exec). Leave empty to keep desktop/config.json'
         required: false
         default: ''
-      version:
-        description: 'App version'
+      release:
+        description: 'Publish a GitHub release so installed apps update'
+        type: boolean
         required: false
-        default: '1.0.0'
+        default: true
 
 permissions:
   contents: read
@@ -44,11 +48,9 @@ jobs:
         shell: bash
         env:
           APP_URL: ${{ inputs.app_url }}
-          APP_VERSION: ${{ inputs.version || '1.0.0' }}
         run: |
           if [[ -n "$APP_URL" && ! "$APP_URL" =~ ^https://script\.google\.com/ ]]; then echo "app_url must start with https://script.google.com/"; exit 1; fi
           if [[ -n "$APP_URL" ]]; then node -e 'require("fs").writeFileSync("config.json", JSON.stringify({ appUrl: process.env.APP_URL }))'; fi
-          npm pkg set version="$APP_VERSION"
       - run: npm install --no-audit --no-fund
       - run: npm run ${{ matrix.script }}
         env:
@@ -58,5 +60,34 @@ jobs:
           name: ${{ matrix.name }}
           path: |
             desktop/dist/*.exe
+            desktop/dist/*.exe.blockmap
             desktop/dist/*.dmg
+            desktop/dist/latest*.yml
           if-no-files-found: error
+
+  release:
+    needs: build
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p 'require("./desktop/package.json").version')
+          TAG="desktop-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Raise the version in desktop/package.json to publish an update."
+            exit 0
+          fi
+          ls -la out
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" --latest \
+            --title "ACE Content Portal (แอปเดสก์ท็อป) $VERSION" \
+            --notes "แอปเดสก์ท็อปเวอร์ชัน $VERSION · Windows: ACE-Content-Portal-Setup.exe · Mac: ACE-Content-Portal.dmg · เครื่องที่ติดตั้งเวอร์ชัน 1.1.0 ขึ้นไปจะอัปเดตเองอัตโนมัติ"

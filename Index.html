@@ -842,8 +842,23 @@
     .sys-timeline li { position: relative; padding: 0 0 .7rem 1.1rem; font-size: .85rem; }
     .sys-timeline li::before { content: ''; position: absolute; left: 0; top: .45rem; width: 7px; height: 7px; border-radius: 50%; background: var(--lx-line, #e4e3ec); }
     .sys-timeline li.current::before { background: var(--lx-accent, #7254cc); }
-    #appUpdateBanner { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 2100; max-width: calc(100vw - 2rem); display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem .6rem 1rem; border-radius: 12px; background: var(--lx-ink, #0f0e17); color: #fff; box-shadow: 0 10px 30px rgba(15, 14, 23, .25); font-size: .88rem; }
+    #appUpdateBanner { position: fixed; overflow: hidden; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 2100; max-width: calc(100vw - 2rem); display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem .6rem 1rem; border-radius: 12px; background: var(--lx-ink, #0f0e17); color: #fff; box-shadow: 0 10px 30px rgba(15, 14, 23, .25); font-size: .88rem; }
     #appUpdateBanner .btn { white-space: nowrap; }
+    #appUpdateBanner > i, #desktopUpdateBanner > i { color: #c9b8ff; font-size: 1.05rem; }
+    #appUpdateBanner .aub-text, #desktopUpdateBanner .aub-text { display: flex; flex-direction: column; line-height: 1.25; }
+    #appUpdateBanner .aub-text small, #desktopUpdateBanner .aub-text small { color: rgba(255,255,255,.7); font-size: .76rem; }
+    #appUpdateBanner::before, #desktopUpdateBanner::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #e255e6, #8b6fd6, #4ba3e3); }
+    #desktopUpdateBanner { position: fixed; overflow: hidden; right: 1rem; top: 1rem; z-index: 2100; max-width: calc(100vw - 2rem); display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem .6rem 1rem; border-radius: 12px; background: var(--lx-ink, #0f0e17); color: #fff; box-shadow: 0 10px 30px rgba(15, 14, 23, .25); font-size: .88rem; }
+    #desktopUpdateBanner .btn { white-space: nowrap; }
+    @media (max-width: 576px) { #appUpdateBanner .aub-text small { display: none; } #desktopUpdateBanner { left: .75rem; right: .75rem; max-width: none; } }
+    #sidebarAppVersion { cursor: pointer; }
+    #sidebarAppVersion:hover { color: var(--lx-accent, #7254cc); text-decoration: underline; }
+    #whatsNewModal .wn-entry + .wn-entry { border-top: 1px solid rgba(0,0,0,.08); margin-top: .9rem; padding-top: .9rem; }
+    #whatsNewModal .wn-notes { margin: .5rem 0 0; padding-left: 1.1rem; font-size: .9rem; }
+    #whatsNewModal .wn-notes li { margin-bottom: .3rem; }
+    #whatsNewModal .modal-header { border-bottom: 0; }
+    #whatsNewModal .modal-content { overflow: hidden; }
+    #whatsNewModal .modal-content::before { content: ''; display: block; height: 4px; background: linear-gradient(90deg, #e255e6, #8b6fd6, #4ba3e3); }
     body.mobile-nav-visible #appUpdateBanner { bottom: 5rem; }
     @media (max-width: 576px) { #appUpdateBanner { left: .75rem; right: .75rem; transform: none; max-width: none; } }
     .hr-from-roster { border-color: var(--lx-accent, #7254cc) !important; background: var(--lx-accent-soft, #f1edfb) !important; }
@@ -859,7 +874,7 @@
   <aside id="sidebar" class="d-none">
     <div class="sidebar-brand d-flex align-items-center justify-content-between">
       <div class="d-flex align-items-center gap-2">
-        <img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" class="sidebar-logo-img" alt="ACE Logo">
+        <img src="data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E" class="sidebar-logo-img" alt="ACE Logo">
         <span>ACE - Attendance</span>
       </div>
       <div class="d-flex align-items-center gap-1">
@@ -869,7 +884,7 @@
     </div>
 
     <div class="user-profile-card">
-      <img id="userAvatar" src="https://ui-avatars.com/api/?name=User&background=4f46e5&color=fff" class="avatar-img mb-2" alt="Avatar">
+      <img id="userAvatar" src="data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E" class="avatar-img mb-2" alt="Avatar">
       <h6 id="sidebarUserName" class="mb-0 fw-bold text-white">Guest User</h6>
       <small id="sidebarUserRole" class="text-info">Role</small>
       
@@ -988,7 +1003,7 @@
           <i class="fa-solid fa-bars"></i>
         </button>
         <div class="d-flex align-items-center gap-2">
-          <img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" style="height: 28px;" alt="ACE Logo">
+          <img src="data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E" style="height: 28px;" alt="ACE Logo">
           <h5 id="pageTitle" class="mb-0 fw-bold text-secondary text-truncate">ACE - Work Attendance</h5>
         </div>
       </div>
@@ -1017,7 +1032,7 @@
       <section id="view-login" class="auth-container">
         <div class="card card-custom p-3 p-md-4">
           <div class="text-center mb-4">
-            <img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" class="login-logo-img mb-2" alt="ACE Logo">
+            <img src="data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E" class="login-logo-img mb-2" alt="ACE Logo">
             <h4 class="fw-bold mt-2 text-dark">ACE - Work Attendance</h4>
             <p class="text-muted small">Smart Fingerprint Attendance & Management System</p>
           </div>
@@ -1459,7 +1474,7 @@
         <div class="card card-custom p-3 p-md-4 mb-4">
           <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
             <div class="d-flex align-items-center gap-2">
-              <img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" style="height: 38px;" alt="ACE Logo">
+              <img src="data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E" style="height: 38px;" alt="ACE Logo">
               <h5 class="fw-bold mb-0 text-primary"><span data-i18n="reportTitle">รายงานสรุปข้อมูล ACE - Work พร้อม Export 3 รูปแบบ</span></h5>
             </div>
             
@@ -2209,6 +2224,24 @@
     </div>
   </div>
 
+  <div class="modal fade" id="whatsNewModal" tabindex="-1" aria-labelledby="whatsNewTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold" id="whatsNewTitle">มีอะไรใหม่</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+        </div>
+        <div class="modal-body" id="whatsNewBody"></div>
+        <div class="modal-footer">
+          <span class="small text-muted me-auto" id="whatsNewCheckResult"></span>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="whatsNewCheckBtn"><i class="fa-solid fa-magnifying-glass me-1"></i>ตรวจหาอัปเดต</button>
+          <button type="button" class="btn btn-primary btn-sm d-none" id="whatsNewUpdateBtn"><i class="fa-solid fa-arrows-rotate me-1"></i>อัปเดตเลย</button>
+          <button type="button" class="btn btn-dark btn-sm" data-bs-dismiss="modal">ตกลง</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade" id="desktopInstallModal" tabindex="-1" aria-labelledby="desktopInstallTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
       <div class="modal-body p-3 p-sm-4">
@@ -2399,7 +2432,7 @@
       <div class="modal-content">
         <div class="modal-header bg-dark text-white">
           <div class="d-flex align-items-center gap-2">
-            <img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" style="height: 28px;" alt="ACE Logo">
+            <img src="data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E" style="height: 28px;" alt="ACE Logo">
             <h5 class="modal-title fw-bold"><span data-i18n="modalProfileTitle">ข้อมูลโปรไฟล์พนักงาน</span></h5>
           </div>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
@@ -2774,7 +2807,7 @@
     let idleTimer = null;
     let idleSeconds = 0;
     const MAX_IDLE_SECONDS = 30 * 60;
-    const companyLogoUrl = 'https:\/\/i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png';
+    const companyLogoUrl = 'data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E';
 
     let positionsMasterList = ['พนักงานทั่วไป', 'หัวหน้าทีม', 'ผู้จัดการ', 'เจ้าหน้าที่ระบบ', 'VJ', 'Admin'];
 
@@ -3138,14 +3171,19 @@
       });
     }
 
+    /* Profile pictures: the TikTok picture when there is a TikTok ID, otherwise (or when TikTok
+       has no picture) the company logo. */
     function getTikTokAvatarUrl(tiktokId, name) {
-      const fallbackUrl = 'https:\/\/ui-avatars.com/api/?name=' + encodeURIComponent(name || 'User') + '&background=4f46e5&color=fff&size=128';
       if (tiktokId && String(tiktokId).trim() !== '') {
         const cleanId = String(tiktokId).replace(/^@/, '').trim();
-        if (/^[A-Za-z0-9._]{1,64}$/.test(cleanId)) return 'https:\/\/unavatar.io/tiktok/' + encodeURIComponent(cleanId) + '?fallback=' + encodeURIComponent(fallbackUrl);
+        if (/^[A-Za-z0-9._]{1,64}$/.test(cleanId)) return 'https:\/\/unavatar.io/tiktok/' + encodeURIComponent(cleanId) + '?fallback=false';
       }
-      return fallbackUrl;
+      return companyLogoUrl;
     }
+    document.addEventListener('error', function(event) {
+      const img = event.target;
+      if (img && img.tagName === 'IMG' && /unavatar\.io|ui-avatars\.com/.test(img.src || '') && img.src !== companyLogoUrl) img.src = companyLogoUrl;
+    }, true);
 
     function escapeHtml(value) {
       return String(value == null ? '' : value).replace(/[&<>\"']/g, function(ch) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' })[ch]; });
@@ -5374,7 +5412,7 @@ function printEmployeeRosterReport() {
   const reportHtml = '\x3C!doctype html>\x3Chtml lang="th">\x3Chead>\x3Cmeta charset="utf-8">\x3Cmeta name="viewport" content="width=device-width,initial-scale=1">' +
     '\x3Ctitle>รายงานรายชื่อพนักงาน ACE\x3C/title>\x3Clink href="https:\/\/fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">' +
     '\x3Cstyle>body{font-family:Kanit,Arial,sans-serif;color:#17243d;margin:24px}.head{display:flex;align-items:center;gap:16px;border-bottom:2px solid #4f46e5;padding-bottom:14px;margin-bottom:16px}.head img{width:68px;height:68px;object-fit:contain}.head h1{font-size:22px;margin:0 0 4px}.meta{font-size:12px;color:#475569;line-height:1.6}.count{margin:12px 0;font-weight:700;color:#3730a3}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top}th{background:#202d45;color:#fff}tbody tr:nth-child(even){background:#f4f6fb}.foot{margin-top:12px;font-size:10px;color:#64748b}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}.head{break-after:avoid}thead{display:table-header-group}tr{break-inside:avoid}}\x3C/style>\x3C/head>\x3Cbody>' +
-    '\x3Cheader class="head">\x3Cimg src="https:\/\/i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE">\x3Cdiv>\x3Ch1>รายงานรายชื่อพนักงาน\x3C/h1>\x3Cdiv class="meta">ACE - Work Attendance\x3Cbr>สร้างรายงานเมื่อ ' + safe(generatedAt) + '\x3C/div>\x3C/div>\x3C/header>' +
+    '\x3Cheader class="head">\x3Cimg src="data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E" alt="ACE">\x3Cdiv>\x3Ch1>รายงานรายชื่อพนักงาน\x3C/h1>\x3Cdiv class="meta">ACE - Work Attendance\x3Cbr>สร้างรายงานเมื่อ ' + safe(generatedAt) + '\x3C/div>\x3C/div>\x3C/header>' +
     '\x3Cdiv class="meta">' + safe(employeeRosterReportFilters_()) + '\x3C/div>\x3Cdiv class="count">จำนวนพนักงาน ' + rows.length.toLocaleString('th-TH') + ' คน\x3C/div>' +
     '\x3Ctable>\x3Cthead>\x3Ctr>' + columns.map(value => '\x3Cth>' + safe(value) + '\x3C/th>').join('') + '\x3C/tr>\x3C/thead>\x3Ctbody>' + tableRows + '\x3C/tbody>\x3C/table>' +
     '\x3Cdiv class="foot">รายงานนี้สร้างจากข้อมูลในระบบตามตัวกรอง ณ เวลาที่ระบุ และไม่แสดงข้อมูลรหัสผ่าน\x3C/div>\x3C/body>\x3C/html>';
@@ -6126,6 +6164,8 @@ function handleAddMemberToTeam(e) {
     }
 
     function switchTab(tabName) {
+      window.aceCurrentTab = tabName;
+      if (typeof appFormDirty !== 'undefined') appFormDirty = false;
       $('.mobile-nav-item').each(function() { $(this).toggleClass('active', $(this).data('tab') === tabName); });
       if (tabName === 'emp-dashboard' || tabName === 'emp-history' || tabName === 'emp-overtime' || tabName === 'emp-leave') {
         showView('view-emp-dashboard');
@@ -8254,20 +8294,167 @@ function handleSavePositions() {
       $('#leaveFilterTeam, #leaveFilterMonth').on('change', loadAdminCorrections);
     });
 
-    /* ---------- App version + System status ---------- */
-    const CLIENT_APP_VERSION = '1.6.0';
+    /* ---------- App version + updates ---------- */
+    const CLIENT_APP_VERSION = '1.7.0';
+    const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
+    const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
+    const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
     let lastSystemStatus = null;
+    let pendingAppVersion = '';
+    let appPageHiddenAt = 0;
+    let appFormDirty = false;
+    let appUpdateInfoCache = null;
+
+    function compareVersionText_(a, b) {
+      const pa = String(a || '0').split('.').map(Number), pb = String(b || '0').split('.').map(Number);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const x = pa[i] || 0, y = pb[i] || 0;
+        if (x !== y) return x > y ? 1 : -1;
+      }
+      return 0;
+    }
+
+    function withAppUpdateInfo_(callback, force) {
+      if (appUpdateInfoCache && !force) { callback(appUpdateInfoCache); return; }
+      google.script.run.withSuccessHandler(function(info) { appUpdateInfoCache = info || {}; callback(appUpdateInfoCache); })
+        .withFailureHandler(function() { callback({}); }).getAppUpdateInfo();
+    }
+
+    /* Safe to reload: no dialog open, nothing typed since the page was opened, no field in use. */
+    function isUpdateSafeNow_() {
+      if ($('.modal.show').length) return false;
+      const el = document.activeElement;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(button|submit|checkbox|radio)$/.test(el.type || '')) return false;
+      return !(currentUser && appFormDirty);
+    }
+
+    /* Each version is reloaded automatically at most once per 10 minutes, so a half-finished
+       deploy (Code.gs and Index.html on different versions) cannot cause a reload loop. */
+    function recentlyTriedUpdate_(version) {
+      try { const t = JSON.parse(localStorage.getItem(UPDATE_TRIED_KEY) || 'null'); return !!(t && t.version === version && Date.now() - t.at < 600000); } catch (e) { return false; }
+    }
+
+    function applyAppUpdate_(auto) {
+      try {
+        if (pendingAppVersion) localStorage.setItem(UPDATE_TRIED_KEY, JSON.stringify({ version: pendingAppVersion, at: Date.now() }));
+        if (currentUser && currentUser.sessionToken) localStorage.setItem(UPDATE_RESUME_KEY, JSON.stringify({ user: currentUser, tab: window.aceCurrentTab || '', at: Date.now(), from: CLIENT_APP_VERSION }));
+        else localStorage.setItem(UPDATE_RESUME_KEY, JSON.stringify({ at: Date.now(), from: CLIENT_APP_VERSION }));
+      } catch (e) {}
+      if (!auto) showModalLoading('กำลังอัปเดตเป็นเวอร์ชันใหม่...');
+      try { window.top.location.reload(); } catch (e) { window.location.reload(); }
+    }
 
     function showAppUpdateBanner_(serverVersion) {
-      if (!serverVersion || serverVersion === CLIENT_APP_VERSION || window.appUpdateBannerDismissed === serverVersion) return;
-      if (document.getElementById('appUpdateBanner')) return;
+      if (!serverVersion || serverVersion === CLIENT_APP_VERSION) return;
+      pendingAppVersion = serverVersion;
+      if (!currentUser && isUpdateSafeNow_() && !recentlyTriedUpdate_(serverVersion)) { applyAppUpdate_(true); return; }
+      if (window.appUpdateBannerDismissed === serverVersion || document.getElementById('appUpdateBanner')) return;
       const banner = $('\x3Cdiv id="appUpdateBanner" role="status">\x3C/div>');
-      banner.append($('\x3Cspan>').text('ระบบอัปเดตเป็นเวอร์ชัน ' + serverVersion + ' แล้ว รีโหลดหน้าเพื่อใช้เวอร์ชันใหม่'));
-      banner.append($('\x3Cbutton type="button" class="btn btn-sm btn-light fw-bold">').text('รีโหลด').on('click', function() { window.top.location.reload(); }));
+      banner.append($('\x3Ci class="fa-solid fa-arrows-rotate">\x3C/i>'));
+      banner.append($('\x3Cdiv class="aub-text">').append($('\x3Cstrong>').text('มีเวอร์ชันใหม่ ' + serverVersion)).append($('\x3Csmall>').text(currentUser ? 'กดอัปเดต ใช้เวลาไม่กี่วินาที ไม่ต้องเข้าสู่ระบบใหม่' : 'กดอัปเดตเพื่อใช้เวอร์ชันล่าสุด')));
+      banner.append($('\x3Cbutton type="button" class="btn btn-sm btn-link text-white p-0">').text('มีอะไรใหม่').on('click', function() { showWhatsNew_('', true); }));
+      banner.append($('\x3Cbutton type="button" class="btn btn-sm btn-light fw-bold">').text('อัปเดตเลย').on('click', function() { applyAppUpdate_(false); }));
       banner.append($('\x3Cbutton type="button" class="btn btn-sm btn-link text-white-50 p-0" aria-label="ปิด">').html('\x3Ci class="fa-solid fa-xmark">\x3C/i>').on('click', function() { window.appUpdateBannerDismissed = serverVersion; banner.remove(); }));
       $('body').append(banner);
     }
 
+    function renderWhatsNew_(info, sinceVersion, upcoming) {
+      const list = (info.changelog || []).filter(function(c) {
+        if (!sinceVersion) return c.version === (upcoming ? info.version : CLIENT_APP_VERSION);
+        return compareVersionText_(c.version, sinceVersion) > 0 && compareVersionText_(c.version, upcoming ? info.version : CLIENT_APP_VERSION) <= 0;
+      }).slice(0, 4);
+      if (!list.length) return false;
+      let html = '';
+      list.forEach(function(c) {
+        html += '\x3Cdiv class="wn-entry">\x3Cdiv class="wn-head">\x3Cspan class="sys-version-chip">v' + escapeHtml(c.version) + '\x3C/span> \x3Cspan class="text-muted small">' + escapeHtml(c.date || '') + '\x3C/span>\x3C/div>' +
+          '\x3Cdiv class="fw-semibold mt-1">' + escapeHtml(c.title || '') + '\x3C/div>';
+        if (c.notes && c.notes.length) html += '\x3Cul class="wn-notes">' + c.notes.map(function(n) { return '\x3Cli>' + escapeHtml(n) + '\x3C/li>'; }).join('') + '\x3C/ul>';
+        html += '\x3C/div>';
+      });
+      $('#whatsNewTitle').text(upcoming ? 'มีอะไรใหม่ในเวอร์ชัน ' + info.version : sinceVersion ? 'อัปเดตเป็นเวอร์ชัน ' + CLIENT_APP_VERSION + ' แล้ว' : 'เวอร์ชัน ' + CLIENT_APP_VERSION);
+      $('#whatsNewBody').html(html);
+      $('#whatsNewUpdateBtn').toggleClass('d-none', !(pendingAppVersion && pendingAppVersion !== CLIENT_APP_VERSION));
+      $('#whatsNewCheckBtn').toggleClass('d-none', !!upcoming || !!sinceVersion);
+      $('#whatsNewCheckResult').text('');
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('whatsNewModal')).show();
+      return true;
+    }
+
+    function showWhatsNew_(sinceVersion, upcoming) {
+      withAppUpdateInfo_(function(info) { renderWhatsNew_(info, sinceVersion, upcoming); }, !!upcoming);
+    }
+
+    /* Manual "check for updates" from the version line in the menu. */
+    function checkForAppUpdateNow_() {
+      $('#whatsNewCheckResult').text('กำลังตรวจ...');
+      google.script.run.withSuccessHandler(function(result) {
+        const v = result && result.appVersion ? String(result.appVersion) : '';
+        if (v && v !== CLIENT_APP_VERSION) { pendingAppVersion = v; $('#whatsNewCheckResult').text('พบเวอร์ชัน ' + v); $('#whatsNewUpdateBtn').removeClass('d-none'); }
+        else $('#whatsNewCheckResult').text('เป็นเวอร์ชันล่าสุดแล้ว');
+      }).withFailureHandler(function() { $('#whatsNewCheckResult').text('ตรวจไม่สำเร็จ ลองใหม่อีกครั้ง'); }).getServerClockTime();
+    }
+
+    /* After an update reload: sign the person back in and return to the page they were on. */
+    function resumeAfterAppUpdate_() {
+      let saved = null, seen = '';
+      try { saved = JSON.parse(localStorage.getItem(UPDATE_RESUME_KEY) || 'null'); localStorage.removeItem(UPDATE_RESUME_KEY); } catch (e) {}
+      try { seen = localStorage.getItem(SEEN_VERSION_KEY) || ''; localStorage.setItem(SEEN_VERSION_KEY, CLIENT_APP_VERSION); } catch (e) {}
+      if (saved && Date.now() - Number(saved.at || 0) > 300000) saved = null;
+      const since = saved && saved.from && saved.from !== CLIENT_APP_VERSION ? saved.from : (seen && seen !== CLIENT_APP_VERSION ? seen : '');
+      const announce = function() { if (since && compareVersionText_(CLIENT_APP_VERSION, since) > 0) window.setTimeout(function() { showWhatsNew_(since, false); }, 600); };
+      if (!saved || !saved.user) { announce(); return; }
+      google.script.run.withSuccessHandler(function(res) {
+        if (res && res.success && !currentUser) {
+          currentUser = saved.user;
+          setupUserProfileUI();
+          if (currentUser.userType === 'Employee') {
+            showView('view-emp-dashboard');
+            loadEmployeeDashboardData();
+            if (saved.tab && saved.tab !== 'emp-dashboard') switchTab(saved.tab);
+          } else {
+            switchTab(saved.tab || 'admin-hr');
+          }
+        }
+        announce();
+      }).withFailureHandler(announce).resumeAuthSession(saved.user);
+    }
+
+    /* Desktop app: builds before 1.1.0 cannot update themselves, so point them to the new installer once. */
+    function checkDesktopAppVersion_() {
+      const ua = navigator.userAgent || '';
+      if (!/Electron\x2F/.test(ua) || /ACEDesktop\x2F/.test(ua)) return;
+      const m = ua.match(/(?:ace-content-portal|ACE Content Portal)\/([\d.]+)/i) || [null, '1.0.0'];
+      withAppUpdateInfo_(function(info) {
+        const d = info.desktop;
+        if (!d || compareVersionText_(d.version, m[1]) <= 0 || document.getElementById('desktopUpdateBanner')) return;
+        const isMac = /Mac/i.test(navigator.platform || ua);
+        const banner = $('\x3Cdiv id="desktopUpdateBanner" role="status">\x3C/div>');
+        banner.append($('\x3Ci class="fa-solid fa-desktop">\x3C/i>'));
+        banner.append($('\x3Cdiv class="aub-text">').append($('\x3Cstrong>').text('แอปเดสก์ท็อปเวอร์ชันใหม่ ' + d.version)).append($('\x3Csmall>').text('ติดตั้งทับครั้งนี้ครั้งเดียว ต่อไปแอปจะอัปเดตเอง')));
+        banner.append($('\x3Ca class="btn btn-sm btn-light fw-bold" target="_blank" rel="noopener">').attr('href', isMac ? d.macUrl : d.winUrl).text('ดาวน์โหลด'));
+        banner.append($('\x3Cbutton type="button" class="btn btn-sm btn-link text-white-50 p-0" aria-label="ปิด">').html('\x3Ci class="fa-solid fa-xmark">\x3C/i>').on('click', function() { banner.remove(); }));
+        $('body').append(banner);
+      });
+    }
+
+    $(function() {
+      resumeAfterAppUpdate_();
+      window.setTimeout(checkDesktopAppVersion_, 4000);
+      $(document).on('input change', '#main-content input, #main-content textarea, #main-content select', function() { if (currentUser) appFormDirty = true; });
+      $('#sidebarAppVersion').attr({ role: 'button', title: 'ดูว่ามีอะไรใหม่ / ตรวจหาอัปเดต' }).on('click', function() { showWhatsNew_('', false); });
+      $('#whatsNewUpdateBtn').on('click', function() { bootstrap.Modal.getOrCreateInstance(document.getElementById('whatsNewModal')).hide(); applyAppUpdate_(false); });
+      $('#whatsNewCheckBtn').on('click', checkForAppUpdateNow_);
+      /* Phones and tablets: check again whenever the app comes back to the screen. */
+      document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'hidden') { appPageHiddenAt = Date.now(); return; }
+        const away = appPageHiddenAt ? Date.now() - appPageHiddenAt : 0;
+        appPageHiddenAt = 0;
+        if (pendingAppVersion && pendingAppVersion !== CLIENT_APP_VERSION && isUpdateSafeNow_() && !recentlyTriedUpdate_(pendingAppVersion) && (!currentUser || away > 1800000)) { applyAppUpdate_(true); return; }
+        if (away > 15000) syncServerClock_();
+      });
+    });
+
+    /* ---------- System status ---------- */
     const SYS_STATUS_TEXT = { ok: 'ปกติ', warn: 'ควรตรวจ', error: 'ผิดพลาด', off: 'ปิดอยู่' };
     const SYS_GROUP_TEXT = { core: 'ระบบหลัก', sync: 'ซิงค์ & นำเข้าข้อมูล', auto: 'งานอัตโนมัติ', config: 'การตั้งค่า', update: 'การอัปเดต' };
     const SYS_ACTION_TEXT = { 'super-automation': 'ไปหน้าสำรองข้อมูล & แจ้งเตือน', 'admin-upload': 'ไปหน้านำเข้าไฟล์สแกน', 'admin-hr': 'ไปหน้าทะเบียนพนักงาน' };

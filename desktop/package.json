@@ -1,7 +1,7 @@
 {
   "name": "ace-content-portal",
   "productName": "ACE Content Portal",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "ACE Content Portal desktop app (opens the Apps Script web app in its own window)",
   "main": "main.js",
   "private": true,
@@ -9,7 +9,8 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis --x64 --publish never",
-    "dist:mac": "electron-builder --mac dmg --universal --publish never"
+    "dist:mac": "electron-builder --mac dmg --universal --publish never",
+    "dist:linux": "electron-builder --linux AppImage --x64 --publish never"
   },
   "devDependencies": {
     "electron": "45.7.0",
@@ -24,13 +25,14 @@
     },
     "files": [
       "main.js",
+      "updater.js",
       "config.json",
       "setup.html",
       "build/icon.png"
     ],
     "win": {
       "icon": "build/icon.png",
-      "artifactName": "ACE-Content-Portal-Setup-${version}.exe"
+      "artifactName": "ACE-Content-Portal-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -43,7 +45,16 @@
       "icon": "build/icon.png",
       "category": "public.app-category.business",
       "identity": null,
-      "artifactName": "ACE-Content-Portal-${version}.dmg"
-    }
+      "artifactName": "ACE-Content-Portal.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/ameen2547/ACE-ATD_PORTRAL/releases/latest/download"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

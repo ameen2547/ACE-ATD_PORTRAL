@@ -2,6 +2,7 @@
 const { app, BrowserWindow, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const updater = require('./updater');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -63,7 +64,11 @@ const template = [
     { label: 'เปลี่ยนลิงก์ระบบ...', click: () => { try { fs.unlinkSync(settingsFile()); } catch (e) {} APP_URL = String(config.appUrl || '').trim(); if (mainWindow) { if (APP_URL) mainWindow.loadURL(APP_URL); else mainWindow.loadFile(path.join(__dirname, 'setup.html')); } } }, { type: 'separator' }, process.platform === 'darwin' ? { role: 'close' } : { role: 'quit', label: 'ออก' }] },
   { role: 'editMenu', label: 'แก้ไข' },
   { label: 'มุมมอง', submenu: [{ role: 'zoomIn', label: 'ขยาย' }, { role: 'zoomOut', label: 'ย่อ' }, { role: 'resetZoom', label: 'ขนาดปกติ' }, { type: 'separator' }, { role: 'togglefullscreen', label: 'เต็มจอ' }] },
-  { role: 'windowMenu', label: 'หน้าต่าง' }
+  { role: 'windowMenu', label: 'หน้าต่าง' },
+  { label: 'ช่วยเหลือ', submenu: [
+    { label: 'ตรวจหาอัปเดต...', click: () => updater.check(true) },
+    { label: 'เวอร์ชัน ' + app.getVersion(), enabled: false }
+  ] }
 ];
 
 if (!app.requestSingleInstanceLock()) {
@@ -71,6 +76,9 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus(); } });
   app.whenReady().then(() => {
+    // Lets the web app see which desktop version is running ("ACEDesktop/1.1.0").
+    app.userAgentFallback = app.userAgentFallback + ' ACEDesktop/' + app.getVersion();
+    updater.init((text) => { if (mainWindow) { const m = String(text).match(/(\d+)%/); mainWindow.setProgressBar(m ? Number(m[1]) / 100 : -1); } });
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
     createWindow();
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
