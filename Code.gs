@@ -45,6 +45,11 @@ function isValidPasswordLength_(password) {
   const length = String(password == null ? '' : password).length;
   return length >= 5 && length <= 8;
 }
+// Login code for a newly registered VJ/MC: 5 random digits (10000–99999, never a leading 0
+// so Sheets cannot turn it into a shorter number).
+function generateMemberPassword_() {
+  return String(10000 + Math.floor(Math.random() * 90000));
+}
 
 function createAuthSession_(user, clientIp) {
   const token = Utilities.getUuid() + Utilities.getUuid();
@@ -1772,6 +1777,9 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
     if (matches.length > 1) return { success: false, message: 'พบพนักงานชื่อนี้มากกว่า 1 คนในทีมเดียวกัน กรุณาแก้ไขในไฟล์ต้นฉบับ' };
     if (!matches.length && memberObj.originalEmployeeId) return { success: false, message: 'ไม่พบพนักงานที่กำลังแก้ไข กรุณาโหลดรายชื่อใหม่' };
     const isNew = !matches.length;
+    // New member without a password: generate a 5-digit login code automatically.
+    let generatedPassword = '';
+    if (isNew && !String(memberObj.password || '').trim()) { generatedPassword = generateMemberPassword_(); memberObj.password = generatedPassword; }
     if (isNew && !isValidPasswordLength_(memberObj.password)) return { success: false, message: 'พนักงานใหม่ต้องกำหนดรหัสผ่าน 5–8 ตัวอักษร' };
     const oldRow = isNew ? [] : rows[matches[0] - 1];
     const oldValue = key => (idx[key] >= 0 && oldRow[idx[key]] != null ? String(oldRow[idx[key]]).trim() : '');
@@ -1813,12 +1821,13 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
 
     // บันทึก Log การทำงาน (ใช้ชื่อจาก session ที่ตรวจสอบแล้ว ไม่ใช้ค่าจากเบราว์เซอร์)
     logSystemAction_('Admin', authUser.name || authUser.username, isNew ? 'ADD_MEMBER' : 'UPDATE_MEMBER', clientIp,
-      (isNew ? 'เพิ่มพนักงาน: ' : 'บันทึกข้อมูลพนักงาน: ') + stgeName + ' (' + employeeId + ')' + (changes.password ? ' | เปลี่ยนรหัสผ่าน' : '') + (revoked ? ' | ออกจากระบบทุกอุปกรณ์' : ''));
+      (isNew ? 'เพิ่มพนักงาน: ' : 'บันทึกข้อมูลพนักงาน: ') + stgeName + ' (' + employeeId + ')' + (generatedPassword ? ' | สร้างรหัสเข้าระบบอัตโนมัติ' : changes.password ? ' | เปลี่ยนรหัสผ่าน' : '') + (revoked ? ' | ออกจากระบบทุกอุปกรณ์' : ''));
 
     return {
       success: true,
-      message: 'บันทึกข้อมูลพนักงาน ' + stgeName + ' เรียบร้อยแล้ว (' + employeeId + ')',
-      employeeId: employeeId
+      message: 'บันทึกข้อมูลพนักงาน ' + stgeName + ' เรียบร้อยแล้ว (' + employeeId + ')' + (isNew ? ' | รหัสเข้าระบบ: ' + changes.password : ''),
+      employeeId: employeeId,
+      password: isNew ? changes.password : ''
     };
   } catch (err) {
     return { success: false, message: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์: ' + err.toString() };
