@@ -47,8 +47,14 @@ function isValidPasswordLength_(password) {
 }
 // Login code for a newly registered VJ/MC: 5 random digits (10000–99999, never a leading 0
 // so Sheets cannot turn it into a shorter number).
-function generateMemberPassword_() {
-  return String(10000 + Math.floor(Math.random() * 90000));
+// Pass the passwords already in use (a Set of strings) to get a code nobody else has.
+function generateMemberPassword_(usedPasswords) {
+  for (let i = 0; i < 1000; i++) {
+    const code = String(10000 + Math.floor(Math.random() * 90000));
+    if (!usedPasswords || !usedPasswords.has(code)) return code;
+  }
+  for (let n = 10000; n <= 99999; n++) if (!usedPasswords.has(String(n))) return String(n);
+  throw new Error('รหัส 5 หลักถูกใช้ครบแล้ว');
 }
 
 function createAuthSession_(user, clientIp) {
@@ -1777,9 +1783,19 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
     if (matches.length > 1) return { success: false, message: 'พบพนักงานชื่อนี้มากกว่า 1 คนในทีมเดียวกัน กรุณาแก้ไขในไฟล์ต้นฉบับ' };
     if (!matches.length && memberObj.originalEmployeeId) return { success: false, message: 'ไม่พบพนักงานที่กำลังแก้ไข กรุณาโหลดรายชื่อใหม่' };
     const isNew = !matches.length;
-    // New member without a password: generate a 5-digit login code automatically.
+    // Login codes in use by everyone except the member being saved.
+    const usedPasswords = new Set();
+    if (idx.password >= 0) rows.forEach(function(row, index) {
+      if (index > 0 && (isNew || index !== matches[0] - 1)) { const value = String(row[idx.password] == null ? '' : row[idx.password]).trim(); if (value) usedPasswords.add(value); }
+    });
+    // New member without a password: generate a unique 5-digit login code automatically.
+    // A code generated in the form (autoPassword) is regenerated if someone took it meanwhile.
     let generatedPassword = '';
-    if (isNew && !String(memberObj.password || '').trim()) { generatedPassword = generateMemberPassword_(); memberObj.password = generatedPassword; }
+    const typedPassword = String(memberObj.password || '').trim();
+    if ((isNew && !typedPassword) || (memberObj.autoPassword && usedPasswords.has(typedPassword))) { generatedPassword = generateMemberPassword_(usedPasswords); memberObj.password = generatedPassword; }
+    else if (memberObj.autoPassword && typedPassword) generatedPassword = typedPassword;
+    const currentPassword = !isNew && idx.password >= 0 ? String(rows[matches[0] - 1][idx.password] == null ? '' : rows[matches[0] - 1][idx.password]).trim() : '';
+    if (memberObj.password && String(memberObj.password).trim() !== currentPassword && usedPasswords.has(String(memberObj.password).trim())) return { success: false, message: 'รหัสผ่านนี้ซ้ำกับพนักงานคนอื่น กรุณาใช้รหัสอื่นหรือกดสร้างรหัส 5 หลัก' };
     if (isNew && !isValidPasswordLength_(memberObj.password)) return { success: false, message: 'พนักงานใหม่ต้องกำหนดรหัสผ่าน 5–8 ตัวอักษร' };
     const oldRow = isNew ? [] : rows[matches[0] - 1];
     const oldValue = key => (idx[key] >= 0 && oldRow[idx[key]] != null ? String(oldRow[idx[key]]).trim() : '');
@@ -1825,9 +1841,9 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
 
     return {
       success: true,
-      message: 'บันทึกข้อมูลพนักงาน ' + stgeName + ' เรียบร้อยแล้ว (' + employeeId + ')' + (isNew ? ' | รหัสเข้าระบบ: ' + changes.password : ''),
+      message: 'บันทึกข้อมูลพนักงาน ' + stgeName + ' เรียบร้อยแล้ว (' + employeeId + ')' + (isNew || generatedPassword ? ' | รหัสเข้าระบบ: ' + changes.password : ''),
       employeeId: employeeId,
-      password: isNew ? changes.password : ''
+      password: isNew || generatedPassword ? changes.password : ''
     };
   } catch (err) {
     return { success: false, message: 'เกิดข้อผิดพลาดฝั่งเซิร์ฟเวอร์: ' + err.toString() };
