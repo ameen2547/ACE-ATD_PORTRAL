@@ -869,7 +869,7 @@
     </div>
 
     <div class="user-profile-card">
-      <img id="userAvatar" src="https://ui-avatars.com/api/?name=User&background=4f46e5&color=fff" class="avatar-img mb-2" alt="Avatar">
+      <img id="userAvatar" src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" class="avatar-img mb-2" alt="Avatar">
       <h6 id="sidebarUserName" class="mb-0 fw-bold text-white">Guest User</h6>
       <small id="sidebarUserRole" class="text-info">Role</small>
       
@@ -3139,13 +3139,22 @@
     }
 
     function getTikTokAvatarUrl(tiktokId, name) {
-      const fallbackUrl = 'https:\/\/ui-avatars.com/api/?name=' + encodeURIComponent(name || 'User') + '&background=4f46e5&color=fff&size=128';
+      // No TikTok ID, or TikTok has no picture: show the company logo.
+      const fallbackUrl = companyLogoUrl;
       if (tiktokId && String(tiktokId).trim() !== '') {
         const cleanId = String(tiktokId).replace(/^@/, '').trim();
         if (/^[A-Za-z0-9._]{1,64}$/.test(cleanId)) return 'https:\/\/unavatar.io/tiktok/' + encodeURIComponent(cleanId) + '?fallback=' + encodeURIComponent(fallbackUrl);
       }
       return fallbackUrl;
     }
+
+    // If the TikTok picture service cannot be reached, swap any broken avatar for the logo.
+    document.addEventListener('error', function(e) {
+      const img = e.target;
+      if (!img || img.tagName !== 'IMG' || img.dataset.logoFallback || !/unavatar\.io/.test(img.src || '')) return;
+      img.dataset.logoFallback = '1';
+      img.src = companyLogoUrl;
+    }, true);
 
     function escapeHtml(value) {
       return String(value == null ? '' : value).replace(/[&<>\"']/g, function(ch) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' })[ch]; });
