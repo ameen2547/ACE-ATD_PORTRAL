@@ -2058,6 +2058,7 @@
               <button type="button" class="btn btn-success fw-bold d-none" id="btnSysFixAll"><i class="fa-solid fa-wand-magic-sparkles me-1"></i><span>แก้ไขอัตโนมัติ</span></button>
               <button type="button" class="btn btn-primary" id="btnSysRefresh"><i class="fa-solid fa-rotate me-1"></i>ตรวจสถานะอีกครั้ง</button>
               <button type="button" class="btn btn-outline-secondary" id="btnSysCheckUpdate"><i class="fa-solid fa-cloud-arrow-down me-1"></i>ตรวจหาอัปเดต</button>
+              <button type="button" class="btn btn-outline-secondary" id="btnSysPdf"><i class="fa-regular fa-file-pdf me-1"></i>รายงาน PDF</button>
               <button type="button" class="btn btn-outline-secondary" id="btnSysCopy"><i class="fa-regular fa-copy me-1"></i>คัดลอกรายงาน</button>
             </div>
           </div>
@@ -8385,7 +8386,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.7.3';
+    const CLIENT_APP_VERSION = '1.7.4';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -8637,6 +8638,64 @@ function handleSavePositions() {
       return lines.join('\n');
     }
 
+    /* System status PDF report: same branded header / acknowledgement box as other reports */
+    function exportSystemStatusPdf() {
+      const res = lastSystemStatus;
+      if (!res) return showModalAlert('ยังไม่มีข้อมูล', 'กดตรวจสถานะก่อน แล้วค่อยออกรายงาน', 'warning');
+      if (typeof html2pdf !== 'function') return showModalAlert('ส่งออก PDF ไม่ได้', 'โหลดเครื่องมือสร้าง PDF ไม่สำเร็จ กรุณารีเฟรชหน้าแล้วลองใหม่', 'error');
+      const w = window.open('', '_blank');
+      if (!w) return showModalAlert('ถูกบล็อกการเปิดแท็บใหม่', 'โปรดอนุญาต Pop-up บนเบราว์เซอร์เพื่อแสดงรายงาน', 'warning');
+      const u = res.update || {};
+      const overallText = { ok: 'ทุกระบบทำงานปกติ', warn: 'ระบบใช้งานได้ แต่มีบางส่วนควรตรวจ', error: 'มีบางส่วนทำงานผิดพลาด' };
+      const color = { ok: '#2f7a4b', warn: '#9a6410', error: '#a3362a', off: '#6b6880' };
+      const bg = { ok: '#f1f8f3', warn: '#fdf7ec', error: '#fcf1ef', off: '#f3f2f8' };
+      function pill(st) { return '<span class="pill" style="color:' + (color[st] || '#6b6880') + ';background:' + (bg[st] || '#f3f2f8') + '">' + escapeHtml(SYS_STATUS_TEXT[st] || st) + '</span>'; }
+      const issues = res.checks.filter(function(c) { return c.status === 'warn' || c.status === 'error'; });
+      let group = '';
+      const checkRows = res.checks.map(function(c, i) {
+        let head = '';
+        if (c.group !== group) { group = c.group; head = '<tr class="grp"><td colspan="4">' + escapeHtml(SYS_GROUP_TEXT[group] || group) + '</td></tr>'; }
+        const how = (c.status === 'warn' || c.status === 'error') ? (c.fix ? 'ระบบแก้ได้ (กดแก้ไขอัตโนมัติ)' : 'ต้องแก้เอง') : '';
+        return head + '<tr><td>' + pill(c.status) + '</td><td class="left"><b>' + escapeHtml(c.label) + '</b>' + (c.detail ? '<br><span class="muted">' + escapeHtml(c.detail) + '</span>' : '') + (c.hint ? '<br><span class="hint">' + escapeHtml(c.hint) + '</span>' : '') + '</td><td>' + escapeHtml(c.at || '-') + (c.ago ? '<br><span class="muted">' + escapeHtml(c.ago) + '</span>' : '') + '</td><td>' + escapeHtml(how || '-') + '</td></tr>';
+      }).join('');
+      const areaRows = (res.areas || []).map(function(a) {
+        return '<tr><td class="left"><b>' + escapeHtml(a.label) + '</b></td><td>' + escapeHtml(a.at || '-') + (a.ago ? '<br><span class="muted">' + escapeHtml(a.ago) + '</span>' : '') + '</td><td>' + escapeHtml(a.by || '-') + '</td><td class="left">' + escapeHtml(a.details || '-') + '</td></tr>';
+      }).join('');
+      const latestText = u.latest && u.latest.ok ? 'v' + u.latest.version + (u.behind ? ' (มีเวอร์ชันใหม่กว่าที่ใช้อยู่)' : ' (เป็นเวอร์ชันล่าสุดแล้ว)') : (u.latest ? 'ตรวจไม่ได้' : 'ไม่ได้ตรวจ');
+      const historyText = (u.history || []).slice(0, 6).map(function(h) { return 'v' + h.version + ' เริ่มใช้ ' + h.at; }).join(' · ') || '-';
+      const html = '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>รายงานสถานะระบบ ' + escapeHtml(res.checkedAt) + '</title><link href="https:\/\/fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet"><style>' +
+        '*{box-sizing:border-box}body{font-family:Kanit,Arial,sans-serif;color:#141225;background:#f3f2f8;margin:0;padding:18px;font-size:10px}.actions{max-width:794px;margin:0 auto 12px;display:flex;justify-content:flex-end;gap:8px}.actions button{border:0;border-radius:6px;padding:8px 14px;font:600 12px Kanit;cursor:pointer;background:#141225;color:#fff}.actions .download{background:#7254cc}.report{max-width:794px;margin:auto;background:#fff;padding:20px 22px;border-radius:8px}' +
+        'h2{font-size:13px;margin:16px 0 6px;color:#2a1650}.overall{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;margin-bottom:10px}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}.kpi{border:1px solid #ddd8ee;border-radius:8px;padding:8px;text-align:center}.kpi label{display:block;color:#5d5a72;font-size:9px}.kpi strong{font-size:17px}' +
+        '.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:600;font-size:9px;white-space:nowrap}.muted{color:#6b6880;font-size:8.5px}.hint{color:#9a6410;font-size:8.5px}table{width:100%;border-collapse:collapse;font-size:9px}th{background:#141225;color:#fff;padding:5px;border:1px solid #ddd8ee}td{padding:5px;border:1px solid #ddd8ee;text-align:center;vertical-align:top}td.left{text-align:left}tr.grp td{background:#f1edfb;color:#2a1650;font-weight:700;text-align:left}tr{break-inside:avoid}' +
+        '.info{display:grid;grid-template-columns:150px 1fr;border:1px solid #ddd8ee;border-radius:8px;overflow:hidden}.info div{padding:5px 8px;border-bottom:1px solid #eee}.info div:nth-child(odd){background:#f8f7fc;color:#5d5a72}.issues{margin:0;padding-left:16px}.issues li{margin-bottom:3px}' +
+        '.signatures{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:18px;break-inside:avoid}.sign{border:1px solid #ddd8ee;border-radius:8px;padding:10px;text-align:center;min-height:66px}.line{border-bottom:1px dashed #9aa0b4;margin:22px 6px 5px}@page{size:A4 portrait;margin:8mm}@media print{body{padding:0;background:#fff}.actions{display:none}.report{padding:0}thead{display:table-header-group}}' +
+        '</style></head><body><div class="actions"><button id="printSysReport">พิมพ์รายงาน</button><button id="downloadSysReport" class="download">ดาวน์โหลด PDF</button></div><main class="report" id="report">' +
+        '<header class="header" style="display:none"></header>' +
+        '<div class="overall">' + pill(res.overall) + '<span>' + escapeHtml(overallText[res.overall] || '') + '</span></div>' +
+        '<div class="muted" style="margin-bottom:8px">ตรวจเมื่อ ' + escapeHtml(res.checkedAt) + ' · ใช้เวลา ' + (res.elapsedMs / 1000).toFixed(1) + ' วินาที · ผู้ออกรายงาน ' + escapeHtml((currentUser && (currentUser.name || currentUser.username)) || '-') + '</div>' +
+        '<section class="kpis"><div class="kpi"><label>ปกติ</label><strong style="color:#2f7a4b">' + (res.summary.ok || 0) + '</strong></div><div class="kpi"><label>ควรตรวจ</label><strong style="color:#9a6410">' + (res.summary.warn || 0) + '</strong></div><div class="kpi"><label>ผิดพลาด</label><strong style="color:#a3362a">' + (res.summary.error || 0) + '</strong></div><div class="kpi"><label>ปิดอยู่ / ยังไม่ใช้</label><strong style="color:#6b6880">' + (res.summary.off || 0) + '</strong></div></section>' +
+        '<h2>สิ่งที่ต้องดำเนินการ</h2>' + (issues.length ? '<ul class="issues">' + issues.map(function(c) { return '<li>' + pill(c.status) + ' <b>' + escapeHtml(c.label) + '</b>' + (c.detail ? ' – ' + escapeHtml(c.detail) : '') + ' <span class="muted">(' + (c.fix ? 'ระบบแก้ได้' : 'ต้องแก้เอง') + ')</span></li>'; }).join('') + '</ul>' : '<div class="muted">ไม่มี ทุกส่วนทำงานปกติ</div>') +
+        '<h2>สถานะการอัปเดต</h2><div class="info"><div>เวอร์ชันที่ใช้งาน</div><div>v' + escapeHtml(u.serverVersion || '-') + ' (' + escapeHtml(u.releaseDate || '-') + ')</div><div>หน้าเว็บ (Index.html)</div><div>v' + escapeHtml(CLIENT_APP_VERSION) + (u.filesMatch ? ' · ตรงกับ Code.gs' : ' · ไม่ตรงกับ Code.gs') + '</div><div>อัปเดตเข้าระบบเมื่อ</div><div>' + escapeHtml(u.deployedAt || '-') + '</div><div>เวอร์ชันล่าสุด</div><div>' + escapeHtml(latestText) + '</div><div>ประวัติการอัปเดต</div><div>' + escapeHtml(historyText) + '</div></div>' +
+        '<h2>ผลตรวจแต่ละส่วน</h2><table><thead><tr><th style="width:70px">สถานะ</th><th>รายการ</th><th style="width:110px">ล่าสุด</th><th style="width:110px">การแก้ไข</th></tr></thead><tbody>' + checkRows + '</tbody></table>' +
+        '<h2>ข้อมูลอัปเดตล่าสุดแต่ละส่วน</h2><table><thead><tr><th>ส่วนข้อมูล</th><th style="width:110px">เวลา</th><th style="width:90px">โดย</th><th>รายละเอียด</th></tr></thead><tbody>' + areaRows + '</tbody></table>' +
+        '<section class="signatures"><div class="sign"><b>ผู้ตรวจสอบระบบ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้รับทราบ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div></section>' +
+        '</main></body></html>';
+      const d = mountReportDocument_(w, html);
+      const report = d.getElementById('report');
+      d.getElementById('printSysReport').addEventListener('click', function() { w.print(); });
+      const btn = d.getElementById('downloadSysReport');
+      const stamp = String(res.checkedAt || '').replace(/[^0-9]/g, '').slice(0, 12);
+      const options = { filename: 'ACE_System_Status_' + stamp + '.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 1.5, useCORS: true, backgroundColor: '#ffffff', windowWidth: 794 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'] } };
+      function go() {
+        btn.disabled = true;
+        saveBrandedPdf_(d, report, options, { title: 'รายงานสถานะระบบ', period: String(res.checkedAt || '').slice(0, 16) })
+          .then(function() { btn.disabled = false; btn.textContent = 'ดาวน์โหลด PDF อีกครั้ง'; })
+          .catch(function(e) { btn.disabled = false; showModalAlert('ส่งออก PDF ไม่สำเร็จ', (e && e.message) || 'ลองกดดาวน์โหลดในแท็บรายงานอีกครั้ง', 'error'); });
+      }
+      btn.addEventListener('click', go);
+      go();
+    }
+
     function systemFixKeys(res) {
       const keys = [];
       ((res && res.checks) || []).forEach(function(c) { if (c.fix && keys.indexOf(c.fix) < 0) keys.push(c.fix); });
@@ -8661,6 +8720,7 @@ function handleSavePositions() {
       $('#sidebarAppVersion').text('เวอร์ชัน ' + CLIENT_APP_VERSION);
       $('#btnSysRefresh').on('click', function() { loadSystemStatus(false); });
       $('#btnSysCheckUpdate').on('click', function() { loadSystemStatus(true); });
+      $('#btnSysPdf').on('click', exportSystemStatusPdf);
       $('#btnSysCopy').on('click', function() {
         const text = systemStatusReportText();
         if (!text) { showModalAlert('ยังไม่มีข้อมูล', 'กดตรวจสถานะก่อน', 'warning'); return; }

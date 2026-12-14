@@ -22,9 +22,12 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.7.3';
+const APP_VERSION = '1.7.4';
 const APP_RELEASE_DATE = '2026-12-14';
 const APP_CHANGELOG_ = [
+  { version: '1.7.4', date: '2026-12-14', title: 'รายงาน PDF ในหน้าสถานะระบบ',
+    notes: ['ปุ่ม "รายงาน PDF" ในหน้าสถานะระบบ & อัปเดต: สรุปภาพรวม สิ่งที่ต้องดำเนินการ ผลตรวจทุกส่วน สถานะการอัปเดต และข้อมูลอัปเดตล่าสุด',
+      'หัวรายงานและช่องลงชื่อรับทราบแบบเดียวกับรายงานอื่น'] },
   { version: '1.7.3', date: '2026-12-14', title: 'เปลี่ยนชื่อระบบเป็น ACE WORK ATTENDANCE',
     notes: ['ชื่อใหม่ในหน้าเว็บ หน้าเข้าสู่ระบบ รายงาน PDF อีเมลแจ้งเตือน และแอปคอมพิวเตอร์ (เวอร์ชัน 1.2.0)'] },
   { version: '1.7.2', date: '2026-12-14', title: 'ลิงก์ดาวน์โหลดแอปคอมพิวเตอร์รุ่นล่าสุดอยู่ในระบบ',
