@@ -1,8 +1,11 @@
-// ACE Content Portal desktop wrapper: opens the Apps Script web app in its own window.
+// ACE WORK ATTENDANCE desktop wrapper: opens the Apps Script web app in its own window.
 const { app, BrowserWindow, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const updater = require('./updater');
+
+// Keep using the data folder of earlier builds (named "ACE Content Portal") so saved settings survive the rename.
+app.setPath('userData', path.join(app.getPath('appData'), 'ACE Content Portal'));
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -21,7 +24,7 @@ let mainWindow = null;
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1366, height: 860, minWidth: 900, minHeight: 600,
-    title: 'ACE Content Portal',
+    title: 'ACE WORK ATTENDANCE',
     icon: path.join(__dirname, 'build', 'icon.png'),
     backgroundColor: '#0f0e17',
     autoHideMenuBar: true,
