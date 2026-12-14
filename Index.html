@@ -846,6 +846,7 @@
     #appUpdateBanner .btn { white-space: nowrap; }
     body.mobile-nav-visible #appUpdateBanner { bottom: 5rem; }
     @media (max-width: 576px) { #appUpdateBanner { left: .75rem; right: .75rem; transform: none; max-width: none; } }
+    .hr-from-roster { border-color: var(--lx-accent, #7254cc) !important; background: var(--lx-accent-soft, #f1edfb) !important; }
     .sidebar-app-version { font-size: .72rem; color: var(--lx-muted, #686676); padding: .25rem 1.25rem 1rem; }
   </style>
 </head>
@@ -868,7 +869,7 @@
     </div>
 
     <div class="user-profile-card">
-      <img id="userAvatar" src="https://ui-avatars.com/api/?name=User&background=4f46e5&color=fff" class="avatar-img mb-2" alt="Avatar">
+      <img id="userAvatar" src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" class="avatar-img mb-2" alt="Avatar">
       <h6 id="sidebarUserName" class="mb-0 fw-bold text-white">Guest User</h6>
       <small id="sidebarUserRole" class="text-info">Role</small>
       
@@ -892,8 +893,15 @@
       </div>
 
       <div id="navAdmin" class="d-none">
-        <div class="nav-section-title">ภาพรวม</div>
-        <a class="nav-link active" data-tab="admin-analytics">
+        <div class="nav-section-title">ระบบจัดการพนักงาน</div>
+        <a class="nav-link active" data-tab="admin-hr">
+          <i class="fa-solid fa-id-card-clip"></i> <span>ทะเบียนพนักงาน</span>
+        </a>
+        <a class="nav-link" data-tab="admin-members">
+          <i class="fa-solid fa-users"></i> <span data-i18n="navMembers">จัดการพนักงาน & สิทธิ์</span>
+        </a>
+        <div class="nav-section-title">ภาพรวมการทำงาน</div>
+        <a class="nav-link" data-tab="admin-analytics">
           <i class="fa-solid fa-chart-line"></i> <span data-i18n="navAnalytics">วิเคราะห์สถิติ & กราฟ</span>
         </a>
         <a class="nav-link" data-tab="admin-upload">
@@ -915,12 +923,9 @@
         <a class="nav-link" data-tab="admin-leave">
           <i class="fa-solid fa-umbrella-beach"></i> <span>วันลา &amp; วันหยุด</span> <span class="badge bg-danger ms-1 d-none" id="navLeavePendingBadge">0</span>
         </a>
-        <div class="nav-section-title">จัดการทีมและบุคลากร</div>
+        <div class="nav-section-title">ทีมและกะเวลา</div>
         <a class="nav-link" data-tab="admin-shifts">
           <i class="fa-solid fa-business-time"></i> <span data-i18n="navShifts">ตั้งค่ากะเวลาตามทีม & ตำแหน่ง</span>
-        </a>
-        <a class="nav-link" data-tab="admin-members">
-          <i class="fa-solid fa-users"></i> <span data-i18n="navMembers">จัดการพนักงาน & สิทธิ์</span>
         </a>
       </div>
 
@@ -967,8 +972,8 @@
       <button class="mobile-nav-item" type="button" data-mobile-action="menu"><i class="fa-solid fa-bars"></i><span>เมนู</span></button>
     </div>
     <div id="mobileNavAdmin" class="d-none" style="display:contents">
+      <a class="mobile-nav-item" data-tab="admin-hr" href="javascript:void(0)"><i class="fa-solid fa-id-card-clip"></i><span>พนักงาน</span></a>
       <a class="mobile-nav-item" data-tab="admin-analytics" href="javascript:void(0)"><i class="fa-solid fa-chart-line"></i><span>ภาพรวม</span></a>
-      <a class="mobile-nav-item" data-tab="admin-reports" href="javascript:void(0)"><i class="fa-solid fa-chart-column"></i><span>รายงาน</span></a>
       <a class="mobile-nav-item" data-tab="admin-overtime" href="javascript:void(0)"><i class="fa-solid fa-business-time"></i><span>OT</span></a>
       <button id="mobileSearchNav" class="mobile-nav-item d-none" type="button" data-mobile-action="search"><i class="fa-solid fa-magnifying-glass"></i><span>ค้นหา</span></button>
       <button class="mobile-nav-item" type="button" data-mobile-action="menu"><i class="fa-solid fa-bars"></i><span>เมนู</span></button>
@@ -1708,6 +1713,66 @@
         </div>
       </section>
 
+
+      <!-- EMPLOYEE REGISTRY (core page) -->
+      <section id="view-admin-hr" class="d-none">
+        <div class="card card-custom p-3 p-md-4 mb-4 sys-hero">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+              <div class="small text-muted mb-1">ระบบจัดการพนักงาน</div>
+              <h4 class="fw-bold mb-1">ทะเบียนพนักงาน</h4>
+              <div class="small text-muted" id="hrSubtitle">กำลังโหลด...</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnHrReload"><i class="fa-solid fa-rotate me-1"></i>โหลดใหม่</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnHrExport"><i class="fa-solid fa-file-excel me-1"></i>ส่งออก Excel</button>
+              <button type="button" class="btn btn-primary btn-sm fw-bold" id="btnHrAdd"><i class="fa-solid fa-user-plus me-1"></i>เพิ่มพนักงาน</button>
+            </div>
+          </div>
+          <div class="row g-3 mt-2" id="hrStats">
+            <div class="col-6 col-md-4 col-xl-2"><div class="small text-muted">พนักงานทั้งหมด</div><div class="sys-stat" id="hrStatActive">-</div><div class="small text-muted" id="hrStatTeams"></div></div>
+            <div class="col-6 col-md-4 col-xl-2"><div class="small text-muted">มีบันทึกเวลาวันนี้</div><div class="sys-stat" style="color:#2f7a4b" id="hrStatPresent">-</div></div>
+            <div class="col-6 col-md-4 col-xl-2"><div class="small text-muted">ลาวันนี้</div><div class="sys-stat" style="color:var(--lx-accent,#7254cc)" id="hrStatLeave">-</div></div>
+            <div class="col-6 col-md-4 col-xl-2"><div class="small text-muted">เข้าใหม่เดือนนี้</div><div class="sys-stat" id="hrStatNew">-</div></div>
+            <div class="col-6 col-md-4 col-xl-2"><div class="small text-muted">ใบลารออนุมัติ</div><div class="sys-stat" style="color:#9a6410" id="hrStatPending">-</div></div>
+            <div class="col-6 col-md-4 col-xl-2"><div class="small text-muted">ข้อมูลยังไม่ครบ</div><div class="sys-stat text-muted" id="hrStatIncomplete">-</div></div>
+          </div>
+        </div>
+
+        <div class="row g-4">
+          <div class="col-12 col-xl-8">
+            <div class="card card-custom p-3 p-md-4 mb-4">
+              <div class="row g-2 align-items-end mb-3">
+                <div class="col-12 col-md-5"><label class="form-label small fw-bold mb-1">ค้นหา</label><input type="search" id="hrSearch" class="form-control form-control-sm" placeholder="ชื่อ / Stage / รหัส / เบอร์โทร / TikTok"></div>
+                <div class="col-6 col-md-3"><label class="form-label small fw-bold mb-1">ทีม</label><select id="hrTeam" class="form-select form-select-sm"><option value="ALL">ทุกทีม</option></select></div>
+                <div class="col-6 col-md-4"><label class="form-label small fw-bold mb-1">สถานะ</label><select id="hrStatus" class="form-select form-select-sm"><option value="Active">ทำงานอยู่</option><option value="Resigned">พ้นสภาพ</option><option value="ALL">ทั้งหมด</option><option value="Incomplete">ข้อมูลยังไม่ครบ</option></select></div>
+              </div>
+              <div class="d-flex justify-content-between align-items-center mb-2"><span class="small text-muted" id="hrCount">-</span><span class="small text-muted">คลิกชื่อเพื่อเปิดแฟ้มพนักงาน</span></div>
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                  <thead><tr><th>พนักงาน</th><th>ทีม / ตำแหน่ง</th><th>เบอร์โทร</th><th>วันนี้</th><th style="width:90px">ข้อมูลครบ</th></tr></thead>
+                  <tbody id="hrTableBody"><tr><td colspan="5" class="text-center text-muted py-4">กำลังโหลด...</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-xl-4">
+            <div class="card card-custom p-3 p-md-4 mb-4" id="hrModeCard">
+              <h5 class="fw-bold mb-2"><i class="fa-solid fa-database text-primary me-2"></i>ฐานข้อมูลพนักงานหลัก</h5>
+              <div id="hrModeBody" class="small text-muted">กำลังโหลด...</div>
+            </div>
+            <div class="card card-custom p-3 p-md-4 mb-4">
+              <h5 class="fw-bold mb-2"><i class="fa-solid fa-bell text-primary me-2"></i>ต้องติดตาม</h5>
+              <div id="hrAlerts" class="small text-muted">กำลังโหลด...</div>
+            </div>
+            <div class="card card-custom p-3 p-md-4 mb-4">
+              <h5 class="fw-bold mb-2"><i class="fa-solid fa-people-group text-primary me-2"></i>พนักงานแต่ละทีม</h5>
+              <div id="hrTeams" class="small text-muted">กำลังโหลด...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ADMIN: LEAVE & HOLIDAYS -->
       <section id="view-admin-leave" class="d-none">
         <div class="card card-custom p-3 p-md-4 mb-4">
@@ -1787,6 +1852,7 @@
           </div>
 
           <div id="memberRosterSyncNotice" class="alert d-none mb-3" role="status"></div>
+          <div id="memberRosterModeNote" class="small text-muted mb-3"></div>
 
           <div class="row g-2 align-items-end mb-3 p-3 bg-light rounded border">
             <div class="col-12 col-md-3">
@@ -2239,6 +2305,95 @@
   </div>
 
   <!-- Modal: Employee Profile View -->
+
+  <!-- EMPLOYEE FILE (registry) -->
+  <div class="modal fade" id="hrRecordModal" tabindex="-1" aria-labelledby="hrRecordTitle">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div class="d-flex align-items-center gap-3">
+            <img id="hrRecordAvatar" class="avatar-img" style="width:52px;height:52px" alt="">
+            <div>
+              <h5 class="modal-title fw-bold mb-0" id="hrRecordTitle">แฟ้มพนักงาน</h5>
+              <div class="small text-muted" id="hrRecordSub"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+        </div>
+        <div class="modal-body">
+          <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#hrTabOverview" type="button">ภาพรวม</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#hrTabProfile" type="button">ข้อมูลพนักงาน</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#hrTabLeave" type="button">การลา</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#hrTabHistory" type="button">ประวัติการเปลี่ยนแปลง</button></li>
+          </ul>
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="hrTabOverview">
+              <div class="row g-3 mb-3" id="hrRecordStats"></div>
+              <div class="row g-3">
+                <div class="col-12 col-lg-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">ข้อมูลการทำงาน</div><dl class="row small mb-0" id="hrRecordWork"></dl></div></div>
+                <div class="col-12 col-lg-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">ติดต่อ</div><dl class="row small mb-0" id="hrRecordContact"></dl></div></div>
+              </div>
+              <div class="border rounded-3 p-3 mt-3 d-none" id="hrRecordExtraBox"><div class="fw-bold mb-1">ข้อมูลอื่นจากฐานข้อมูลเดิม</div><div class="small text-muted mb-2">คอลัมน์อื่นในชีต vj mc all ของพนักงานคนนี้</div><dl class="row small mb-0" id="hrRecordExtra"></dl></div>
+              <div class="fw-bold mt-3 mb-2">บันทึกเวลาล่าสุด</div>
+              <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th>ชั่วโมง</th><th>สถานะ</th></tr></thead><tbody id="hrRecordLogs"></tbody></table></div>
+            </div>
+            <div class="tab-pane fade" id="hrTabProfile">
+              <form id="hrProfileForm" autocomplete="off">
+                <div class="fw-bold small text-muted mb-2">ติดต่อ</div>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-4"><label class="form-label small mb-1">เบอร์โทร</label><input class="form-control form-control-sm" data-hr="phone" inputmode="tel" maxlength="40"></div>
+                  <div class="col-md-4"><label class="form-label small mb-1">อีเมล</label><input class="form-control form-control-sm" data-hr="email" type="email" maxlength="120"></div>
+                  <div class="col-md-4"><label class="form-label small mb-1">LINE ID</label><input class="form-control form-control-sm" data-hr="lineId" maxlength="80"></div>
+                  <div class="col-md-4"><label class="form-label small mb-1">วันเกิด</label><input class="form-control form-control-sm" data-hr="birthday" type="date"></div>
+                  <div class="col-md-8"><label class="form-label small mb-1">ที่อยู่</label><input class="form-control form-control-sm" data-hr="address" maxlength="500"></div>
+                </div>
+                <div class="fw-bold small text-muted mb-2">ผู้ติดต่อกรณีฉุกเฉิน</div>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-5"><label class="form-label small mb-1">ชื่อ</label><input class="form-control form-control-sm" data-hr="emergencyName" maxlength="120"></div>
+                  <div class="col-md-3"><label class="form-label small mb-1">ความสัมพันธ์</label><input class="form-control form-control-sm" data-hr="emergencyRelation" maxlength="60"></div>
+                  <div class="col-md-4"><label class="form-label small mb-1">เบอร์โทร</label><input class="form-control form-control-sm" data-hr="emergencyPhone" inputmode="tel" maxlength="40"></div>
+                </div>
+                <div class="fw-bold small text-muted mb-2">การจ้างงาน</div>
+                <div class="row g-2 mb-3">
+                  <div class="col-md-4"><label class="form-label small mb-1">ประเภทการจ้าง</label><select class="form-select form-select-sm" data-hr="contractType" id="hrContractType"></select></div>
+                  <div class="col-md-4"><label class="form-label small mb-1">วันครบทดลองงาน</label><input class="form-control form-control-sm" data-hr="probationEnd" type="date"></div>
+                  <div class="col-md-4"><label class="form-label small mb-1">วันที่พ้นสภาพ</label><input class="form-control form-control-sm" data-hr="endDate" type="date"></div>
+                  <div class="col-12"><label class="form-label small mb-1">เหตุผลที่พ้นสภาพ</label><input class="form-control form-control-sm" data-hr="endReason" maxlength="300"></div>
+                </div>
+                <div id="hrPayBlock">
+                  <div class="fw-bold small text-muted mb-2">ค่าจ้างและบัญชีธนาคาร <span class="badge bg-light text-dark border ms-1">เห็นเฉพาะ Super Admin</span></div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-md-3"><label class="form-label small mb-1">รูปแบบค่าจ้าง</label><select class="form-select form-select-sm" data-hr="payType" id="hrPayType"></select></div>
+                    <div class="col-md-3"><label class="form-label small mb-1">อัตราค่าจ้าง (บาท)</label><input class="form-control form-control-sm" data-hr="payRate" inputmode="decimal" maxlength="15"></div>
+                    <div class="col-md-3"><label class="form-label small mb-1">ธนาคาร</label><input class="form-control form-control-sm" data-hr="bankName" maxlength="80"></div>
+                    <div class="col-md-3"><label class="form-label small mb-1">เลขบัญชี</label><input class="form-control form-control-sm" data-hr="bankAccount" maxlength="40"></div>
+                  </div>
+                </div>
+                <div class="mb-2"><label class="form-label small mb-1">บันทึกเพิ่มเติม</label><textarea class="form-control form-control-sm" rows="2" data-hr="note" maxlength="1000"></textarea></div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <span class="small text-muted" id="hrProfileUpdated"></span>
+                  <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="btnHrEditCore"><i class="fa-solid fa-pen-to-square me-1"></i>แก้ชื่อ ทีม ตำแหน่ง รหัสผ่าน</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i>บันทึกข้อมูลพนักงาน</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+            <div class="tab-pane fade" id="hrTabLeave">
+              <div class="row g-3 mb-3" id="hrLeaveBalances"></div>
+              <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>ประเภท</th><th>วันที่</th><th>จำนวนวัน</th><th>สถานะ</th><th>เหตุผล</th></tr></thead><tbody id="hrLeaveRows"></tbody></table></div>
+            </div>
+            <div class="tab-pane fade" id="hrTabHistory">
+              <p class="small text-muted">ทุกการเปลี่ยนแปลงที่ทำผ่านแอป (ตั้งแต่เวอร์ชัน 1.6.0) ค่าจ้างและเลขบัญชีจะไม่แสดงตัวเลขในประวัติ</p>
+              <ul class="sys-timeline" id="hrHistoryList"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade" id="modalEmployeeProfile" tabindex="-1">
     <div class="modal-dialog modal-lg modal-dialog-centered">
       <div class="modal-content">
@@ -2984,13 +3139,22 @@
     }
 
     function getTikTokAvatarUrl(tiktokId, name) {
-      const fallbackUrl = 'https:\/\/ui-avatars.com/api/?name=' + encodeURIComponent(name || 'User') + '&background=4f46e5&color=fff&size=128';
+      // No TikTok ID, or TikTok has no picture: show the company logo.
+      const fallbackUrl = companyLogoUrl;
       if (tiktokId && String(tiktokId).trim() !== '') {
         const cleanId = String(tiktokId).replace(/^@/, '').trim();
         if (/^[A-Za-z0-9._]{1,64}$/.test(cleanId)) return 'https:\/\/unavatar.io/tiktok/' + encodeURIComponent(cleanId) + '?fallback=' + encodeURIComponent(fallbackUrl);
       }
       return fallbackUrl;
     }
+
+    // If the TikTok picture service cannot be reached, swap any broken avatar for the logo.
+    document.addEventListener('error', function(e) {
+      const img = e.target;
+      if (!img || img.tagName !== 'IMG' || img.dataset.logoFallback || !/unavatar\.io/.test(img.src || '')) return;
+      img.dataset.logoFallback = '1';
+      img.src = companyLogoUrl;
+    }, true);
 
     function escapeHtml(value) {
       return String(value == null ? '' : value).replace(/[&<>\"']/g, function(ch) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' })[ch]; });
@@ -3753,9 +3917,7 @@
           if (res.success) {
             currentUser = res.user;
             setupUserProfileUI();
-            showView('view-admin-analytics');
-            loadAdminTodo();
-            loadAnalyticsDashboard();
+            switchTab('admin-hr');
             showLoginSuccessNotice('สิทธิ์การใช้งาน: ' + currentUser.role);
           } else {
             showModalAlert('เข้าสู่ระบบไม่สำเร็จ', res.message, 'error');
@@ -5014,6 +5176,11 @@ function exportReportsToExcel() {
             syncNotice.addClass('d-none').text('');
           }
           if (Array.isArray(result) || (result && result.success === true)) membersRosterLoadedOnce = true;
+          if (result && result.rosterMode) {
+            const portalMode = result.rosterMode === 'portal';
+            $('#btnReloadMembersFromSource, #btnSyncAllDataMembers').toggleClass('d-none', portalMode);
+            $('#memberRosterModeNote').html(portalMode ? '\x3Ci class="fa-solid fa-database me-1">\x3C/i>พอร์ทัลเป็นฐานข้อมูลพนักงานหลัก: เพิ่ม/แก้ไขพนักงานที่นี่ได้เลย ไม่ซิงค์จากไฟล์ต้นฉบับ' : '\x3Ci class="fa-solid fa-arrows-rotate me-1">\x3C/i>รายชื่อซิงค์จากไฟล์ต้นฉบับเหมือนเดิม');
+          }
           allMembersCache = members;
 
           const teamFilterSelect = $('#filterMemberTeam');
@@ -5514,6 +5681,7 @@ function handleAddMemberToTeam(e) {
         $('#newMemberPass, #confirmMemberPass').attr('type', 'password');
         showModalAlert('บันทึกสำเร็จ', res.message || 'บันทึกข้อมูลพนักงานเรียบร้อยแล้ว' + (res.employeeId ? ' รหัสพนักงาน: ' + res.employeeId : '') + (res.password ? ' รหัสเข้าระบบ: ' + res.password : ''), 'success');
         if (typeof loadMembersList === 'function') loadMembersList();
+        if (hrHub) loadEmployeeHub(true);
       } else {
         showModalAlert('เกิดข้อผิดพลาด', (res ? res.message : 'ไม่สามารถบันทึกข้อมูลได้'), 'error');
       }
@@ -5984,6 +6152,9 @@ function handleAddMemberToTeam(e) {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }
         }, 30);
+      } else if (tabName === 'admin-hr') {
+        showView('view-admin-hr');
+        loadEmployeeHub(false);
       } else if (tabName === 'admin-analytics') {
         showView('view-admin-analytics');
         loadAdminTodo();
@@ -6035,7 +6206,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions').addClass('d-none');
+      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -7263,6 +7434,230 @@ function handleSavePositions() {
       runner[method].apply(runner, args);
     }
 
+    /* ===== Employee registry (core page) ===== */
+    let hrHub = null;
+    let hrRecordCurrent = null;
+    const HR_STATUS_TEXT = { Approved: 'อนุมัติ', Pending: 'รออนุมัติ', Rejected: 'ไม่อนุมัติ', Cancelled: 'ยกเลิก' };
+
+    function loadEmployeeHub(force) {
+      if (hrHub && !force) renderEmployeeHub();
+      else $('#hrTableBody').html('\x3Ctr>\x3Ctd colspan="5" class="text-center text-muted py-4">\x3Cspan class="spinner-border spinner-border-sm text-primary me-2">\x3C/span>กำลังโหลดทะเบียนพนักงาน…\x3C/td>\x3C/tr>');
+      if (!$('#selectBulkTargetTeam option').length) loadShiftSettings();
+      if (!allMembersCache.length) loadMembersList(true);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (!res || !res.success) { $('#hrSubtitle').text((res && res.message) || 'โหลดไม่สำเร็จ'); $('#hrTableBody').html('\x3Ctr>\x3Ctd colspan="5" class="text-center text-danger py-4">' + escapeHtml((res && res.message) || 'โหลดทะเบียนพนักงานไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+          hrHub = res;
+          renderEmployeeHub();
+        })
+        .withFailureHandler(function(err) { $('#hrSubtitle').text('โหลดไม่สำเร็จ: ' + ((err && err.message) || '')); })
+        .getEmployeeHub(currentUser);
+    }
+
+    function hrModeText(roster) {
+      return roster && roster.mode === 'portal' ? 'พอร์ทัลเป็นฐานข้อมูลหลัก' : 'ซิงค์จากไฟล์ต้นฉบับ';
+    }
+
+    function renderEmployeeHub() {
+      const res = hrHub; if (!res) return;
+      const s = res.stats;
+      $('#hrSubtitle').text('ข้อมูล ณ ' + res.today + ' · ' + hrModeText(res.roster) + (res.syncMessage ? ' · ' + res.syncMessage : ''));
+      $('#hrStatActive').text(s.active.toLocaleString());
+      $('#hrStatTeams').text(s.teams + ' ทีม · พ้นสภาพ ' + s.resigned + ' คน');
+      $('#hrStatPresent').text(s.presentToday.toLocaleString());
+      $('#hrStatLeave').text(s.onLeaveToday.toLocaleString());
+      $('#hrStatNew').text(s.newThisMonth.toLocaleString());
+      $('#hrStatPending').text(s.pendingLeaves.toLocaleString());
+      $('#hrStatIncomplete').text(s.incompleteProfiles.toLocaleString());
+
+      const $team = $('#hrTeam'); const curTeam = $team.val() || 'ALL';
+      $team.find('option:not([value="ALL"])').remove();
+      Array.from(new Set(res.members.map(function(m) { return m.team; }).filter(Boolean))).sort().forEach(function(t) { $team.append(new Option(t, t)); });
+      $team.val($team.find('option').filter(function() { return this.value === curTeam; }).length ? curTeam : 'ALL');
+
+      renderHrTable();
+      renderHrMode(res.roster, res.isSuperAdmin);
+
+      const a = res.alerts, items = [];
+      const who = function(p) { return '\x3Ca href="javascript:void(0)" class="hr-open" data-empid="' + escapeHtml(p.employeeId || '') + '" data-stge="' + escapeHtml(p.stgeName) + '" data-team="' + escapeHtml(p.team || '') + '">' + escapeHtml(p.stgeName) + '\x3C/a>'; };
+      if (s.pendingLeaves) items.push('\x3Cli>\x3Cspan class="fw-bold">ใบลารออนุมัติ ' + s.pendingLeaves + ' รายการ\x3C/span> · \x3Ca href="javascript:void(0)" class="hr-go" data-tab="admin-leave">ไปอนุมัติ\x3C/a>\x3C/li>');
+      a.probation.forEach(function(p) { items.push('\x3Cli>ครบทดลองงาน ' + escapeHtml(p.date) + ' · ' + who(p) + '\x3C/li>'); });
+      if (a.birthdays.length) items.push('\x3Cli>วันเกิดเดือนนี้: ' + a.birthdays.map(function(p) { return who(p) + ' (' + escapeHtml(p.date) + ')'; }).join(', ') + '\x3C/li>');
+      if (s.incompleteProfiles) items.push('\x3Cli>ข้อมูลติดต่อยังไม่ครบ ' + s.incompleteProfiles + ' คน · \x3Ca href="javascript:void(0)" id="hrShowIncomplete">ดูรายชื่อ\x3C/a>\x3C/li>');
+      $('#hrAlerts').html(items.length ? '\x3Cul class="sys-timeline">' + items.join('') + '\x3C/ul>' : 'ไม่มีเรื่องต้องติดตาม');
+      $('#hrTeams').html(res.teamCounts.length ? res.teamCounts.map(function(t) {
+        const pct = s.active ? Math.round(t.count * 100 / s.active) : 0;
+        return '\x3Cdiv class="mb-2">\x3Cdiv class="d-flex justify-content-between">\x3Cspan>' + escapeHtml(t.team) + '\x3C/span>\x3Cstrong>' + t.count + '\x3C/strong>\x3C/div>\x3Cdiv class="progress" style="height:4px">\x3Cdiv class="progress-bar" style="width:' + pct + '%;background:var(--lx-accent,#7254cc)">\x3C/div>\x3C/div>\x3C/div>';
+      }).join('') : 'ยังไม่มีข้อมูล');
+    }
+
+    function hrFilteredMembers() {
+      const q = String($('#hrSearch').val() || '').trim().toLowerCase();
+      const team = $('#hrTeam').val() || 'ALL', status = $('#hrStatus').val() || 'Active';
+      return (hrHub ? hrHub.members : []).filter(function(m) {
+        const resigned = m.employmentStatus === 'Resigned';
+        if (status === 'Active' && resigned) return false;
+        if (status === 'Resigned' && !resigned) return false;
+        if (status === 'Incomplete' && (resigned || m.completeness >= 50)) return false;
+        if (team !== 'ALL' && m.team !== team) return false;
+        if (q && [m.stgeName, m.fullName, m.employeeId, m.phone, m.idTikTok, m.role].join(' ').toLowerCase().indexOf(q) < 0) return false;
+        return true;
+      }).sort(function(a, b) { return String(a.team).localeCompare(String(b.team)) || String(a.stgeName).localeCompare(String(b.stgeName)); });
+    }
+
+    function renderHrTable() {
+      const rows = hrFilteredMembers();
+      $('#hrCount').text(rows.length.toLocaleString() + ' คน');
+      if (!rows.length) { $('#hrTableBody').html('\x3Ctr>\x3Ctd colspan="5" class="text-center text-muted py-4">ไม่พบพนักงานตามเงื่อนไข\x3C/td>\x3C/tr>'); return; }
+      $('#hrTableBody').html(rows.slice(0, 500).map(function(m) {
+        const attrs = ' data-empid="' + escapeHtml(m.employeeId || '') + '" data-stge="' + escapeHtml(m.stgeName) + '" data-team="' + escapeHtml(m.team || '') + '"';
+        const today = m.employmentStatus === 'Resigned' ? '\x3Cspan class="sys-pill off">พ้นสภาพ\x3C/span>'
+          : m.onLeaveToday ? '\x3Cspan class="sys-pill warn">ลา\x3C/span>' : m.presentToday ? '\x3Cspan class="sys-pill ok text-nowrap">มาทำงาน\x3C/span>' : '\x3Cspan class="small text-muted">-\x3C/span>';
+        const lock = m.status === 'Locked' ? ' \x3Ci class="fa-solid fa-lock text-danger small" title="บัญชีถูกล็อก">\x3C/i>' : '';
+        return '\x3Ctr class="hr-open" style="cursor:pointer"' + attrs + '>' +
+          '\x3Ctd>\x3Cdiv class="d-flex align-items-center gap-2">\x3Cimg src="' + getTikTokAvatarUrl(m.idTikTok, m.stgeName) + '" class="avatar-sm" alt="">\x3Cdiv>\x3Cdiv class="fw-bold">' + escapeHtml(m.stgeName) + lock + '\x3C/div>\x3Cdiv class="small text-muted text-nowrap">' + escapeHtml(m.employeeId || '-') + (m.fullName && m.fullName !== m.stgeName ? ' · ' + escapeHtml(m.fullName) : '') + '\x3C/div>\x3C/div>\x3C/div>\x3C/td>' +
+          '\x3Ctd class="text-nowrap">' + escapeHtml(m.team || '-') + '\x3Cdiv class="small text-muted">' + escapeHtml(m.role || '') + (m.contractType ? ' · ' + escapeHtml(m.contractType) : '') + '\x3C/div>\x3C/td>' +
+          '\x3Ctd class="small text-nowrap">' + escapeHtml(m.phone || '-') + '\x3C/td>' +
+          '\x3Ctd>' + today + '\x3C/td>' +
+          '\x3Ctd>\x3Cdiv class="progress" style="height:5px" title="ข้อมูลครบ ' + m.completeness + '%">\x3Cdiv class="progress-bar" style="width:' + m.completeness + '%;background:' + (m.completeness >= 75 ? '#3f9b62' : m.completeness >= 50 ? '#d08a1c' : '#c2412f') + '">\x3C/div>\x3C/div>\x3Cdiv class="small text-muted">' + m.completeness + '%\x3C/div>\x3C/td>' +
+        '\x3C/tr>';
+      }).join('') + (rows.length > 500 ? '\x3Ctr>\x3Ctd colspan="5" class="text-center small text-muted">แสดง 500 คนแรก ใช้ช่องค้นหาเพื่อกรอง\x3C/td>\x3C/tr>' : ''));
+    }
+
+    function renderHrMode(roster, isSuper) {
+      roster = roster || {};
+      const portal = roster.mode === 'portal';
+      let html;
+      if (portal) {
+        html = '\x3Cdiv class="mb-2">\x3Cspan class="sys-pill warn">พอร์ทัลเป็นหลัก (ซิงค์ปิดอยู่)\x3C/span>\x3C/div>' +
+          '\x3Cp class="mb-2">ตอนนี้ไม่ได้ซิงค์รายชื่อจากไฟล์ต้นฉบับ กดปุ่มด้านล่างเพื่อกลับไปใช้ระบบเดิม\x3C/p>' +
+          (isSuper && roster.sourceConfigured ? '\x3Cbutton type="button" class="btn btn-primary btn-sm fw-bold" id="btnHrModeSource">กลับไปใช้ไฟล์ต้นฉบับ\x3C/button>' : '\x3Cdiv class="small">เฉพาะ Super Admin เปลี่ยนได้\x3C/div>');
+      } else {
+        html = '\x3Cdiv class="mb-2">\x3Cspan class="sys-pill ok">ไฟล์ต้นฉบับ (ระบบเดิม)\x3C/span>\x3C/div>' +
+          '\x3Cp class="mb-2">รายชื่อพนักงานซิงค์จากไฟล์ต้นฉบับเหมือนเดิม เพิ่ม/แก้ไขพนักงานในแอปจะบันทึกลงไฟล์ต้นฉบับด้วย' + (roster.lastSync && roster.lastSync.at ? ' · ซิงค์ล่าสุด ' + escapeHtml(roster.lastSync.at) : '') + '\x3C/p>' +
+          '\x3Cbutton type="button" class="btn btn-outline-secondary btn-sm" id="btnHrSyncNow">\x3Ci class="fa-solid fa-arrows-rotate me-1">\x3C/i>ซิงค์รายชื่อตอนนี้\x3C/button>';
+      }
+      $('#hrModeBody').removeClass('text-muted').html(html);
+    }
+
+    function setRosterModeUi(mode, skip) {
+      const portal = mode === 'portal';
+      const title = portal ? 'ย้ายมาใช้พอร์ทัลเป็นฐานข้อมูลหลัก?' : 'กลับไปใช้ไฟล์ต้นฉบับ?';
+      const msg = portal
+        ? (skip ? 'ใช้รายชื่อที่อยู่ในพอร์ทัลตอนนี้เลยโดยไม่ดึงจากไฟล์ต้นฉบับ แล้วปิดการซิงค์' : 'ระบบจะดึงรายชื่อจากไฟล์ต้นฉบับรอบสุดท้าย แล้วปิดการซิงค์ หลังจากนี้ให้เพิ่ม/แก้ไขพนักงานในแอปเท่านั้น (แก้ไฟล์ต้นฉบับจะไม่มีผลแล้ว)')
+        : 'ระบบจะสำรองฐานข้อมูลก่อน แล้วเปิดซิงค์จากไฟล์ต้นฉบับอีกครั้ง ข้อมูลที่แก้ในพอร์ทัลแต่ไม่มีในไฟล์ต้นฉบับ (เช่นชื่อ ทีม พนักงานที่เพิ่มในแอป) อาจถูกเขียนทับ ส่วนข้อมูลในแฟ้มพนักงาน (เบอร์โทร ผู้ติดต่อฉุกเฉิน ฯลฯ) ยังอยู่ครบ';
+      showModalConfirm(title, msg, function() {
+        callServer('setRosterMode', [currentUser, mode, clientIp, skip ? { skipImport: true, skipBackup: true } : {}], function(res) {
+          if (res && res.success) {
+            showModalAlert('เรียบร้อย', res.message, 'success');
+            membersRosterLoadedOnce = false;
+            loadEmployeeHub(true);
+          } else if (res && res.needsSkip) {
+            showModalConfirm('ทำต่อโดยไม่ทำขั้นนี้?', res.message, function() { setRosterModeUi(mode, true); });
+          } else {
+            showModalAlert('เปลี่ยนไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', 'error');
+          }
+        }, portal ? 'กำลังดึงข้อมูลรอบสุดท้ายและเปลี่ยนเป็นพอร์ทัลหลัก...' : 'กำลังสำรองข้อมูลและเปิดซิงค์...');
+      });
+    }
+
+    function hrDl(rows) {
+      return rows.map(function(r) { return '\x3Cdt class="col-5 text-muted fw-normal">' + escapeHtml(r[0]) + '\x3C/dt>\x3Cdd class="col-7 mb-1">' + escapeHtml(r[1] || '-') + '\x3C/dd>'; }).join('');
+    }
+
+    function openHrRecord(employeeId, stgeName, team) {
+      callServer('getEmployeeRecord', [currentUser, employeeId || '', stgeName, team || ''], function(res) {
+        if (!res || !res.success) { showModalAlert('เปิดแฟ้มพนักงานไม่สำเร็จ', (res && res.message) || '', 'error'); return; }
+        hrRecordCurrent = res;
+        const m = res.member, p = res.profile, st = res.stats;
+        $('#hrRecordAvatar').attr('src', getTikTokAvatarUrl(m.idTikTok, m.stgeName));
+        $('#hrRecordTitle').text(m.stgeName + (m.fullName && m.fullName !== m.stgeName ? ' · ' + m.fullName : ''));
+        $('#hrRecordSub').html(escapeHtml((m.employeeId || '-') + ' · ' + m.team + ' · ' + m.role) + ' ' + (m.employmentStatus === 'Resigned' ? '\x3Cspan class="sys-pill off">พ้นสภาพ\x3C/span>' : '\x3Cspan class="sys-pill ok">ทำงานอยู่\x3C/span>') + (m.status === 'Locked' ? ' \x3Cspan class="sys-pill error">บัญชีถูกล็อก\x3C/span>' : ''));
+        const stat = function(label, value, color) { return '\x3Cdiv class="col-6 col-md-3">\x3Cdiv class="small text-muted">' + label + '\x3C/div>\x3Cdiv class="sys-stat"' + (color ? ' style="color:' + color + '"' : '') + '>' + escapeHtml(String(value)) + '\x3C/div>\x3C/div>'; };
+        $('#hrRecordStats').html(stat('วันที่มาทำงาน', st.totalDays) + stat('ตรงเวลา', st.normalDays, '#2f7a4b') + stat('มาสาย', st.lateDays, '#9a6410') + stat('ชั่วโมงรวม', st.totalHours));
+        const fromRoster = (hrHub && hrHub.members || []).find(function(x) { return x.employeeId && x.employeeId === m.employeeId; }) || {};
+        $('#hrRecordWork').html(hrDl([['รหัสพนักงาน', m.employeeId], ['ทีม', m.team], ['ตำแหน่ง', m.role], ['ประเภทการจ้าง', p.contractType], ['เริ่มงาน', fromRoster.workStart], ['ครบทดลองงาน', p.probationEnd], ['เวลาเข้างานของทีม', m.workStart + ' – ' + m.workEnd], ['TikTok', m.idTikTok], ['วันที่พ้นสภาพ', p.endDate]]));
+        $('#hrRecordContact').html(hrDl([['เบอร์โทร', p.phone], ['อีเมล', p.email], ['LINE', p.lineId], ['วันเกิด', p.birthday], ['ที่อยู่', p.address], ['ผู้ติดต่อฉุกเฉิน', [p.emergencyName, p.emergencyRelation ? '(' + p.emergencyRelation + ')' : '', p.emergencyPhone].filter(Boolean).join(' ')]]));
+        $('#hrRecordLogs').html((res.recentLogs || []).length ? res.recentLogs.map(function(l) { return '\x3Ctr>\x3Ctd>' + escapeHtml(l.date) + '\x3C/td>\x3Ctd>' + escapeHtml(l.timeIn) + '\x3C/td>\x3Ctd>' + escapeHtml(l.timeOut) + '\x3C/td>\x3Ctd>' + escapeHtml(l.workHours) + '\x3C/td>\x3Ctd>' + escapeHtml(l.status) + '\x3C/td>\x3C/tr>'; }).join('') : '\x3Ctr>\x3Ctd colspan="5" class="text-muted text-center">ยังไม่มีบันทึกเวลา\x3C/td>\x3C/tr>');
+
+        const types = (hrHub && hrHub.contractTypes) || [], pays = (hrHub && hrHub.payTypes) || [];
+        const fill = function($sel, list, value) { $sel.empty().append(new Option('-- ไม่ระบุ --', '')); list.forEach(function(t) { $sel.append(new Option(t, t)); }); if (value && list.indexOf(value) < 0) $sel.append(new Option(value, value)); $sel.val(value || ''); };
+        fill($('#hrContractType'), types, p.contractType);
+        fill($('#hrPayType'), pays, p.payType);
+        $('#hrProfileForm [data-hr]').each(function() { const key = $(this).data('hr'); if (key !== 'contractType' && key !== 'payType') $(this).val(p[key] || ''); });
+        $('#hrPayBlock').toggleClass('d-none', !res.canSeePay);
+        $('#hrProfileUpdated').text((p.updatedAt ? 'แก้ไขล่าสุด ' + p.updatedAt + (p.updatedBy ? ' โดย ' + p.updatedBy : '') : 'ยังไม่เคยแก้ในแอป') + ((res.fromRoster || []).length ? ' · ช่องที่มีขอบสีม่วงดึงมาจากฐานข้อมูลเดิม' : ''));
+        $('#hrProfileForm [data-hr]').removeClass('hr-from-roster').removeAttr('title');
+        (res.fromRoster || []).forEach(function(key) { $('#hrProfileForm [data-hr="' + key + '"]').addClass('hr-from-roster').attr('title', 'ดึงมาจากฐานข้อมูลเดิม (vj mc all)'); });
+        const extra = res.extraFields || [];
+        $('#hrRecordExtraBox').toggleClass('d-none', !extra.length);
+        $('#hrRecordExtra').html(extra.map(function(e) { return '\x3Cdt class="col-5 text-muted fw-normal">' + escapeHtml(e.label) + '\x3C/dt>\x3Cdd class="col-7 mb-1">' + escapeHtml(e.value) + '\x3C/dd>'; }).join(''));
+
+        $('#hrLeaveBalances').html((res.leaveBalances || []).map(function(b) {
+          return '\x3Cdiv class="col-6 col-md-3">\x3Cdiv class="border rounded-3 p-2">\x3Cdiv class="small text-muted">' + escapeHtml(b.label) + ' ปี ' + escapeHtml(res.year) + '\x3C/div>\x3Cdiv class="fw-bold">ใช้ ' + b.used + (b.quota > 0 ? ' / ' + b.quota : '') + ' วัน\x3C/div>\x3Cdiv class="small text-muted">' + (b.remaining != null ? 'เหลือ ' + b.remaining + ' วัน' : '') + (b.pending ? ' · รอ ' + b.pending : '') + '\x3C/div>\x3C/div>\x3C/div>';
+        }).join(''));
+        $('#hrLeaveRows').html((res.leaves || []).length ? res.leaves.map(function(l) { return '\x3Ctr>\x3Ctd>' + escapeHtml(l.typeLabel) + '\x3C/td>\x3Ctd class="text-nowrap">' + escapeHtml(l.startDate + (l.endDate !== l.startDate ? ' – ' + l.endDate : '')) + '\x3C/td>\x3Ctd>' + l.days + '\x3C/td>\x3Ctd>' + escapeHtml(HR_STATUS_TEXT[l.status] || l.status) + '\x3C/td>\x3Ctd class="small">' + escapeHtml(l.reason) + '\x3C/td>\x3C/tr>'; }).join('') : '\x3Ctr>\x3Ctd colspan="5" class="text-muted text-center">ยังไม่มีการลา\x3C/td>\x3C/tr>');
+        $('#hrHistoryList').html((res.history || []).length ? res.history.map(function(h) {
+          return '\x3Cli>\x3Cdiv>\x3Cstrong>' + escapeHtml(h.field) + '\x3C/strong> ' + (h.oldValue ? escapeHtml(h.oldValue) + ' → ' : '') + escapeHtml(h.newValue) + '\x3C/div>\x3Cdiv class="small text-muted">' + escapeHtml(h.at) + ' · ' + escapeHtml(h.by) + '\x3C/div>\x3C/li>';
+        }).join('') : '\x3Cli class="text-muted">ยังไม่มีประวัติการเปลี่ยนแปลง\x3C/li>');
+
+        bootstrap.Tab.getOrCreateInstance(document.querySelector('#hrRecordModal [data-bs-target="#hrTabOverview"]')).show();
+        $('#hrRecordModal').modal('show');
+      }, 'กำลังเปิดแฟ้มพนักงาน...');
+    }
+
+    function saveHrProfile(e) {
+      e.preventDefault();
+      if (!hrRecordCurrent) return;
+      const data = {};
+      $('#hrProfileForm [data-hr]').each(function() { if (!$(this).closest('.d-none').length) data[$(this).data('hr')] = String($(this).val() || '').trim(); });
+      const m = hrRecordCurrent.member;
+      if (!m.employeeId) { showModalAlert('ยังไม่มีรหัสพนักงาน', 'กรุณาโหลดรายชื่อใหม่ให้ระบบสร้างรหัสพนักงานก่อน', 'warning'); return; }
+      callServer('saveEmployeeProfile', [currentUser, m.employeeId, data, clientIp], function(res) {
+        if (res && res.success) {
+          showModalAlert('บันทึกแล้ว', res.message, 'success');
+          if (!res.unchanged) { loadEmployeeHub(true); openHrRecord(m.employeeId, m.stgeName, m.team); }
+        } else showModalAlert('บันทึกไม่สำเร็จ', (res && res.message) || '', 'error');
+      }, 'กำลังบันทึกข้อมูลพนักงาน...');
+    }
+
+    function exportHrRegistry() {
+      if (typeof XLSX === 'undefined') { showModalAlert('ยังโหลดไม่เสร็จ', 'กรุณารอสักครู่แล้วลองใหม่', 'warning'); return; }
+      const rows = [['รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ทีม', 'ตำแหน่ง', 'ประเภทการจ้าง', 'เบอร์โทร', 'เริ่มงาน', 'ครบทดลองงาน', 'สถานะการทำงาน', 'สถานะบัญชี', 'ข้อมูลครบ (%)']];
+      hrFilteredMembers().forEach(function(m) { rows.push([m.employeeId, m.stgeName, m.fullName, m.team, m.role, m.contractType, m.phone, m.workStart, m.probationEnd, m.employmentStatus === 'Resigned' ? 'พ้นสภาพ' : 'ทำงานอยู่', m.status === 'Locked' ? 'ล็อก' : 'ปกติ', m.completeness]); });
+      const book = XLSX.utils.book_new();
+      const sheet = XLSX.utils.aoa_to_sheet(rows);
+      sheet['!cols'] = rows[0].map(function() { return { wch: 16 }; });
+      XLSX.utils.book_append_sheet(book, sheet, 'ทะเบียนพนักงาน');
+      XLSX.writeFile(book, 'ACE_Employee_Registry_' + (hrHub ? hrHub.today : '') + '.xlsx');
+    }
+
+    $(function() {
+      $('#hrSearch').on('input', function() { renderHrTable(); });
+      $('#hrTeam, #hrStatus').on('change', renderHrTable);
+      $('#btnHrReload').on('click', function() { loadEmployeeHub(true); });
+      $('#btnHrExport').on('click', exportHrRegistry);
+      $('#btnHrAdd').on('click', function() { openAddMemberModal(); });
+      $(document).on('click', '.hr-open', function() { openHrRecord(String($(this).data('empid') || ''), String($(this).data('stge') || ''), String($(this).data('team') || '')); });
+      $(document).on('click', '.hr-go', function() { $('#sidebar .nav-link[data-tab="' + $(this).data('tab') + '"]').first().trigger('click'); });
+      $(document).on('click', '#hrShowIncomplete', function() { $('#hrStatus').val('Incomplete'); renderHrTable(); });
+      $(document).on('click', '#btnHrSyncNow', function() {
+        callServer('syncSourceRosterNow', [currentUser], function(res) {
+          if (res && res.success) { membersRosterLoadedOnce = false; loadEmployeeHub(true); }
+          else showModalAlert('ซิงค์ไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', 'error');
+        }, 'กำลังซิงค์รายชื่อจากไฟล์ต้นฉบับ...');
+      });
+      $(document).on('click', '#btnHrModeSource', function() { setRosterModeUi('source', false); });
+      $('#hrProfileForm').on('submit', saveHrProfile);
+      $('#btnHrEditCore').on('click', function() {
+        if (!hrRecordCurrent) return;
+        const m = hrRecordCurrent.member;
+        $('#hrRecordModal').modal('hide');
+        if (!allMembersCache.length) { showModalAlert('กำลังโหลดรายชื่อ', 'กรุณาลองอีกครั้งในอีกสักครู่', 'info'); loadMembersList(true); return; }
+        openEditMemberModal(m.stgeName, m.employeeId || '', m.team || '');
+      });
+    });
+
     function fillLeaveTypeSelect($select) {
       $select.empty();
       leaveTypesCache.forEach(function(type) { $select.append(new Option(type.label + (type.quota > 0 ? ' (ปีละ ' + type.quota + ' วัน)' : ''), type.code)); });
@@ -7748,16 +8143,20 @@ function handleSavePositions() {
     function exportPayrollSummary() {
       if (typeof XLSX === 'undefined') { showModalAlert('ยังโหลดไม่เสร็จ', 'กรุณารอสักครู่แล้วลองใหม่', 'warning'); return; }
       const month = $('#excMonth').val() || currentMonthValue();
+      const withPay = !!(currentUser && currentUser.role === 'Super Admin');
+      const build = function(payMap) {
       callServer('getWorkdayCalc', [month, $('#excTeam').val() || 'ALL', currentUser], function(res) {
         if (!res || !res.success) { showModalAlert('สร้างสรุปไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', 'error'); return; }
         const leaveTypes = [['SICK', 'ลาป่วย'], ['PERSONAL', 'ลากิจ'], ['VACATION', 'ลาพักร้อน'], ['OTHER', 'ลาอื่น ๆ']];
         const header = ['รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ทีม', 'ตำแหน่ง', 'วันทำงานตามตาราง', 'มาทำงาน (วัน)', 'วันทำงานที่ใช้คำนวณ (กรอกเอง/ระบบ)', 'ขาด (วัน)', 'มาสาย (ครั้ง)', 'สายรวม (นาที)', 'ออกก่อน (ครั้ง)', 'ออกก่อนรวม (นาที)', 'ไม่มีเวลาออก (ครั้ง)']
-          .concat(leaveTypes.map(function(t) { return t[1] + ' (วัน)'; })).concat(['ลารวม (วัน)', 'วันหยุด (วัน)', 'ชั่วโมงทำงานรวม', 'OT อนุมัติ (ชม.)']);
+          .concat(leaveTypes.map(function(t) { return t[1] + ' (วัน)'; })).concat(['ลารวม (วัน)', 'วันหยุด (วัน)', 'ชั่วโมงทำงานรวม', 'OT อนุมัติ (ชม.)'])
+          .concat(payMap ? ['ประเภทการจ้าง', 'รูปแบบค่าจ้าง', 'อัตราค่าจ้าง', 'ธนาคาร', 'เลขบัญชี'] : []);
         const rows = [header];
         res.rows.slice().sort(function(a, b) { return a.team.localeCompare(b.team) || a.stgeName.localeCompare(b.stgeName); }).forEach(function(r) {
           const byType = r.leaveByType || {};
           rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.role || '', r.scheduledDays, r.presentDays, r.finalDays, r.absentDays, r.lateDays, r.lateMinutes || 0, r.earlyDays, r.earlyMinutes || 0, r.missingOutDays]
-            .concat(leaveTypes.map(function(t) { return byType[t[0]] || 0; })).concat([r.leaveDays, r.holidayDays, r.workHours || 0, r.otHours || 0]));
+            .concat(leaveTypes.map(function(t) { return byType[t[0]] || 0; })).concat([r.leaveDays, r.holidayDays, r.workHours || 0, r.otHours || 0])
+            .concat(payMap ? (function(p) { p = p || {}; return [p.contractType || '', p.payType || '', p.payRate ? Number(p.payRate) : '', p.bankName || '', p.bankAccount || '']; })(payMap[String(r.employeeId || '').toUpperCase()]) : []));
         });
         const note = [['สรุปเงินเดือน ACE - Work Attendance เดือน ' + month], ['ข้อมูลสแกนถึงวันที่ ' + (res.judgeUntil || '-') + ' · วันหลังจากนี้ยังไม่นับ'], ['สร้างเมื่อ ' + new Date().toLocaleString('th-TH')]];
         const sheet = XLSX.utils.aoa_to_sheet(rows);
@@ -7767,6 +8166,10 @@ function handleSavePositions() {
         XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(note), 'หมายเหตุ');
         XLSX.writeFile(book, 'ACE_Payroll_Summary_' + month + '.xlsx');
       }, 'กำลังสร้างสรุปเงินเดือน...');
+      };
+      // Super Admins also get contract, pay and bank details from the employee files.
+      if (withPay) callServer('getPayrollProfileMap', [currentUser], function(res) { build(res && res.success ? res.map : null); });
+      else build(null);
     }
 
     function exportExceptions() {
@@ -7861,7 +8264,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + System status ---------- */
-    const CLIENT_APP_VERSION = '1.5.0';
+    const CLIENT_APP_VERSION = '1.6.0';
     let lastSystemStatus = null;
 
     function showAppUpdateBanner_(serverVersion) {
@@ -7876,7 +8279,7 @@ function handleSavePositions() {
 
     const SYS_STATUS_TEXT = { ok: 'ปกติ', warn: 'ควรตรวจ', error: 'ผิดพลาด', off: 'ปิดอยู่' };
     const SYS_GROUP_TEXT = { core: 'ระบบหลัก', sync: 'ซิงค์ & นำเข้าข้อมูล', auto: 'งานอัตโนมัติ', config: 'การตั้งค่า', update: 'การอัปเดต' };
-    const SYS_ACTION_TEXT = { 'super-automation': 'ไปหน้าสำรองข้อมูล & แจ้งเตือน', 'admin-upload': 'ไปหน้านำเข้าไฟล์สแกน' };
+    const SYS_ACTION_TEXT = { 'super-automation': 'ไปหน้าสำรองข้อมูล & แจ้งเตือน', 'admin-upload': 'ไปหน้านำเข้าไฟล์สแกน', 'admin-hr': 'ไปหน้าทะเบียนพนักงาน' };
     const SYS_FIX_TEXT = { 'install-roster-triggers': 'ติดตั้งซิงค์อัตโนมัติให้', 'sync-roster': 'ซิงค์ให้ตอนนี้', 'install-automation': 'ตั้งเวลาให้', 'backup-now': 'สำรองให้ตอนนี้' };
 
     function sysPill(status) {
@@ -7973,7 +8376,7 @@ function handleSavePositions() {
     }
 
     function runSystemAction(action) {
-      if (action === 'super-automation' || action === 'admin-upload') $('#sidebar .nav-link[data-tab="' + action + '"]').first().trigger('click');
+      if (action === 'super-automation' || action === 'admin-upload' || action === 'admin-hr') $('#sidebar .nav-link[data-tab="' + action + '"]').first().trigger('click');
     }
 
     function runSystemFixes(keys) {
