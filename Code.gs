@@ -22,9 +22,14 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const APP_RELEASE_DATE = '2026-12-14';
 const APP_CHANGELOG_ = [
+  { version: '1.7.0', date: '2026-12-14', title: 'ระบบอัปเดตอัตโนมัติบนเว็บและแอป พร้อมโลโก้ใหม่',
+    notes: ['เว็บและแอปบนมือถือตรวจหาเวอร์ชันใหม่เอง กดอัปเดตครั้งเดียวโดยไม่ต้องเข้าสู่ระบบใหม่',
+      'หน้าเข้าสู่ระบบอัปเดตเป็นเวอร์ชันใหม่ให้เองทันที และแสดง "มีอะไรใหม่" หลังอัปเดต',
+      'แอปเดสก์ท็อป 1.1.0: Windows ดาวน์โหลดและติดตั้งอัปเดตเอง, Mac แจ้งเตือนพร้อมลิงก์ดาวน์โหลด',
+      'โลโก้ใหม่ทั้งเว็บ ไอคอนแอป และรูปโปรไฟล์สำรอง'] },
   { version: '1.6.0', date: '2026-12-14', title: 'ระบบจัดการพนักงานเป็นระบบหลัก: ทะเบียนพนักงานและแฟ้มพนักงาน ใช้ข้อมูลจากฐานข้อมูลเดิม' },
   { version: '1.5.0', date: '2026-12-13', title: 'หน้าสถานะระบบ ตรวจสุขภาพทุกส่วน และแจ้งเตือนเมื่อมีเวอร์ชันใหม่' },
   { version: '1.4.0', date: '2026-12-13', title: 'สร้างรหัสเข้าระบบตัวเลข 5 หลักอัตโนมัติให้ VJ/MC ใหม่' },
@@ -293,7 +298,7 @@ function doGet(e) {
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
     .setTitle('ACE - Work Attendance | ระบบบันทึกและสรุปเวลาเข้า-ออกงาน')
-    .setFaviconUrl('https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png')
+    .setFaviconUrl('https://raw.githubusercontent.com/ameen2547/ACE-ATD_PORTRAL/main/assets/logo-192.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
 }
 
@@ -304,9 +309,38 @@ function getDesktopInstallInfo() {
   return {
     appUrl: 'https://script.google.com/macros/s/AKfycbxZHguoGmCs0B1Ddxo1YZN_KIlRfSabaKkQ3CfrTwkjuh6Fmr-JHel9rQZlE9LxszpA7g/exec',
     downloadUrl: /^https:\/\//.test(download) ? download : '',
-    macUrl: 'https://drive.google.com/file/d/1b-9sPU51ZHymM1RtYK4W1M8AQsuYXRsW/view?usp=drive_link',
-    winUrl: 'https://drive.google.com/file/d/1jQ4biRGegNCOnWwQY6T8J-7ncZ_uemon/view?usp=drive_link'
+    macUrl: desktopLinkProp_('DESKTOP_MAC_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal.dmg'),
+    winUrl: desktopLinkProp_('DESKTOP_WIN_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal-Setup.exe')
   };
+}
+
+// Installers come from the latest GitHub release ("desktop-v<version>", built by
+// .github/workflows/desktop.yml). Script Properties DESKTOP_WIN_URL / DESKTOP_MAC_URL override them.
+const DESKTOP_RELEASE_BASE_ = 'https:\/\/github.com/ameen2547/ACE-ATD_PORTRAL/releases/latest/download';
+function desktopLinkProp_(key, fallback) {
+  try { const v = PropertiesService.getScriptProperties().getProperty(key) || ''; if (/^https:\/\//.test(v)) return v; } catch (e) {}
+  return fallback;
+}
+
+// Public: what an open page needs to update itself: the deployed version, the newest release
+// notes, and the newest desktop app version (from version.json on GitHub, cached 6 hours).
+function getAppUpdateInfo() {
+  let desktop = null;
+  try {
+    const cached = CacheService.getScriptCache().get('ACE_LATEST_RELEASE_V1');
+    const latest = cached ? JSON.parse(cached) : fetchLatestRelease_(false);
+    if (latest && latest.ok && latest.desktopVersion) desktop = { version: latest.desktopVersion, winUrl: desktopLinkProp_('DESKTOP_WIN_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal-Setup.exe'), macUrl: desktopLinkProp_('DESKTOP_MAC_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal.dmg') };
+  } catch (e) {}
+  return { version: APP_VERSION, date: APP_RELEASE_DATE, changelog: APP_CHANGELOG_.slice(0, 5), desktop: desktop };
+}
+
+// Public: after an update reload the page asks whether its saved sign-in is still valid, so the
+// person keeps working without signing in again. Returns nothing about the account.
+function resumeAuthSession(clientUser) {
+  const session = getAuthenticatedSession_(clientUser);
+  if (!session || !clientUser) return { success: false };
+  const same = String(session.userType) === String(clientUser.userType || '') && String(session.sessionId) === String(clientUser.sessionId || '');
+  return { success: same };
 }
 
 // Public clock endpoint: returns only server time and its display timezone.
@@ -4600,7 +4634,8 @@ function fetchLatestRelease_(force) {
       const data = JSON.parse(res.getContentText());
       const version = String(data.version || '');
       if (!/^\d+(\.\d+){0,3}$/.test(version)) throw new Error('ไฟล์ version.json ไม่มีเลขเวอร์ชันที่ถูกต้อง');
-      out = { ok: true, version: version, date: String(data.date || '').slice(0, 20),
+      const desktopVersion = data.desktop && /^\d+(\.\d+){0,3}$/.test(String(data.desktop.version || '')) ? String(data.desktop.version) : '';
+      out = { ok: true, version: version, date: String(data.date || '').slice(0, 20), desktopVersion: desktopVersion,
         notes: (Array.isArray(data.notes) ? data.notes : []).slice(0, 10).map(n => String(n).slice(0, 200)) };
     } else {
       out = { ok: false, message: code === 404 ? 'ยังไม่พบข้อมูลเวอร์ชันล่าสุดบน GitHub (ไฟล์ version.json จะมีหลังรวมการอัปเดตเข้า main)' : 'GitHub ตอบกลับรหัส ' + code };
