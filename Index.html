@@ -665,6 +665,9 @@
         <a class="nav-link" data-tab="emp-history">
           <i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="navHistory">ประวัติเข้า-ออกงาน</span>
         </a>
+        <a class="nav-link" data-tab="emp-leave">
+          <i class="fa-solid fa-umbrella-beach"></i> <span>วันลาของฉัน</span>
+        </a>
       </div>
 
       <div id="navAdmin" class="d-none">
@@ -681,6 +684,12 @@
         </a>
         <a class="nav-link" data-tab="admin-overtime">
           <i class="fa-solid fa-business-time"></i> <span data-i18n="navOvertime">บันทึก OT รายเดือน</span>
+        </a>
+        <a class="nav-link" data-tab="admin-exceptions">
+          <i class="fa-solid fa-user-clock"></i> <span>ขาดงาน / ออกก่อนเวลา</span>
+        </a>
+        <a class="nav-link" data-tab="admin-leave">
+          <i class="fa-solid fa-umbrella-beach"></i> <span>วันลา &amp; วันหยุด</span> <span class="badge bg-danger ms-1 d-none" id="navLeavePendingBadge">0</span>
         </a>
         <div class="nav-section-title">จัดการทีมและบุคลากร</div>
         <a class="nav-link" data-tab="admin-shifts">
@@ -701,6 +710,9 @@
         </a>
         <a class="nav-link" data-tab="super-audit-search">
           <i class="fa-solid fa-magnifying-glass-chart"></i> <span>ค้นประวัติ / สถานะรหัสผ่าน</span>
+        </a>
+        <a class="nav-link" data-tab="super-automation">
+          <i class="fa-solid fa-cloud-arrow-up"></i> <span>สำรองข้อมูล &amp; แจ้งเตือน</span>
         </a>
       </div>
       <a class="nav-link" id="btnShowMobileInstallGuide" role="button">
@@ -1024,6 +1036,46 @@
               <h6 class="fw-bold">ประวัติ OT ของฉันในเดือนที่เลือก</h6>
               <div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0"><thead class="table-light"><tr><th>วันที่</th><th>เวลา</th><th>ชั่วโมง</th><th>สถานะ</th><th>ทำแทนทีม</th><th>หมายเหตุ</th></tr></thead><tbody id="empOvertimeLogBody"><tr><td colspan="6" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr></tbody></table></div>
             </div>
+
+            <div class="card card-custom p-3 p-md-4 mt-3" id="empLeaveSection">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-umbrella-beach me-2 text-primary"></i>วันลาของฉัน</h5>
+                <button type="button" id="btnReloadMyLeave" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-rotate me-1"></i>โหลดใหม่</button>
+              </div>
+              <div class="row g-2 mb-3" id="empMonthExceptionSummary">
+                <div class="col-12 small text-muted">สรุปเดือนที่เลือก (ตามข้อมูลสแกนที่นำเข้าแล้ว)</div>
+              </div>
+              <div class="row g-2 mb-3" id="empLeaveBalances"></div>
+              <h6 class="fw-bold">ยื่นคำขอลา</h6>
+              <div class="row g-2 align-items-end mb-4">
+                <div class="col-6 col-md-3"><label class="form-label small fw-bold" for="empLeaveType">ประเภท</label><select id="empLeaveType" class="form-select"></select></div>
+                <div class="col-6 col-md-3"><label class="form-label small fw-bold" for="empLeaveStart">ตั้งแต่วันที่</label><input type="date" id="empLeaveStart" class="form-control"></div>
+                <div class="col-6 col-md-3"><label class="form-label small fw-bold" for="empLeaveEnd">ถึงวันที่</label><input type="date" id="empLeaveEnd" class="form-control"></div>
+                <div class="col-6 col-md-3"><label class="form-label small fw-bold" for="empLeavePortion">ช่วงเวลา</label><select id="empLeavePortion" class="form-select"><option value="FULL">เต็มวัน</option><option value="AM">ครึ่งเช้า</option><option value="PM">ครึ่งบ่าย</option></select></div>
+                <div class="col-12 col-md-9"><label class="form-label small fw-bold" for="empLeaveReason">เหตุผล</label><input type="text" id="empLeaveReason" class="form-control" maxlength="500" placeholder="เช่น ไม่สบาย ไปหาหมอ"></div>
+                <div class="col-12 col-md-3"><button type="button" id="btnSubmitMyLeave" class="btn btn-primary w-100 fw-bold"><i class="fa-solid fa-paper-plane me-1"></i>ส่งคำขอลา</button></div>
+                <div class="col-12 small text-muted">ระบบนับเฉพาะวันทำงาน (ไม่นับวันหยุดของทีม) ลาครึ่งวันได้เฉพาะการลาวันเดียว</div>
+              </div>
+              <h6 class="fw-bold">ประวัติการลาปีนี้</h6>
+              <div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0"><thead class="table-light"><tr><th>วันที่</th><th>ประเภท</th><th>วัน</th><th>สถานะ</th><th>เหตุผล / หมายเหตุ</th><th></th></tr></thead><tbody id="empLeaveTableBody"><tr><td colspan="6" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr></tbody></table></div>
+            </div>
+
+            <div class="card card-custom p-3 p-md-4 mt-3" id="empCorrectionSection">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-clock me-2 text-primary"></i>แจ้งแก้เวลา (ลืมสแกน)</h5>
+                <button type="button" id="btnReloadMyCorrections" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-rotate me-1"></i>โหลดใหม่</button>
+              </div>
+              <div class="row g-2 align-items-end mb-3">
+                <div class="col-6 col-md-3"><label class="form-label small fw-bold" for="empCorrDate">วันที่</label><input type="date" id="empCorrDate" class="form-control"></div>
+                <div class="col-3 col-md-2"><label class="form-label small fw-bold" for="empCorrIn">เวลาเข้า</label><input type="time" step="60" id="empCorrIn" class="form-control"></div>
+                <div class="col-3 col-md-2"><label class="form-label small fw-bold" for="empCorrOut">เวลาออก</label><input type="time" step="60" id="empCorrOut" class="form-control"></div>
+                <div class="col-12 col-md-5 small text-muted" id="empCorrCurrent">เลือกวันที่เพื่อดูเวลาที่บันทึกไว้</div>
+                <div class="col-12 col-md-9"><label class="form-label small fw-bold" for="empCorrReason">เหตุผล</label><input type="text" id="empCorrReason" class="form-control" maxlength="500" placeholder="เช่น ลืมสแกนออก / เครื่องสแกนเสีย"></div>
+                <div class="col-12 col-md-3"><button type="button" id="btnSubmitCorrection" class="btn btn-primary w-100 fw-bold"><i class="fa-solid fa-paper-plane me-1"></i>ส่งคำขอแก้เวลา</button></div>
+                <div class="col-12 small text-muted">ใส่เฉพาะช่องที่ต้องการแก้ ถ้าวันนั้นยังไม่มีบันทึกเลยต้องใส่เวลาเข้า แก้ย้อนหลังได้ 60 วัน</div>
+              </div>
+              <div class="table-responsive"><table class="table table-sm table-bordered align-middle mb-0"><thead class="table-light"><tr><th>วันที่</th><th>เดิม</th><th>ขอแก้เป็น</th><th>สถานะ</th><th>เหตุผล / หมายเหตุ</th><th></th></tr></thead><tbody id="empCorrectionTableBody"><tr><td colspan="6" class="text-center text-muted">กำลังโหลดข้อมูล...</td></tr></tbody></table></div>
+            </div>
           </div>
         </div>
       </section>
@@ -1320,6 +1372,7 @@
                   <th data-i18n="thWorkEnd">เวลาเลิกงาน</th>
                   <th data-i18n="thLateThres">เวลาถือว่าสาย</th>
                   <th data-i18n="thNote">หมายเหตุ</th>
+                  <th>วันทำงาน</th>
                   <th data-i18n="thDelete">ลบ</th>
                 </tr>
               </thead>
@@ -1343,6 +1396,87 @@
           <p class="text-muted small mb-3">พิมพ์ชื่อตำแหน่งแล้วกด <strong>"เพิ่มตำแหน่ง"</strong> จากนั้นกด <strong>"บันทึกตำแหน่ง"</strong> เพื่อบันทึกข้อมูลลงฐานข้อมูลอย่างถาวร</p>
 
           <div id="positionListContainer" class="d-flex flex-wrap gap-2 p-3 bg-light rounded border"></div>
+        </div>
+      </section>
+
+      <!-- ADMIN: ATTENDANCE EXCEPTIONS -->
+      <section id="view-admin-exceptions" class="d-none">
+        <div class="card card-custom p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-user-clock text-primary me-2"></i>ขาดงาน / มาสาย / ออกก่อนเวลา</h5>
+            <div class="d-flex flex-wrap gap-2 align-items-end">
+              <div><label class="form-label small fw-bold mb-0" for="excMonth">เดือน</label><input type="month" id="excMonth" class="form-control form-control-sm"></div>
+              <div><label class="form-label small fw-bold mb-0" for="excTeam">ทีม</label><select id="excTeam" class="form-select form-select-sm"><option value="ALL">ทุกทีม</option></select></div>
+              <div class="form-check mb-1"><input class="form-check-input" type="checkbox" id="excOnlyIssues" checked><label class="form-check-label small" for="excOnlyIssues">เฉพาะคนที่มีรายการ</label></div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnLoadExceptions"><i class="fa-solid fa-magnifying-glass me-1"></i>แสดง</button>
+              <button type="button" class="btn btn-outline-success btn-sm" id="btnExportExceptions"><i class="fa-solid fa-file-excel me-1"></i>Excel</button>
+            </div>
+          </div>
+          <div class="alert alert-light border small mb-3" id="excInfo">เลือกเดือนแล้วกด "แสดง" ระบบตัดสินเฉพาะวันที่มีข้อมูลสแกนนำเข้าแล้ว วันทำงานตั้งได้ที่หน้า "ตั้งค่ากะเวลา" (ทีม) หรือหน้าแก้ไขพนักงาน (รายคน)</div>
+          <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>Stage Name</th><th>ทีม</th><th class="text-center">วันทำงาน</th><th class="text-center">มาทำงาน</th><th class="text-center text-danger">ขาด</th><th class="text-center text-warning">สาย</th><th class="text-center">ออกก่อน</th><th class="text-center">ไม่มีเวลาออก</th><th class="text-center">ลา</th><th></th></tr></thead><tbody id="excTableBody"><tr><td colspan="10" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ADMIN: LEAVE & HOLIDAYS -->
+      <section id="view-admin-leave" class="d-none">
+        <div class="card card-custom p-3 p-md-4 mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-clock text-primary me-2"></i>คำขอแก้เวลา (ลืมสแกน)</h5>
+            <div class="d-flex flex-wrap gap-2 align-items-end">
+              <div><label class="form-label small fw-bold mb-0" for="corrFilterStatus">สถานะ</label><select id="corrFilterStatus" class="form-select form-select-sm"><option value="Pending">รออนุมัติ</option><option value="ALL">ทั้งหมดในเดือน</option><option value="Approved">อนุมัติแล้ว</option><option value="Rejected">ไม่อนุมัติ</option><option value="Cancelled">ยกเลิก</option></select></div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnLoadCorrections"><i class="fa-solid fa-rotate me-1"></i>โหลด</button>
+            </div>
+          </div>
+          <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0"><thead class="table-light"><tr><th>พนักงาน</th><th>ทีม</th><th>วันที่</th><th>เดิม</th><th>ขอแก้เป็น</th><th>เหตุผล</th><th>สถานะ</th><th class="text-center">จัดการ</th></tr></thead><tbody id="correctionTableBody"><tr><td colspan="8" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
+          <div class="small text-muted mt-2">อนุมัติแล้วระบบจะแก้เวลาในบันทึกการลงเวลาและคำนวณสาย/ชั่วโมงใหม่ หากภายหลังนำเข้าไฟล์สแกนแบบ "เขียนทับ" วันเดียวกัน เวลาจากไฟล์จะแทนที่</div>
+        </div>
+        <div class="card card-custom p-3 p-md-4 mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-umbrella-beach text-primary me-2"></i>คำขอลา</h5>
+            <div class="d-flex flex-wrap gap-2 align-items-end">
+              <div><label class="form-label small fw-bold mb-0" for="leaveFilterMonth">เดือน</label><input type="month" id="leaveFilterMonth" class="form-control form-control-sm"></div>
+              <div><label class="form-label small fw-bold mb-0" for="leaveFilterStatus">สถานะ</label><select id="leaveFilterStatus" class="form-select form-select-sm"><option value="ALL">ทั้งหมด</option><option value="Pending">รออนุมัติ</option><option value="Approved">อนุมัติแล้ว</option><option value="Rejected">ไม่อนุมัติ</option><option value="Cancelled">ยกเลิก</option></select></div>
+              <div><label class="form-label small fw-bold mb-0" for="leaveFilterTeam">ทีม</label><select id="leaveFilterTeam" class="form-select form-select-sm"><option value="ALL">ทุกทีม</option></select></div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnLoadLeaves"><i class="fa-solid fa-rotate me-1"></i>โหลด</button>
+            </div>
+          </div>
+          <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>พนักงาน</th><th>ทีม</th><th>ประเภท</th><th>วันที่</th><th class="text-center">วัน</th><th>เหตุผล</th><th>สถานะ</th><th class="text-center">จัดการ</th></tr></thead><tbody id="leaveTableBody"><tr><td colspan="8" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
+          <hr>
+          <h6 class="fw-bold">บันทึกการลาแทนพนักงาน (อนุมัติทันที)</h6>
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-4"><label class="form-label small fw-bold" for="adminLeaveMember">พนักงาน</label><select id="adminLeaveMember" class="form-select form-select-sm"></select></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-bold" for="adminLeaveType">ประเภท</label><select id="adminLeaveType" class="form-select form-select-sm"></select></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-bold" for="adminLeaveStart">ตั้งแต่</label><input type="date" id="adminLeaveStart" class="form-control form-control-sm"></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-bold" for="adminLeaveEnd">ถึง</label><input type="date" id="adminLeaveEnd" class="form-control form-control-sm"></div>
+            <div class="col-6 col-md-2"><label class="form-label small fw-bold" for="adminLeavePortion">ช่วง</label><select id="adminLeavePortion" class="form-select form-select-sm"><option value="FULL">เต็มวัน</option><option value="AM">ครึ่งเช้า</option><option value="PM">ครึ่งบ่าย</option></select></div>
+            <div class="col-12 col-md-9"><label class="form-label small fw-bold" for="adminLeaveReason">เหตุผล</label><input type="text" id="adminLeaveReason" class="form-control form-control-sm" maxlength="500"></div>
+            <div class="col-12 col-md-3"><button type="button" class="btn btn-success btn-sm w-100 fw-bold" id="btnAdminRecordLeave"><i class="fa-solid fa-floppy-disk me-1"></i>บันทึกการลา</button></div>
+          </div>
+        </div>
+        <div class="row g-4">
+          <div class="col-12 col-xl-7">
+            <div class="card card-custom p-3 p-md-4 h-100">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-calendar-xmark text-primary me-2"></i>วันหยุด</h5>
+                <div class="d-flex gap-2 align-items-center"><label class="small fw-bold" for="holidayYear">ปี</label><input type="number" id="holidayYear" class="form-control form-control-sm" style="width:100px" min="2000" max="2100"></div>
+              </div>
+              <div class="row g-2 align-items-end mb-3">
+                <div class="col-6 col-md-3"><label class="form-label small fw-bold" for="holidayDate">วันที่</label><input type="date" id="holidayDate" class="form-control form-control-sm"></div>
+                <div class="col-6 col-md-4"><label class="form-label small fw-bold" for="holidayName">ชื่อวันหยุด</label><input type="text" id="holidayName" class="form-control form-control-sm" maxlength="150" placeholder="เช่น วันปีใหม่"></div>
+                <div class="col-8 col-md-3"><label class="form-label small fw-bold" for="holidayTeam">ใช้กับ</label><select id="holidayTeam" class="form-select form-select-sm"><option value="ALL">ทุกทีม</option></select></div>
+                <div class="col-4 col-md-2"><button type="button" class="btn btn-primary btn-sm w-100" id="btnAddHoliday"><i class="fa-solid fa-plus"></i> เพิ่ม</button></div>
+              </div>
+              <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead class="table-light"><tr><th>วันที่</th><th>ชื่อ</th><th>ใช้กับ</th><th></th></tr></thead><tbody id="holidayTableBody"></tbody></table></div>
+            </div>
+          </div>
+          <div class="col-12 col-xl-5">
+            <div class="card card-custom p-3 p-md-4 h-100">
+              <h5 class="fw-bold mb-3"><i class="fa-solid fa-scale-balanced text-primary me-2"></i>โควตาวันลาต่อปี</h5>
+              <div id="leaveQuotaFields" class="row g-2 mb-3"></div>
+              <div class="small text-muted mb-2">0 = ไม่จำกัด · พนักงานยื่นเกินโควตาไม่ได้ ผู้ดูแลบันทึกแทนได้</div>
+              <button type="button" class="btn btn-success btn-sm fw-bold" id="btnSaveLeaveQuotas"><i class="fa-solid fa-floppy-disk me-1"></i>บันทึกโควตา</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1473,6 +1607,42 @@
       </section>
 
       <!-- 9. SUPER ADMIN: SYSTEM LOGS -->
+      <!-- SUPER ADMIN: BACKUP & NOTIFICATIONS -->
+      <section id="view-super-automation" class="d-none">
+        <div class="row g-4">
+          <div class="col-12 col-xl-5">
+            <div class="card card-custom p-3 p-md-4 h-100">
+              <h5 class="fw-bold mb-3"><i class="fa-solid fa-cloud-arrow-up text-primary me-2"></i>สำรองข้อมูล</h5>
+              <ul class="list-group list-group-flush small mb-3">
+                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">สำรองอัตโนมัติทุกคืน 02:00</span><strong id="autoBackupScheduled">-</strong></li>
+                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">สำรองล่าสุด</span><strong id="autoLastBackup">-</strong></li>
+                <li class="list-group-item px-0 text-danger d-none" id="autoLastBackupError"></li>
+                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">โฟลเดอร์ใน Google Drive</span><a id="autoBackupFolder" href="#" target="_blank" rel="noopener" class="d-none">เปิดโฟลเดอร์</a><span id="autoBackupFolderNone">ยังไม่มี</span></li>
+              </ul>
+              <button type="button" class="btn btn-primary fw-bold" id="btnBackupNow"><i class="fa-solid fa-floppy-disk me-1"></i>สำรองข้อมูลตอนนี้</button>
+            </div>
+          </div>
+          <div class="col-12 col-xl-7">
+            <div class="card card-custom p-3 p-md-4 h-100">
+              <h5 class="fw-bold mb-3"><i class="fa-solid fa-envelope text-primary me-2"></i>การแจ้งเตือนทางอีเมล</h5>
+              <div class="mb-3"><label class="form-label small fw-bold" for="autoEmails">อีเมลผู้รับ (คั่นด้วยจุลภาค สูงสุด 10)</label><textarea id="autoEmails" class="form-control" rows="2" maxlength="2000" placeholder="hr@example.com, manager@example.com"></textarea></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="autoOnLeave"><label class="form-check-label" for="autoOnLeave">แจ้งทันทีเมื่อมีคำขอลาใหม่</label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="autoOnOvertime"><label class="form-check-label" for="autoOnOvertime">แจ้งทันทีเมื่อพนักงานส่ง OT</label></div>
+              <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="autoDailyDigest"><label class="form-check-label" for="autoDailyDigest">ส่งสรุปรายวันของเมื่อวาน (ขาด / สาย / ออกก่อน / รออนุมัติ)</label></div>
+              <div class="row g-2 mb-3">
+                <div class="col-6"><label class="form-label small fw-bold" for="autoDigestHour">เวลาส่งสรุป (นาฬิกา)</label><input type="number" id="autoDigestHour" class="form-control form-control-sm" min="0" max="23" value="9"></div>
+                <div class="col-6"><label class="form-label small fw-bold" for="autoKeepDays">เก็บไฟล์สำรอง (วัน)</label><input type="number" id="autoKeepDays" class="form-control form-control-sm" min="7" max="365" value="30"></div>
+              </div>
+              <div class="small text-muted mb-3" id="autoMailQuota"></div>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-success fw-bold" id="btnSaveAutomation"><i class="fa-solid fa-floppy-disk me-1"></i>บันทึกและเปิดใช้งาน</button>
+                <button type="button" class="btn btn-outline-primary" id="btnTestEmail"><i class="fa-solid fa-paper-plane me-1"></i>ส่งอีเมลทดสอบ</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="view-super-logs" class="d-none">
         <div class="card card-custom p-3 p-md-4">
           <h5 class="fw-bold mb-3"><i class="fa-solid fa-shield-halved text-danger me-2"></i> <span data-i18n="logsTitle">ประวัติการใช้งานและ Audit Logs</span></h5>
@@ -1839,6 +2009,12 @@
                   <option value="Resigned">พ้นสภาพ/ลาออก (Resigned)</option>
                 </select>
               </div>
+
+              <div class="col-12">
+                <label class="form-label fw-bold">วันทำงานรายบุคคล</label>
+                <div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="newMemberUseTeamDays" checked><label class="form-check-label small" for="newMemberUseTeamDays">ใช้วันทำงานตามทีม</label></div>
+                <div id="newMemberWorkDays" class="d-none"></div>
+              </div>
             </div>
           </div>
           <div class="modal-footer bg-light">
@@ -1922,8 +2098,8 @@
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <script>
@@ -2273,6 +2449,10 @@
         .getEmployeeLoginNameOptions();
     }
 
+    // Login list values are "Stage Name|||Team" so people who share a Stage Name in
+    // different teams sign in to their own account. Typed names have no team part.
+    const EMP_LOGIN_TEAM_SEPARATOR = '|||';
+
     function setupEmployeeLoginNameSelect(candidates) {
       const $select = $('#selectEmpName');
       $select.empty().append(new Option('', '', false, false));
@@ -2281,7 +2461,8 @@
         if (!stageName) return;
         const details = [item.position, item.team].map(value => String(value || '').trim()).filter(Boolean);
         const label = stageName + (details.length ? ' · ' + details.join(' · ') : '');
-        $select.append(new Option(label, stageName, false, false));
+        const team = String(item.team || '').trim();
+        $select.append(new Option(label, team ? stageName + EMP_LOGIN_TEAM_SEPARATOR + team : stageName, false, false));
       });
       if (!$select.hasClass('select2-hidden-accessible')) {
         $select.select2({
@@ -2894,7 +3075,10 @@
 
     function handleEmpLogin(e) {
       e.preventDefault();
-      const stgeName = $('#selectEmpName').val();
+      const loginValue = String($('#selectEmpName').val() || '');
+      const separatorAt = loginValue.lastIndexOf(EMP_LOGIN_TEAM_SEPARATOR);
+      const stgeName = separatorAt >= 0 ? loginValue.slice(0, separatorAt) : loginValue;
+      const loginTeam = separatorAt >= 0 ? loginValue.slice(separatorAt + EMP_LOGIN_TEAM_SEPARATOR.length) : '';
       const pass = $('#inputEmpPass').val();
 
       if (!stgeName) {
@@ -2917,7 +3101,7 @@
             showModalAlert('เข้าสู่ระบบไม่ได้', res.message, 'error');
           }
         })
-        .loginEmployee(stgeName, pass, clientIp);
+        .loginEmployee(stgeName, pass, clientIp, loginTeam);
     }
 
     function updatePasswordCheck(passwordSelector, confirmSelector, messageSelector, allowEmpty) {
@@ -2981,6 +3165,7 @@
         
         $('#navEmployee').addClass('d-none');
         $('#navAdmin').removeClass('d-none');
+        if (typeof updateLeavePendingBadge === 'function') window.setTimeout(updateLeavePendingBadge, 1500);
         $('#mobileNavEmployee').addClass('d-none');
         $('#mobileNavAdmin').removeClass('d-none');
         if (currentUser.role === 'Super Admin') {
@@ -3996,7 +4181,7 @@ function exportReportsToExcel() {
       });
     }
 
-    function openEmployeeProfileModal(stgeName) {
+    function openEmployeeProfileModal(stgeName, team, employeeId) {
       showModalLoading('กำลังดึงข้อมูลโปรไฟล์พนักงาน...');
       google.script.run
         .withSuccessHandler(function(res) {
@@ -4049,7 +4234,7 @@ function exportReportsToExcel() {
             showModalAlert('ข้อผิดพลาด', res.message, 'error');
           }
         })
-        .getMemberProfileDetails(stgeName, currentUser);
+        .getMemberProfileDetails(stgeName, currentUser, team || '', employeeId || '');
     }
 
     function renderPositionBadges() {
@@ -4113,14 +4298,14 @@ function exportReportsToExcel() {
 
           const bulkSelect = $('#selectBulkTargetTeam').empty();
           settings.forEach(function(item) {
-            appendTeamRowHtml(item.team, item.workStart, item.workEnd, item.lateThreshold, item.note);
+            appendTeamRowHtml(item.team, item.workStart, item.workEnd, item.lateThreshold, item.note, item.workDays);
             bulkSelect.append(new Option(item.team, item.team));
           });
         })
         .getShiftSettings(currentUser);
     }
 
-    function appendTeamRowHtml(team, start, end, late, note) {
+    function appendTeamRowHtml(team, start, end, late, note, workDays) {
       const tbody = $('#tbodyShiftSettings');
       tbody.append(
         '\x3Ctr>' +
@@ -4129,6 +4314,7 @@ function exportReportsToExcel() {
           '\x3Ctd>\x3Cinput type="time" step="1" class="form-control form-control-sm shift-end" value="' + escapeHtml(end || '17:30:00') + '">\x3C/td>' +
           '\x3Ctd>\x3Cinput type="time" step="1" class="form-control form-control-sm shift-late" value="' + escapeHtml(late || '08:45:00') + '">\x3C/td>' +
           '\x3Ctd>\x3Cinput type="text" class="form-control form-control-sm shift-note" value="' + escapeHtml(note || '') + '" placeholder="หมายเหตุ">\x3C/td>' +
+          '\x3Ctd class="text-nowrap">' + workDayCheckboxesHtml('shift-workday', workDays || DEFAULT_WORK_DAYS) + '\x3C/td>' +
           '\x3Ctd>\x3Cbutton class="btn btn-sm btn-outline-danger btn-del-team-row">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/td>' +
         '\x3C/tr>'
       );
@@ -4161,7 +4347,8 @@ function exportReportsToExcel() {
             workStart: $(this).find('.shift-start').val(),
             workEnd: $(this).find('.shift-end').val(),
             lateThreshold: $(this).find('.shift-late').val(),
-            note: $(this).find('.shift-note').val()
+            note: $(this).find('.shift-note').val(),
+            workDays: readWorkDayCheckboxes($(this), 'shift-workday')
           });
         }
       });
@@ -4318,22 +4505,23 @@ function renderMembersListTable() {
 
     let deleteBtnHtml = isSuperAdmin ? '\x3Cbutton class="btn btn-sm btn-outline-danger btn-delete-member" data-stge="' + escapeHtml(m.stgeName) + '" data-team="' + escapeHtml(m.team || '') + '" data-role="' + escapeHtml(m.role || m.position || '') + '" title="ลบพนักงานตามชื่อ ทีม และตำแหน่ง">\x3Ci class="fa-solid fa-trash me-1">\x3C/i> ลบ\x3C/button>' : '';
 
+    const memberAttrs = ' data-stge="' + escapeHtml(m.stgeName) + '" data-team="' + escapeHtml(m.team || '') + '" data-empid="' + escapeHtml(m.employeeId || '') + '"';
     tableRowsHtml +=
       '\x3Ctr>' +
-        '\x3Ctd>\x3Cinput type="checkbox" class="form-check-input chk-member-item" value="' + escapeHtml(m.stgeName) + '">\x3C/td>' +
-        '\x3Ctd>\x3Cimg src="' + avatarUrl + '" class="avatar-sm open-emp-modal" data-stge="' + escapeHtml(m.stgeName) + '" title="คลิกดูโปรไฟล์">\x3C/td>' +
-        '\x3Ctd>\x3Cspan class="clickable-stge open-emp-modal" data-stge="' + escapeHtml(m.stgeName) + '">' + escapeHtml(m.stgeName) + '\x3C/span>\x3C/td>' +
+        '\x3Ctd>\x3Cinput type="checkbox" class="form-check-input chk-member-item" value="' + escapeHtml(m.stgeName) + '"' + memberAttrs + '>\x3C/td>' +
+        '\x3Ctd>\x3Cimg src="' + avatarUrl + '" class="avatar-sm open-emp-modal"' + memberAttrs + ' title="คลิกดูโปรไฟล์">\x3C/td>' +
+        '\x3Ctd>\x3Cspan class="clickable-stge open-emp-modal"' + memberAttrs + '>' + escapeHtml(m.stgeName) + '\x3C/span>\x3C/td>' +
         '\x3Ctd>\x3Ccode class="text-primary fw-bold">' + escapeHtml(m.employeeId || '-') + '\x3C/code>\x3C/td>' +
         '\x3Ctd>' + escapeHtml(m.fullName || m.name || '-') + '\x3C/td>' +
         '\x3Ctd>\x3Cspan class="badge bg-light text-dark border">' + escapeHtml(m.role || m.position || 'พนักงาน') + '\x3C/span>\x3C/td>' +
-        '\x3Ctd>\x3Cselect class="form-select form-select-sm select-single-team" data-stge="' + escapeHtml(m.stgeName) + '">' + optionsHtml + '\x3C/select>\x3C/td>' +
+        '\x3Ctd>\x3Cselect class="form-select form-select-sm select-single-team"' + memberAttrs + '>' + optionsHtml + '\x3C/select>\x3C/td>' +
         '\x3Ctd>\x3Csmall class="text-muted">' + escapeHtml(m.idTikTok || '-') + '\x3C/small>\x3C/td>' +
         '\x3Ctd>' + empBadge + '\x3C/td>' +
         '\x3Ctd>' + accBadge + '\x3C/td>' +
         '\x3Ctd class="text-center">' +
           '\x3Cdiv class="btn-group btn-group-sm" role="group">' +
-            '\x3Cbutton class="btn btn-sm ' + empBtnClass + ' btn-toggle-empstatus me-1" data-stge="' + escapeHtml(m.stgeName) + '" data-status="' + (isResigned ? 'Active' : 'Resigned') + '">' + empBtnText + '\x3C/button>' +
-            '\x3Cbutton class="btn btn-sm btn-outline-primary btn-edit-member me-1" data-stge="' + escapeHtml(m.stgeName) + '">\x3Ci class="fa-solid fa-pen-to-square me-1">\x3C/i> แก้ไข\x3C/button>' +
+            '\x3Cbutton class="btn btn-sm ' + empBtnClass + ' btn-toggle-empstatus me-1"' + memberAttrs + ' data-status="' + (isResigned ? 'Active' : 'Resigned') + '">' + empBtnText + '\x3C/button>' +
+            '\x3Cbutton class="btn btn-sm btn-outline-primary btn-edit-member me-1"' + memberAttrs + '>\x3Ci class="fa-solid fa-pen-to-square me-1">\x3C/i> แก้ไข\x3C/button>' +
             deleteBtnHtml +
           '\x3C/div>' +
         '\x3C/td>' +
@@ -4341,10 +4529,10 @@ function renderMembersListTable() {
   });
 
   tbody.html(tableRowsHtml);
-  $('.open-emp-modal').on('click', function() { openEmployeeProfileModal($(this).data('stge')); });
-  $('.select-single-team').on('change', function() { handleSingleTeamChange($(this).data('stge'), $(this).val()); });
-  $('.btn-toggle-empstatus').on('click', function() { handleToggleEmpStatus($(this).data('stge'), $(this).data('status')); });
-  $('.btn-edit-member').on('click', function() { openEditMemberModal($(this).data('stge')); });
+  $('.open-emp-modal').on('click', function() { openEmployeeProfileModal(String($(this).data('stge')), String($(this).data('team') || ''), String($(this).data('empid') || '')); });
+  $('.select-single-team').on('change', function() { handleSingleTeamChange(memberIdentityFrom($(this)), $(this).val()); });
+  $('.btn-toggle-empstatus').on('click', function() { handleToggleEmpStatus(memberIdentityFrom($(this)), $(this).data('status')); });
+  $('.btn-edit-member').on('click', function() { openEditMemberModal(String($(this).data('stge')), String($(this).data('empid') || ''), String($(this).data('team') || '')); });
   $('.btn-delete-member').on('click', function() { handleDeleteMember($(this).data('stge'), $(this).data('team'), $(this).data('role')); });
   $('.chk-member-item').on('change', updateSelectedCount);
 }
@@ -4453,7 +4641,11 @@ function downloadEmployeeRosterCsv() {
       $('#selectedMembersCount').text('เลือกแล้ว ' + cnt + ' คน');
     }
 
-    function handleSingleTeamChange(stgeName, newTeam) {
+    function memberIdentityFrom($el) {
+      return { stgeName: String($el.data('stge')), team: String($el.data('team') || ''), employeeId: String($el.data('empid') || '') };
+    }
+
+    function handleSingleTeamChange(member, newTeam) {
       showModalLoading('กำลังเปลี่ยนทีมพนักงาน...');
       google.script.run
         .withSuccessHandler(function(res) {
@@ -4461,12 +4653,12 @@ function downloadEmployeeRosterCsv() {
           if (res.success) { showModalAlert('สำเร็จ', res.message, 'success'); }
           else { showModalAlert('ข้อผิดพลาด', res.message, 'error'); loadMembersList(); }
         })
-        .updateMembersTeamBulk([stgeName], newTeam, currentUser, clientIp);
+        .updateMembersTeamBulk([member], newTeam, currentUser, clientIp);
     }
 
     function handleBulkTeamChange() {
       const selected = [];
-      $('.chk-member-item:checked').each(function() { selected.push($(this).val()); });
+      $('.chk-member-item:checked').each(function() { selected.push(memberIdentityFrom($(this))); });
 
       if (selected.length === 0) {
         showModalAlert('กรุณาเลือกพนักงาน', 'โปรดเลือกพนักงานอย่างน้อย 1 คนที่ต้องการย้ายทีม', 'warning');
@@ -4490,7 +4682,8 @@ function downloadEmployeeRosterCsv() {
       });
     }
 
-    function handleToggleEmpStatus(stgeName, newStatus) {
+    function handleToggleEmpStatus(member, newStatus) {
+      const stgeName = member.stgeName;
       const actionText = newStatus === 'Resigned' ? 'ปรับเป็นพ้นสภาพ (จะไม่สามารถเข้าสู่ระบบได้)' : 'เปิดสิทธิ์เข้าระบบ (ทำงานอยู่)';
       showModalConfirm('ยืนยันเปลี่ยนสถานะ?', 'คุณต้องการ ' + actionText + ' ของ ' + stgeName + ' ใช่หรือไม่?', function() {
         showModalLoading('กำลังปรับสถานะการทำงาน...');
@@ -4504,7 +4697,7 @@ function downloadEmployeeRosterCsv() {
               showModalAlert('ข้อผิดพลาด', res.message, 'error');
             }
           })
-          .toggleEmploymentStatus(stgeName, newStatus, currentUser, clientIp);
+          .toggleEmploymentStatus(stgeName, newStatus, currentUser, clientIp, member.team, member.employeeId);
       });
     }
 
@@ -4527,6 +4720,7 @@ function downloadEmployeeRosterCsv() {
     }
 
     function openAddMemberModal() {
+      editingMemberOriginal = null;
       $('#modalMemberTitle').html('\x3Ci class="fa-solid fa-user-plus me-2">\x3C/i>เพิ่มพนักงานใหม่');
       $('#newMemberStgeName').val('').prop('readonly', false);
       $('#newMemberEmployeeId').val('').prop('readonly', true);
@@ -4541,16 +4735,24 @@ function downloadEmployeeRosterCsv() {
       $('#newMemberShiftSelect').val('');
       $('#newMemberStatusSelect').val('');
       $('#newMemberEmpStatusSelect').val('');
+      setMemberWorkDaysField('');
 
       populateTeamDropdown();
       updateRoleDropdowns();
       $('#addMemberModal').modal('show');
     }
 
-function openEditMemberModal(stgeName) {
-  // ใส่ String() ครอบตัวแประก่อนเปรียบเทียบค่า
-  const member = allMembersCache.find(m => String(m.stgeName || '').toLowerCase() === String(stgeName || '').toLowerCase());
+// The member being edited (original Employee ID and team), sent with the save so the
+// server updates that exact person even if another team uses the same Stage Name.
+let editingMemberOriginal = null;
+
+function openEditMemberModal(stgeName, employeeId, team) {
+  const sameName = m => String(m.stgeName || '').toLowerCase() === String(stgeName || '').toLowerCase();
+  const member = (employeeId && allMembersCache.find(m => String(m.employeeId || '') === employeeId))
+    || allMembersCache.find(m => sameName(m) && (!team || String(m.team || '') === team))
+    || allMembersCache.find(sameName);
   if (!member) return;
+  editingMemberOriginal = { employeeId: String(member.employeeId || ''), team: String(member.team || '') };
 
   $('#modalMemberTitle').text('แก้ไขข้อมูลพนักงาน: ' + member.stgeName);
   $('#newMemberStgeName').val(member.stgeName).prop('readonly', true);
@@ -4568,6 +4770,7 @@ function openEditMemberModal(stgeName) {
   $('#newMemberShiftSelect').val(member.shift || '');
   $('#newMemberStatusSelect').val(member.status || '');
   $('#newMemberEmpStatusSelect').val(member.employmentStatus || '');
+  setMemberWorkDaysField(member.workDays || '');
 
   populateTeamDropdown(member.team);
   updateRoleDropdowns();
@@ -4637,6 +4840,16 @@ function handleAddMemberToTeam(e) {
       memberObj[f.key] = String(val).trim();
     }
   });
+
+  memberObj.workDays = $('#newMemberUseTeamDays').is(':checked') ? '' : readWorkDayCheckboxes($('#newMemberWorkDays'), 'member-workday');
+  if (!$('#newMemberUseTeamDays').is(':checked') && !memberObj.workDays) {
+    showModalAlert('วันทำงาน', 'กรุณาเลือกวันทำงานอย่างน้อย 1 วัน หรือเลือก "ใช้วันทำงานตามทีม"', 'warning');
+    return;
+  }
+  if (editingMemberOriginal) {
+    memberObj.originalEmployeeId = editingMemberOriginal.employeeId;
+    memberObj.originalTeam = editingMemberOriginal.team;
+  }
 
   // แสดง Modal สถานะกำลังบันทึกข้อมูล
   showModalLoading('กำลังบันทึกข้อมูลพนักงานเข้าสู่ระบบ... กรุณารอสักครู่');
@@ -5065,7 +5278,7 @@ function handleAddMemberToTeam(e) {
 
     function switchTab(tabName) {
       $('.mobile-nav-item').each(function() { $(this).toggleClass('active', $(this).data('tab') === tabName); });
-      if (tabName === 'emp-dashboard' || tabName === 'emp-history' || tabName === 'emp-overtime') {
+      if (tabName === 'emp-dashboard' || tabName === 'emp-history' || tabName === 'emp-overtime' || tabName === 'emp-leave') {
         showView('view-emp-dashboard');
         window.setTimeout(function() {
           if (tabName === 'emp-history') {
@@ -5074,6 +5287,9 @@ function handleAddMemberToTeam(e) {
           } else if (tabName === 'emp-overtime') {
             const overtimeSection = document.getElementById('empOvertimeSection');
             if (overtimeSection) overtimeSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (tabName === 'emp-leave') {
+            const leaveSection = document.getElementById('empLeaveSection');
+            if (leaveSection) leaveSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
           } else {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }
@@ -5106,11 +5322,20 @@ function handleAddMemberToTeam(e) {
         showView('view-super-audit-search');
         initializeAuditAccountSearch();
         loadAdminAuditSearch();
+      } else if (tabName === 'admin-exceptions') {
+        showView('view-admin-exceptions');
+        initExceptionsPage();
+      } else if (tabName === 'admin-leave') {
+        showView('view-admin-leave');
+        initAdminLeavePage();
+      } else if (tabName === 'super-automation') {
+        showView('view-super-automation');
+        loadAutomationStatus();
       }
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search').addClass('d-none');
+      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -5174,6 +5399,8 @@ function handleAddMemberToTeam(e) {
 
       const selectedMonth = $('#inputEmpMonthFilter').val();
       loadMyOvertimePage();
+      if (typeof loadMyLeavePage === 'function') loadMyLeavePage();
+      if (typeof loadMyCorrections === 'function') loadMyCorrections();
 
       google.script.run
         .withSuccessHandler(function(logs) {
@@ -6281,6 +6508,430 @@ function handleSavePositions() {
     })
     .savePositionsList(positionsMasterList, currentUser, clientIp);
 }
+  </script>
+  <script>
+    /* ===== Work days, leave, holidays, attendance exceptions, backups & e-mail ===== */
+    const DEFAULT_WORK_DAYS = '1,2,3,4,5,6';
+    const WEEKDAY_LABELS = [['1', 'จ'], ['2', 'อ'], ['3', 'พ'], ['4', 'พฤ'], ['5', 'ศ'], ['6', 'ส'], ['7', 'อา']];
+    const LEAVE_STATUS_LABELS = { Pending: ['รออนุมัติ', 'bg-warning text-dark'], Approved: ['อนุมัติแล้ว', 'bg-success'], Rejected: ['ไม่อนุมัติ', 'bg-danger'], Cancelled: ['ยกเลิก', 'bg-secondary'] };
+    let leaveTypesCache = [];
+    let exceptionsCache = null;
+    let adminLeaveInitialized = false;
+
+    function workDayCheckboxesHtml(cssClass, selected) {
+      const days = String(selected || '').split(',');
+      return WEEKDAY_LABELS.map(function(day) {
+        return '\x3Clabel class="me-1 small text-nowrap">\x3Cinput type="checkbox" class="form-check-input me-1 ' + cssClass + '" value="' + day[0] + '"' + (days.indexOf(day[0]) >= 0 ? ' checked' : '') + '>' + day[1] + '\x3C/label>';
+      }).join('');
+    }
+
+    function readWorkDayCheckboxes($container, cssClass) {
+      return $container.find('.' + cssClass + ':checked').map(function() { return this.value; }).get().join(',');
+    }
+
+    function workDaysText(days) {
+      const list = String(days || '').split(',');
+      return WEEKDAY_LABELS.filter(function(day) { return list.indexOf(day[0]) >= 0; }).map(function(day) { return day[1]; }).join(' ');
+    }
+
+    function setMemberWorkDaysField(days) {
+      const useTeam = !days;
+      $('#newMemberUseTeamDays').prop('checked', useTeam);
+      $('#newMemberWorkDays').html(workDayCheckboxesHtml('member-workday', days || DEFAULT_WORK_DAYS)).toggleClass('d-none', useTeam);
+    }
+
+    function leaveStatusBadge(status) {
+      const info = LEAVE_STATUS_LABELS[status] || [status, 'bg-light text-dark'];
+      return '\x3Cspan class="badge ' + info[1] + '">' + escapeHtml(info[0]) + '\x3C/span>';
+    }
+
+    function leaveDateText(leave) {
+      const portion = leave.portion === 'AM' ? ' (เช้า)' : leave.portion === 'PM' ? ' (บ่าย)' : '';
+      return escapeHtml(leave.startDate + (leave.endDate !== leave.startDate ? ' – ' + leave.endDate : '') + portion);
+    }
+
+    function currentMonthValue() {
+      const now = new Date();
+      return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    }
+
+    function callServer(method, args, onSuccess, loadingText) {
+      if (loadingText) showModalLoading(loadingText);
+      const runner = google.script.run
+        .withSuccessHandler(function(res) { if (loadingText) hideModalLoading(); onSuccess(res); })
+        .withFailureHandler(function(err) { if (loadingText) hideModalLoading(); showModalAlert('ระบบขัดข้อง', (err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้', 'error'); });
+      runner[method].apply(runner, args);
+    }
+
+    function fillLeaveTypeSelect($select) {
+      $select.empty();
+      leaveTypesCache.forEach(function(type) { $select.append(new Option(type.label + (type.quota > 0 ? ' (ปีละ ' + type.quota + ' วัน)' : ''), type.code)); });
+    }
+
+    function loadLeaveTypes(done) {
+      callServer('getLeaveOptions', [currentUser], function(res) {
+        if (res && res.success) leaveTypesCache = res.types;
+        if (done) done();
+      });
+    }
+
+    function fillTeamSelects(selectors, done) {
+      callServer('getShiftSettings', [currentUser], function(settings) {
+        (settings || []).forEach(function(item) {
+          if (String(item.team).toUpperCase() === 'DEFAULT') return;
+          selectors.forEach(function(selector) {
+            const $select = $(selector);
+            if (!$select.find('option').filter(function() { return this.value === String(item.team); }).length) $select.append(new Option(item.team, item.team));
+          });
+        });
+        if (done) done();
+      });
+    }
+
+    /* ---------- Employee: my leave + month summary ---------- */
+    function loadMyLeavePage() {
+      if (!currentUser || currentUser.userType !== 'Employee') return;
+      const year = String(new Date().getFullYear());
+      const month = $('#inputEmpMonthFilter').val() || currentMonthValue();
+      if (!leaveTypesCache.length) loadLeaveTypes(function() { fillLeaveTypeSelect($('#empLeaveType')); });
+      else if (!$('#empLeaveType option').length) fillLeaveTypeSelect($('#empLeaveType'));
+      callServer('getMyLeaveRequests', [year, currentUser], function(res) {
+        const $balances = $('#empLeaveBalances').empty();
+        const $body = $('#empLeaveTableBody').empty();
+        if (!res || !res.success) { $body.append('\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">' + escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        res.balances.forEach(function(b) {
+          const remaining = b.quota > 0 ? 'เหลือ ' + b.remaining + ' / ' + b.quota : 'ไม่จำกัด';
+          $balances.append('\x3Cdiv class="col-6 col-md-3">\x3Cdiv class="rounded border bg-light p-2 text-center">\x3Cdiv class="small text-muted">' + escapeHtml(b.label) + '\x3C/div>\x3Cstrong class="text-primary">' + escapeHtml(remaining) + '\x3C/strong>\x3Cdiv class="small text-muted">ใช้ ' + b.used + (b.pending ? ' · รอ ' + b.pending : '') + '\x3C/div>\x3C/div>\x3C/div>');
+        });
+        if (!res.leaves.length) { $body.append('\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">ยังไม่มีการลาในปีนี้\x3C/td>\x3C/tr>'); return; }
+        res.leaves.forEach(function(l) {
+          const note = [l.reason, l.reviewNote ? 'หมายเหตุ: ' + l.reviewNote : ''].filter(Boolean).join(' · ');
+          const cancel = l.status === 'Pending' ? '\x3Cbutton class="btn btn-xs btn-sm btn-outline-danger btn-cancel-my-leave" data-id="' + escapeHtml(l.leaveId) + '">ยกเลิก\x3C/button>' : '';
+          $body.append('\x3Ctr>\x3Ctd class="text-nowrap">' + leaveDateText(l) + '\x3C/td>\x3Ctd>' + escapeHtml(l.typeLabel) + '\x3C/td>\x3Ctd>' + l.days + '\x3C/td>\x3Ctd>' + leaveStatusBadge(l.status) + '\x3C/td>\x3Ctd class="small">' + escapeHtml(note || '-') + '\x3C/td>\x3Ctd>' + cancel + '\x3C/td>\x3C/tr>');
+        });
+      });
+      callServer('getMyAttendanceExceptions', [month, currentUser], function(res) {
+        const $box = $('#empMonthExceptionSummary').empty();
+        if (!res || !res.success || !res.row) return;
+        const r = res.row;
+        $box.append('\x3Cdiv class="col-12 small text-muted">สรุปเดือน ' + escapeHtml(month) + (res.judgeUntil ? ' (ข้อมูลสแกนถึง ' + escapeHtml(res.judgeUntil) + ')' : ' (ยังไม่มีข้อมูลสแกน)') + '\x3C/div>');
+        [['ขาดงาน', r.absentDays, 'text-danger'], ['มาสาย', r.lateDays, 'text-warning'], ['ออกก่อน', r.earlyDays, 'text-info'], ['ลา', r.leaveDays, 'text-primary']].forEach(function(item) {
+          $box.append('\x3Cdiv class="col-3">\x3Cdiv class="rounded border p-2 text-center">\x3Cdiv class="small text-muted">' + item[0] + '\x3C/div>\x3Cstrong class="' + item[2] + '">' + item[1] + '\x3C/strong>\x3C/div>\x3C/div>');
+        });
+        const absent = r.details.filter(function(d) { return d.type === 'ABSENT' || d.type === 'EARLY' || d.type === 'NO_OUT'; });
+        if (absent.length) $box.append('\x3Cdiv class="col-12 small">' + absent.map(function(d) { return escapeHtml(d.date + ' ' + d.label + (d.time ? ' ' + d.time : '')); }).join(' · ') + '\x3C/div>');
+      });
+    }
+
+    function submitMyLeave() {
+      const request = { type: $('#empLeaveType').val(), startDate: $('#empLeaveStart').val(), endDate: $('#empLeaveEnd').val() || $('#empLeaveStart').val(), portion: $('#empLeavePortion').val(), reason: $('#empLeaveReason').val() };
+      if (!request.type || !request.startDate) { showModalAlert('กรุณาระบุ', 'เลือกประเภทและวันที่ลา', 'warning'); return; }
+      callServer('submitLeaveRequest', [request, currentUser, clientIp], function(res) {
+        showModalAlert(res.success ? 'ส่งคำขอแล้ว' : 'ส่งคำขอไม่ได้', res.message, res.success ? 'success' : 'error');
+        if (res.success) { $('#empLeaveReason').val(''); loadMyLeavePage(); }
+      }, 'กำลังส่งคำขอลา...');
+    }
+
+    /* ---------- Admin: leave requests, holidays, quotas ---------- */
+    function initAdminLeavePage() {
+      if (!adminLeaveInitialized) {
+        adminLeaveInitialized = true;
+        $('#leaveFilterMonth').val(currentMonthValue());
+        $('#holidayYear').val(new Date().getFullYear());
+        fillTeamSelects(['#leaveFilterTeam', '#holidayTeam']);
+        callServer('getAllMembersWithTeams', [currentUser, true], function(res) {
+          const $select = $('#adminLeaveMember').empty().append(new Option('-- เลือกพนักงาน --', ''));
+          ((res && res.members) || []).filter(function(m) { return m.employmentStatus !== 'Resigned'; }).forEach(function(m) {
+            $select.append(new Option(m.stgeName + ' · ' + m.team + (m.employeeId ? ' · ' + m.employeeId : ''), JSON.stringify({ stgeName: String(m.stgeName), team: String(m.team || ''), employeeId: String(m.employeeId || '') })));
+          });
+        });
+      }
+      loadLeaveTypes(function() { fillLeaveTypeSelect($('#adminLeaveType')); renderLeaveQuotaFields(); });
+      loadAdminLeaves();
+      loadAdminCorrections();
+      loadHolidays();
+    }
+
+    function renderLeaveQuotaFields() {
+      const $box = $('#leaveQuotaFields').empty();
+      leaveTypesCache.forEach(function(type) {
+        $box.append('\x3Cdiv class="col-6">\x3Clabel class="form-label small fw-bold">' + escapeHtml(type.label) + '\x3C/label>\x3Cinput type="number" class="form-control form-control-sm leave-quota" min="0" max="365" step="0.5" data-code="' + escapeHtml(type.code) + '" value="' + Number(type.quota) + '">\x3C/div>');
+      });
+    }
+
+    function loadAdminLeaves() {
+      const filter = { period: $('#leaveFilterMonth').val(), status: $('#leaveFilterStatus').val(), team: $('#leaveFilterTeam').val() };
+      callServer('getLeaveRequests', [filter, currentUser], function(res) {
+        const $body = $('#leaveTableBody').empty();
+        if (!res || !res.success) { $body.append('\x3Ctr>\x3Ctd colspan="8" class="text-center text-muted">' + escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        updateLeavePendingBadge();
+        if (!res.leaves.length) { $body.append('\x3Ctr>\x3Ctd colspan="8" class="text-center text-muted">ไม่พบคำขอลา\x3C/td>\x3C/tr>'); return; }
+        res.leaves.forEach(function(l) {
+          let actions = '';
+          if (l.status === 'Pending') actions = '\x3Cbutton class="btn btn-sm btn-success me-1 btn-review-leave" data-id="' + escapeHtml(l.leaveId) + '" data-decision="Approved">อนุมัติ\x3C/button>\x3Cbutton class="btn btn-sm btn-outline-danger me-1 btn-review-leave" data-id="' + escapeHtml(l.leaveId) + '" data-decision="Rejected">ไม่อนุมัติ\x3C/button>';
+          if (l.status === 'Pending' || l.status === 'Approved') actions += '\x3Cbutton class="btn btn-sm btn-outline-secondary btn-cancel-leave" data-id="' + escapeHtml(l.leaveId) + '">ยกเลิก\x3C/button>';
+          const note = [l.reason, l.reviewNote ? 'หมายเหตุ: ' + l.reviewNote : '', l.reviewedBy ? 'โดย ' + l.reviewedBy : ''].filter(Boolean).join(' · ');
+          $body.append('\x3Ctr>\x3Ctd>\x3Cstrong>' + escapeHtml(l.stgeName) + '\x3C/strong>\x3Cdiv class="small text-muted">' + escapeHtml(l.employeeId || '') + '\x3C/div>\x3C/td>\x3Ctd>' + escapeHtml(l.team) + '\x3C/td>\x3Ctd>' + escapeHtml(l.typeLabel) + '\x3C/td>\x3Ctd class="text-nowrap">' + leaveDateText(l) + '\x3C/td>\x3Ctd class="text-center">' + l.days + '\x3C/td>\x3Ctd class="small">' + escapeHtml(note || '-') + '\x3C/td>\x3Ctd>' + leaveStatusBadge(l.status) + '\x3C/td>\x3Ctd class="text-center text-nowrap">' + actions + '\x3C/td>\x3C/tr>');
+        });
+      });
+    }
+
+    function updateLeavePendingBadge() {
+      if (!currentUser || currentUser.userType !== 'Admin') return;
+      google.script.run.withSuccessHandler(function(leaveRes) {
+        google.script.run.withSuccessHandler(function(corrRes) {
+          const count = (leaveRes && leaveRes.success ? leaveRes.pending : 0) + (corrRes && corrRes.success ? corrRes.pending : 0);
+          $('#navLeavePendingBadge').text(count).toggleClass('d-none', !count);
+        }).getTimeCorrections({ status: 'Pending' }, currentUser);
+      }).getLeaveRequests({ status: 'Pending' }, currentUser);
+    }
+
+    function reviewLeave(leaveId, decision) {
+      const verb = decision === 'Approved' ? 'อนุมัติ' : 'ไม่อนุมัติ';
+      const note = decision === 'Rejected' ? (window.prompt('เหตุผลที่ไม่อนุมัติ (ไม่บังคับ)', '') || '') : '';
+      callServer('reviewLeaveRequest', [leaveId, decision, note, currentUser, clientIp], function(res) {
+        showModalAlert(res.success ? 'สำเร็จ' : 'ไม่สำเร็จ', res.message, res.success ? 'success' : 'error');
+        loadAdminLeaves();
+      }, 'กำลัง' + verb + '...');
+    }
+
+    function cancelLeave(leaveId, reload) {
+      showModalConfirm('ยกเลิกการลา?', 'ต้องการยกเลิกรายการลานี้ใช่หรือไม่', function() {
+        callServer('cancelLeaveRequest', [leaveId, currentUser, clientIp], function(res) {
+          showModalAlert(res.success ? 'สำเร็จ' : 'ไม่สำเร็จ', res.message, res.success ? 'success' : 'error');
+          reload();
+        }, 'กำลังยกเลิก...');
+      });
+    }
+
+    function adminRecordLeave() {
+      let member = null;
+      try { member = JSON.parse($('#adminLeaveMember').val() || 'null'); } catch (e) {}
+      if (!member) { showModalAlert('กรุณาเลือก', 'เลือกพนักงานก่อน', 'warning'); return; }
+      const request = Object.assign({}, member, { type: $('#adminLeaveType').val(), startDate: $('#adminLeaveStart').val(), endDate: $('#adminLeaveEnd').val() || $('#adminLeaveStart').val(), portion: $('#adminLeavePortion').val(), reason: $('#adminLeaveReason').val() });
+      callServer('submitLeaveRequest', [request, currentUser, clientIp], function(res) {
+        showModalAlert(res.success ? 'บันทึกแล้ว' : 'บันทึกไม่ได้', res.message, res.success ? 'success' : 'error');
+        if (res.success) { $('#adminLeaveReason').val(''); loadAdminLeaves(); }
+      }, 'กำลังบันทึกการลา...');
+    }
+
+    function loadHolidays() {
+      callServer('getHolidays', [String($('#holidayYear').val()), currentUser], function(res) {
+        const $body = $('#holidayTableBody').empty();
+        if (!res || !res.success || !res.holidays.length) { $body.append('\x3Ctr>\x3Ctd colspan="4" class="text-center text-muted">ยังไม่มีวันหยุดในปีนี้\x3C/td>\x3C/tr>'); return; }
+        res.holidays.forEach(function(h) {
+          $body.append('\x3Ctr>\x3Ctd class="text-nowrap">' + escapeHtml(h.date) + '\x3C/td>\x3Ctd>' + escapeHtml(h.name) + '\x3C/td>\x3Ctd>' + escapeHtml(h.team === 'ALL' ? 'ทุกทีม' : h.team) + '\x3C/td>\x3Ctd class="text-end">\x3Cbutton class="btn btn-sm btn-outline-danger btn-del-holiday" data-date="' + escapeHtml(h.date) + '" data-team="' + escapeHtml(h.team) + '">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/td>\x3C/tr>');
+        });
+      });
+    }
+
+    function addHoliday() {
+      const item = { date: $('#holidayDate').val(), name: $('#holidayName').val(), team: $('#holidayTeam').val() };
+      callServer('saveHoliday', [item, currentUser, clientIp], function(res) {
+        if (!res.success) { showModalAlert('เพิ่มไม่ได้', res.message, 'error'); return; }
+        $('#holidayName').val('');
+        if (item.date) $('#holidayYear').val(item.date.slice(0, 4));
+        loadHolidays();
+      });
+    }
+
+    function saveLeaveQuotas() {
+      const quotas = {};
+      $('.leave-quota').each(function() { quotas[$(this).data('code')] = Number($(this).val()); });
+      callServer('saveLeaveQuotas', [quotas, currentUser, clientIp], function(res) {
+        showModalAlert(res.success ? 'บันทึกแล้ว' : 'บันทึกไม่ได้', res.message, res.success ? 'success' : 'error');
+        if (res.success) loadLeaveTypes(function() { fillLeaveTypeSelect($('#adminLeaveType')); });
+      }, 'กำลังบันทึก...');
+    }
+
+    /* ---------- Admin: attendance exceptions ---------- */
+    function initExceptionsPage() {
+      if (!$('#excMonth').val()) {
+        $('#excMonth').val(currentMonthValue());
+        fillTeamSelects(['#excTeam']);
+      }
+      loadExceptions();
+    }
+
+    function loadExceptions() {
+      callServer('getAttendanceExceptions', [$('#excMonth').val(), $('#excTeam').val(), currentUser], function(res) {
+        exceptionsCache = res && res.success ? res : null;
+        renderExceptions();
+      }, 'กำลังคำนวณการขาด / สาย / ออกก่อน...');
+    }
+
+    function renderExceptions() {
+      const $body = $('#excTableBody').empty();
+      const res = exceptionsCache;
+      if (!res) { $body.append('\x3Ctr>\x3Ctd colspan="10" class="text-center text-muted">โหลดไม่สำเร็จ\x3C/td>\x3C/tr>'); return; }
+      $('#excInfo').text(res.judgeUntil ? 'ตัดสินจากข้อมูลสแกนถึงวันที่ ' + res.judgeUntil + ' (วันหลังจากนี้ยังไม่นับ) · กดที่ชื่อเพื่อดูรายวัน' : 'ยังไม่มีข้อมูลสแกนของเดือนนี้ จึงยังไม่นับขาดงาน');
+      const onlyIssues = $('#excOnlyIssues').is(':checked');
+      const rows = res.rows.filter(function(r) { return !onlyIssues || r.absentDays || r.lateDays || r.earlyDays || r.missingOutDays || r.leaveDays; })
+        .sort(function(a, b) { return b.absentDays - a.absentDays || b.lateDays - a.lateDays || a.stgeName.localeCompare(b.stgeName); });
+      if (!rows.length) { $body.append('\x3Ctr>\x3Ctd colspan="10" class="text-center text-muted">ไม่มีรายการ\x3C/td>\x3C/tr>'); return; }
+      rows.forEach(function(r, index) {
+        const cell = function(value, cls) { return '\x3Ctd class="text-center ' + (value ? cls : 'text-muted') + '">' + value + '\x3C/td>'; };
+        $body.append('\x3Ctr class="exc-row" data-index="' + index + '" style="cursor:pointer">\x3Ctd>\x3Cstrong>' + escapeHtml(r.stgeName) + '\x3C/strong>\x3Cdiv class="small text-muted">' + escapeHtml(r.employeeId || '') + ' · ' + escapeHtml(workDaysText(r.workDays)) + '\x3C/div>\x3C/td>\x3Ctd>' + escapeHtml(r.team) + '\x3C/td>' +
+          cell(r.scheduledDays, '') + cell(r.presentDays, '') + cell(r.absentDays, 'text-danger fw-bold') + cell(r.lateDays, 'text-warning fw-bold') + cell(r.earlyDays, 'text-info fw-bold') + cell(r.missingOutDays, 'fw-bold') + cell(r.leaveDays, 'text-primary') +
+          '\x3Ctd class="text-end">\x3Ci class="fa-solid fa-chevron-down text-muted">\x3C/i>\x3C/td>\x3C/tr>' +
+          '\x3Ctr class="d-none exc-detail" data-index="' + index + '">\x3Ctd colspan="10" class="bg-light small">' + (r.details.length ? r.details.map(function(d) { return escapeHtml(d.date + ' ' + d.label + (d.time ? ' ' + d.time : '')); }).join('\x3Cbr>') : 'ไม่มีรายการ') + '\x3C/td>\x3C/tr>');
+      });
+    }
+
+    function exportExceptions() {
+      if (!exceptionsCache || typeof XLSX === 'undefined') { showModalAlert('ยังไม่มีข้อมูล', 'กด "แสดง" ก่อน แล้วจึง Export', 'warning'); return; }
+      const summary = [['รหัสพนักงาน', 'Stage Name', 'ชื่อ', 'ทีม', 'วันทำงาน', 'มาทำงาน', 'ขาด', 'สาย', 'ออกก่อน', 'ไม่มีเวลาออก', 'ลา', 'วันหยุด']];
+      const details = [['รหัสพนักงาน', 'Stage Name', 'ทีม', 'วันที่', 'รายการ', 'เวลา']];
+      exceptionsCache.rows.forEach(function(r) {
+        summary.push([r.employeeId, r.stgeName, r.fullName, r.team, r.scheduledDays, r.presentDays, r.absentDays, r.lateDays, r.earlyDays, r.missingOutDays, r.leaveDays, r.holidayDays]);
+        r.details.forEach(function(d) { details.push([r.employeeId, r.stgeName, r.team, d.date, d.label, d.time]); });
+      });
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(summary), 'สรุป');
+      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(details), 'รายวัน');
+      XLSX.writeFile(book, 'ACE_Attendance_Exceptions_' + $('#excMonth').val() + '.xlsx');
+    }
+
+    /* ---------- Time corrections (forgot to scan) ---------- */
+    function correctionTimeText(timeIn, timeOut) {
+      const show = function(v) { return v && v !== '-' ? String(v).slice(0, 5) : '-'; };
+      return escapeHtml('เข้า ' + show(timeIn) + ' · ออก ' + show(timeOut));
+    }
+
+    function loadMyCorrections() {
+      if (!currentUser || currentUser.userType !== 'Employee') return;
+      callServer('getMyTimeCorrections', [currentUser], function(res) {
+        const $body = $('#empCorrectionTableBody').empty();
+        if (!res || !res.success) { $body.append('\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">' + escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        if (!res.corrections.length) { $body.append('\x3Ctr>\x3Ctd colspan="6" class="text-center text-muted">ยังไม่มีคำขอแก้เวลา\x3C/td>\x3C/tr>'); return; }
+        res.corrections.forEach(function(c) {
+          const note = [c.reason, c.reviewNote ? 'หมายเหตุ: ' + c.reviewNote : ''].filter(Boolean).join(' · ');
+          const cancel = c.status === 'Pending' ? '\x3Cbutton class="btn btn-sm btn-outline-danger btn-cancel-my-correction" data-id="' + escapeHtml(c.correctionId) + '">ยกเลิก\x3C/button>' : '';
+          $body.append('\x3Ctr>\x3Ctd class="text-nowrap">' + escapeHtml(c.date) + '\x3C/td>\x3Ctd class="small">' + correctionTimeText(c.oldTimeIn, c.oldTimeOut) + '\x3C/td>\x3Ctd class="small fw-bold">' + correctionTimeText(c.timeIn || c.oldTimeIn, c.timeOut || c.oldTimeOut) + '\x3C/td>\x3Ctd>' + leaveStatusBadge(c.status) + '\x3C/td>\x3Ctd class="small">' + escapeHtml(note || '-') + '\x3C/td>\x3Ctd>' + cancel + '\x3C/td>\x3C/tr>');
+        });
+      });
+    }
+
+    function showCurrentTimesForCorrection() {
+      const date = $('#empCorrDate').val();
+      if (!date) return;
+      callServer('getEmployeeAttendance', [currentUser.name, currentUser.stgeName, date.slice(0, 7), currentUser], function(logs) {
+        const log = (logs || []).find(function(l) { return String(l.date).slice(0, 10) === date; });
+        $('#empCorrCurrent').text(log ? 'บันทึกไว้: เข้า ' + String(log.timeIn).slice(0, 5) + ' · ออก ' + String(log.timeOut).slice(0, 5) : 'วันนี้ยังไม่มีบันทึกเวลา (ต้องใส่เวลาเข้า)');
+      });
+    }
+
+    function submitCorrection() {
+      const request = { date: $('#empCorrDate').val(), timeIn: $('#empCorrIn').val(), timeOut: $('#empCorrOut').val(), reason: $('#empCorrReason').val() };
+      if (!request.date) { showModalAlert('กรุณาระบุ', 'เลือกวันที่ที่ต้องการแก้เวลา', 'warning'); return; }
+      callServer('submitTimeCorrection', [request, currentUser, clientIp], function(res) {
+        showModalAlert(res.success ? 'ส่งคำขอแล้ว' : 'ส่งคำขอไม่ได้', res.message, res.success ? 'success' : 'error');
+        if (res.success) { $('#empCorrIn, #empCorrOut, #empCorrReason').val(''); loadMyCorrections(); }
+      }, 'กำลังส่งคำขอแก้เวลา...');
+    }
+
+    function loadAdminCorrections() {
+      const filter = { period: $('#leaveFilterMonth').val(), status: $('#corrFilterStatus').val(), team: $('#leaveFilterTeam').val() };
+      callServer('getTimeCorrections', [filter, currentUser], function(res) {
+        const $body = $('#correctionTableBody').empty();
+        if (!res || !res.success) { $body.append('\x3Ctr>\x3Ctd colspan="8" class="text-center text-muted">' + escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        updateLeavePendingBadge();
+        if (!res.corrections.length) { $body.append('\x3Ctr>\x3Ctd colspan="8" class="text-center text-muted">ไม่มีคำขอแก้เวลา\x3C/td>\x3C/tr>'); return; }
+        res.corrections.forEach(function(c) {
+          const actions = c.status === 'Pending' ? '\x3Cbutton class="btn btn-sm btn-success me-1 btn-review-correction" data-id="' + escapeHtml(c.correctionId) + '" data-decision="Approved">อนุมัติ\x3C/button>\x3Cbutton class="btn btn-sm btn-outline-danger btn-review-correction" data-id="' + escapeHtml(c.correctionId) + '" data-decision="Rejected">ไม่อนุมัติ\x3C/button>' : '';
+          const note = [c.reason, c.reviewNote ? 'หมายเหตุ: ' + c.reviewNote : '', c.reviewedBy ? 'โดย ' + c.reviewedBy : ''].filter(Boolean).join(' · ');
+          $body.append('\x3Ctr>\x3Ctd>\x3Cstrong>' + escapeHtml(c.stgeName) + '\x3C/strong>\x3Cdiv class="small text-muted">' + escapeHtml(c.employeeId || '') + '\x3C/div>\x3C/td>\x3Ctd>' + escapeHtml(c.team) + '\x3C/td>\x3Ctd class="text-nowrap">' + escapeHtml(c.date) + '\x3C/td>\x3Ctd class="small">' + correctionTimeText(c.oldTimeIn, c.oldTimeOut) + '\x3C/td>\x3Ctd class="small fw-bold">' + correctionTimeText(c.timeIn || c.oldTimeIn, c.timeOut || c.oldTimeOut) + '\x3C/td>\x3Ctd class="small">' + escapeHtml(note || '-') + '\x3C/td>\x3Ctd>' + leaveStatusBadge(c.status) + '\x3C/td>\x3Ctd class="text-center text-nowrap">' + actions + '\x3C/td>\x3C/tr>');
+        });
+      });
+    }
+
+    function reviewCorrection(id, decision) {
+      const note = decision === 'Rejected' ? (window.prompt('เหตุผลที่ไม่อนุมัติ (ไม่บังคับ)', '') || '') : '';
+      callServer('reviewTimeCorrection', [id, decision, note, currentUser, clientIp], function(res) {
+        showModalAlert(res.success ? 'สำเร็จ' : 'ไม่สำเร็จ', res.message, res.success ? 'success' : 'error');
+        loadAdminCorrections();
+      }, decision === 'Approved' ? 'กำลังอนุมัติและแก้เวลา...' : 'กำลังบันทึก...');
+    }
+
+    $(document).ready(function() {
+      $('#btnReloadMyCorrections').on('click', loadMyCorrections);
+      $('#btnSubmitCorrection').on('click', submitCorrection);
+      $('#empCorrDate').on('change', showCurrentTimesForCorrection);
+      $(document).on('click', '.btn-cancel-my-correction', function() {
+        const id = String($(this).data('id'));
+        showModalConfirm('ยกเลิกคำขอแก้เวลา?', 'ต้องการยกเลิกคำขอนี้ใช่หรือไม่', function() {
+          callServer('cancelTimeCorrection', [id, currentUser, clientIp], function(res) { showModalAlert(res.success ? 'สำเร็จ' : 'ไม่สำเร็จ', res.message, res.success ? 'success' : 'error'); loadMyCorrections(); }, 'กำลังยกเลิก...');
+        });
+      });
+      $(document).on('click', '.btn-review-correction', function() { reviewCorrection(String($(this).data('id')), String($(this).data('decision'))); });
+      $('#btnLoadCorrections').on('click', loadAdminCorrections);
+      $('#corrFilterStatus').on('change', loadAdminCorrections);
+      $('#leaveFilterTeam, #leaveFilterMonth').on('change', loadAdminCorrections);
+    });
+
+    /* ---------- Super Admin: backups & notifications ---------- */
+    function loadAutomationStatus() {
+      callServer('getAutomationStatus', [currentUser], function(res) {
+        if (!res || !res.success) { showModalAlert('โหลดไม่สำเร็จ', (res && res.message) || '', 'error'); return; }
+        $('#autoBackupScheduled').html(res.backupScheduled ? '\x3Cspan class="text-success">เปิดอยู่\x3C/span>' : '\x3Cspan class="text-danger">ยังไม่เปิด (กด "บันทึกและเปิดใช้งาน")\x3C/span>');
+        $('#autoLastBackup').text(res.lastBackupAt ? res.lastBackupAt : 'ยังไม่เคย');
+        $('#autoLastBackupError').text(res.lastBackupError ? 'ผิดพลาดล่าสุด: ' + res.lastBackupError : '').toggleClass('d-none', !res.lastBackupError);
+        $('#autoBackupFolder').attr('href', res.folderUrl || '#').toggleClass('d-none', !res.folderUrl);
+        $('#autoBackupFolderNone').toggleClass('d-none', !!res.folderUrl);
+        $('#autoEmails').val((res.notify.emails || []).join(', '));
+        $('#autoOnLeave').prop('checked', res.notify.onLeave);
+        $('#autoOnOvertime').prop('checked', res.notify.onOvertime);
+        $('#autoDailyDigest').prop('checked', res.notify.dailyDigest);
+        $('#autoDigestHour').val(res.notify.digestHour);
+        $('#autoKeepDays').val(res.keepDays);
+        $('#autoMailQuota').text((res.digestScheduled ? 'สรุปรายวันตั้งเวลาไว้แล้ว · ' : 'สรุปรายวันยังไม่ได้ตั้งเวลา · ') + (res.mailQuota != null ? 'โควตาอีเมลวันนี้เหลือ ' + res.mailQuota + ' ฉบับ' : ''));
+      }, 'กำลังโหลดสถานะ...');
+    }
+
+    function saveAutomation() {
+      const settings = { emails: $('#autoEmails').val(), onLeave: $('#autoOnLeave').is(':checked'), onOvertime: $('#autoOnOvertime').is(':checked'), dailyDigest: $('#autoDailyDigest').is(':checked'), digestHour: Number($('#autoDigestHour').val()), keepDays: Number($('#autoKeepDays').val()) };
+      callServer('saveAutomationSettings', [settings, currentUser, clientIp], function(res) {
+        showModalAlert(res.success ? 'บันทึกแล้ว' : 'บันทึกไม่ได้', res.message, res.success ? 'success' : 'error');
+        if (res.success) window.setTimeout(loadAutomationStatus, 600);
+      }, 'กำลังบันทึกและตั้งเวลาอัตโนมัติ...');
+    }
+
+    $(document).ready(function() {
+      $('#btnReloadMyLeave').on('click', loadMyLeavePage);
+      $('#btnSubmitMyLeave').on('click', submitMyLeave);
+      $('#empLeaveStart').on('change', function() { if (!$('#empLeaveEnd').val() || $('#empLeaveEnd').val() < this.value) $('#empLeaveEnd').val(this.value); });
+      $('#adminLeaveStart').on('change', function() { if (!$('#adminLeaveEnd').val() || $('#adminLeaveEnd').val() < this.value) $('#adminLeaveEnd').val(this.value); });
+      $(document).on('click', '.btn-cancel-my-leave', function() { cancelLeave(String($(this).data('id')), loadMyLeavePage); });
+      $(document).on('click', '.btn-review-leave', function() { reviewLeave(String($(this).data('id')), String($(this).data('decision'))); });
+      $(document).on('click', '.btn-cancel-leave', function() { cancelLeave(String($(this).data('id')), loadAdminLeaves); });
+      $(document).on('click', '.btn-del-holiday', function() {
+        const date = String($(this).data('date')), team = String($(this).data('team'));
+        showModalConfirm('ลบวันหยุด?', 'ลบวันหยุด ' + date + ' ใช่หรือไม่', function() {
+          callServer('deleteHoliday', [date, team, currentUser, clientIp], function(res) { if (!res.success) showModalAlert('ลบไม่ได้', res.message, 'error'); loadHolidays(); });
+        });
+      });
+      $(document).on('click', '.exc-row', function() { $('.exc-detail[data-index="' + $(this).data('index') + '"]').toggleClass('d-none'); });
+      $('#newMemberUseTeamDays').on('change', function() { $('#newMemberWorkDays').toggleClass('d-none', this.checked); });
+      $('#btnLoadLeaves').on('click', loadAdminLeaves);
+      $('#leaveFilterStatus, #leaveFilterTeam, #leaveFilterMonth').on('change', loadAdminLeaves);
+      $('#btnAdminRecordLeave').on('click', adminRecordLeave);
+      $('#holidayYear').on('change', loadHolidays);
+      $('#btnAddHoliday').on('click', addHoliday);
+      $('#btnSaveLeaveQuotas').on('click', saveLeaveQuotas);
+      $('#btnLoadExceptions').on('click', loadExceptions);
+      $('#excOnlyIssues').on('change', renderExceptions);
+      $('#btnExportExceptions').on('click', exportExceptions);
+      $('#btnBackupNow').on('click', function() {
+        callServer('runBackupNow', [currentUser, clientIp], function(res) {
+          showModalAlert(res.success ? 'สำรองข้อมูลแล้ว' : 'สำรองข้อมูลไม่สำเร็จ', res.message, res.success ? 'success' : 'error');
+          window.setTimeout(loadAutomationStatus, 600);
+        }, 'กำลังคัดลอกฐานข้อมูลไปยัง Google Drive...');
+      });
+      $('#btnSaveAutomation').on('click', saveAutomation);
+      $('#btnTestEmail').on('click', function() {
+        callServer('sendTestEmail', [currentUser, clientIp], function(res) { showModalAlert(res.success ? 'ส่งแล้ว' : 'ส่งไม่ได้', res.message, res.success ? 'success' : 'error'); }, 'กำลังส่งอีเมลทดสอบ...');
+      });
+    });
   </script>
 </body>
 </html>
