@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.7.2';
 const APP_RELEASE_DATE = '2026-12-14';
 const APP_CHANGELOG_ = [
+  { version: '1.7.2', date: '2026-12-14', title: 'ลิงก์ดาวน์โหลดแอปคอมพิวเตอร์รุ่นล่าสุดอยู่ในระบบ',
+    notes: ['หน้าเข้าสู่ระบบมีลิงก์ดาวน์โหลดแอป Windows / Mac รุ่นล่าสุด (จาก GitHub Releases)',
+      'เมนู "ดาวน์โหลดแอป PC / Mac" แสดงเลขเวอร์ชันล่าสุดและลิงก์ดูทุกเวอร์ชัน',
+      'ไฟล์ติดตั้งเป็นวิธีที่แนะนำ เพราะแอปอัปเดตตัวเองอัตโนมัติ'] },
   { version: '1.7.1', date: '2026-12-14', title: 'ปรับทุกหน้าจอให้ใช้บนมือถือได้ดีขึ้น และแก้จุดเล็กๆ ในรายงาน',
     notes: ['ตารางทุกหน้าบนมือถือเป็นการ์ดกระชับ 2 คอลัมน์ ไม่ล้นจอ (รายงานเวลา, นำเข้าไฟล์สแกน, ทะเบียนพนักงาน ฯลฯ)',
       'หน้าอุปกรณ์ที่เข้าสู่ระบบบนมือถือแสดงหัวข้อตรงกับข้อมูล',
@@ -315,8 +319,19 @@ function getDesktopInstallInfo() {
     appUrl: 'https://script.google.com/macros/s/AKfycbxZHguoGmCs0B1Ddxo1YZN_KIlRfSabaKkQ3CfrTwkjuh6Fmr-JHel9rQZlE9LxszpA7g/exec',
     downloadUrl: /^https:\/\//.test(download) ? download : '',
     macUrl: desktopLinkProp_('DESKTOP_MAC_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal.dmg'),
-    winUrl: desktopLinkProp_('DESKTOP_WIN_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal-Setup.exe')
+    winUrl: desktopLinkProp_('DESKTOP_WIN_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal-Setup.exe'),
+    releasesUrl: 'https:\/\/github.com/ameen2547/ACE-ATD_PORTRAL/releases',
+    version: latestDesktopVersion_()
   };
+}
+
+// Newest desktop app version from version.json (cached 6 hours); '' when it cannot be checked.
+function latestDesktopVersion_() {
+  try {
+    const cached = CacheService.getScriptCache().get('ACE_LATEST_RELEASE_V1');
+    const latest = cached ? JSON.parse(cached) : fetchLatestRelease_(false);
+    return latest && latest.ok ? String(latest.desktopVersion || '') : '';
+  } catch (e) { return ''; }
 }
 
 // Installers come from the latest GitHub release ("desktop-v<version>", built by
