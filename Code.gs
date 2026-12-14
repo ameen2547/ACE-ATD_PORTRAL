@@ -68,10 +68,30 @@ function getAuthenticatedSession_(clientUser) {
     if (!/^[a-f0-9-]{72}$/i.test(token)) return null;
     const stored = CacheService.getScriptCache().get('AUTH_SESSION_' + token);
     if (!stored) return null;
-    return JSON.parse(stored);
+    const session = JSON.parse(stored);
+    const revokedAt = Number(CacheService.getScriptCache().get(authRevocationKey_(session.userType, session.username)) || 0);
+    if (revokedAt && Number(session.issuedAt || 0) <= revokedAt) {
+      CacheService.getScriptCache().remove('AUTH_SESSION_' + token);
+      return null;
+    }
+    return session;
   } catch (e) {
     return null;
   }
+}
+
+function authRevocationKey_(userType, username) {
+  const identity = String(userType || '') + '|' + String(username || '').trim().toLowerCase().slice(0, 150);
+  return 'AUTH_REVOKED_' + Utilities.base64EncodeWebSafe(identity).slice(0, 200);
+}
+
+// Ends every session issued so far for an account (lock, resignation, deletion, password reset).
+// Sessions live at most 6 hours, so the marker only needs to outlive them.
+function revokeUserSessions_(userType, username) {
+  try {
+    if (!String(username || '').trim()) return;
+    CacheService.getScriptCache().put(authRevocationKey_(userType, username), String(Date.now()), 21600);
+  } catch (e) {}
 }
 
 function isAuthorizedUser_(clientUser, requiredRole) {
@@ -1255,6 +1275,8 @@ function toggleEmploymentStatus(stgeName, newEmpStatus, currentUser, clientIp) {
       return { success: false, message: 'คุณไม่มีสิทธิ์ดำเนินการนี้' };
     }
 
+    if (newEmpStatus !== 'Active' && newEmpStatus !== 'Resigned') return { success: false, message: 'สถานะการทำงานไม่ถูกต้อง' };
+    if (!String(stgeName || '').trim() || String(stgeName).length > 150) return { success: false, message: 'ชื่อพนักงานไม่ถูกต้อง' };
     const memberObj = { stgeName: stgeName, employmentStatus: newEmpStatus };
 
     const ss = getDatabase();
@@ -1267,6 +1289,7 @@ function toggleEmploymentStatus(stgeName, newEmpStatus, currentUser, clientIp) {
       upsertMemberToSheet(sourceSheet, memberObj);
     } catch (e) {}
 
+    if (newEmpStatus !== 'Active') revokeUserSessions_('Employee', stgeName);
     const actionText = newEmpStatus === 'Active' ? 'เปิดสิทธิ์เข้าใช้งาน (ทำงานอยู่)' : 'ระงับการเข้าใช้งาน (พ้นสภาพการทำงาน)';
     logSystemAction_('Admin', authUser.name, 'TOGGLE_EMPLOYMENT_STATUS', clientIp, actionText + ': ' + stgeName);
     return { 
@@ -1289,6 +1312,8 @@ function toggleAccountLockStatus(stgeName, newStatus, currentUser, clientIp) {
       return { success: false, message: 'คุณไม่มีสิทธิ์ดำเนินการนี้' };
     }
 
+    if (newStatus !== 'Active' && newStatus !== 'Locked') return { success: false, message: 'สถานะบัญชีไม่ถูกต้อง' };
+    if (!String(stgeName || '').trim() || String(stgeName).length > 150) return { success: false, message: 'ชื่อพนักงานไม่ถูกต้อง' };
     const memberObj = { stgeName: stgeName, status: newStatus };
 
     const ss = getDatabase();
@@ -1301,6 +1326,7 @@ function toggleAccountLockStatus(stgeName, newStatus, currentUser, clientIp) {
       upsertMemberToSheet(sourceSheet, memberObj);
     } catch (e) {}
 
+    if (newStatus === 'Locked') revokeUserSessions_('Employee', stgeName);
     const actionText = newStatus === 'Locked' ? 'ล็อกบัญชีผู้ใช้งาน' : 'ปลดล็อกบัญชีผู้ใช้งาน';
     logSystemAction_('Admin', authUser.name, 'TOGGLE_ACCOUNT_LOCK', clientIp, actionText + ': ' + stgeName);
     return { 
@@ -1523,6 +1549,11 @@ function getEmployeeAttendance(empName, stgeName, targetMonth, currentUser) {
     if (!sessionUser) return [];
     const isAdmin = sessionUser.userType === 'Admin' && (sessionUser.role === 'Admin' || sessionUser.role === 'Super Admin');
     if (!isAdmin && (sessionUser.userType !== 'Employee' || String(sessionUser.stgeName).toLowerCase() !== String(stgeName).toLowerCase())) return [];
+    if (!isAdmin) {
+      // Employees may only read their own records: never trust the client-supplied full name.
+      stgeName = sessionUser.stgeName;
+      empName = sessionUser.name || sessionUser.stgeName;
+    }
     const ss = getDatabase();
     const sheet = ss.getSheetByName('Attendance_Logs');
     const data = sheet.getDataRange().getValues();
@@ -1799,70 +1830,82 @@ function deleteOvertimeLog(otId, currentUser, clientIp) {
 }
 
 function consolidateMonthlyData(yearMonth, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  const month = String(yearMonth || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือนในรูปแบบ YYYY-MM' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
   try {
-    const authUser = isAuthorizedUser_(currentUser, 'Admin');
-    if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
     const ss = getDatabase();
     const logSheet = ss.getSheetByName('Attendance_Logs');
+    if (!logSheet) return { success: false, message: 'ไม่พบชีต Attendance_Logs' };
     let summarySheet = ss.getSheetByName('Monthly_Summaries');
-    
+    const summaryHeader = ['SummaryID', 'YearMonth', 'Name', 'Team', 'TotalDays', 'NormalDays', 'LateDays', 'TotalHours', 'ConsolidatedAt'];
     if (!summarySheet) {
       summarySheet = ss.insertSheet('Monthly_Summaries');
-      summarySheet.appendRow(['SummaryID', 'YearMonth', 'Name', 'Team', 'TotalDays', 'NormalDays', 'LateDays', 'TotalHours', 'ConsolidatedAt']);
+      summarySheet.appendRow(summaryHeader);
     }
 
     const logData = logSheet.getDataRange().getValues();
+    const headers = (logData[0] || []).map(function(value) { return String(value).trim().toUpperCase(); });
+    const deptColumn = headers.indexOf('DEPT') >= 0 ? headers.indexOf('DEPT') : 10;
+    const empTeamMap = getEmployeeTeamMap(ss);
     const empStats = {};
 
     for (let i = 1; i < logData.length; i++) {
-      const dateStr = formatDateString(logData[i][2]);
-      if (dateStr.startsWith(yearMonth)) {
-        const empName = String(logData[i][1]).trim();
-        const status = String(logData[i][6]).trim();
-        const hours = parseFloat(logData[i][5]) || 0;
-
-        if (!empStats[empName]) {
-          empStats[empName] = { totalDays: 0, normalDays: 0, lateDays: 0, totalHours: 0 };
-        }
-
-        empStats[empName].totalDays++;
-        if (status === 'สาย') empStats[empName].lateDays++;
-        else empStats[empName].normalDays++;
-        empStats[empName].totalHours += hours;
-      }
+      if (attendanceDateKey_(logData[i][2]).slice(0, 7) !== month) continue;
+      const empName = String(logData[i][1]).trim();
+      if (!empName) continue;
+      // Use the team recorded on the log, so people with the same name in different teams stay separate.
+      const team = String(logData[i][deptColumn] || '').trim() || empTeamMap[empName.toLowerCase()] || 'DEFAULT';
+      const key = empName.toLowerCase() + '|' + team.toLowerCase();
+      if (!empStats[key]) empStats[key] = { name: empName, team: team, totalDays: 0, normalDays: 0, lateDays: 0, totalHours: 0 };
+      const stat = empStats[key];
+      stat.totalDays++;
+      if (String(logData[i][6]).trim() === 'สาย') stat.lateDays++;
+      else stat.normalDays++;
+      stat.totalHours += parseFloat(logData[i][5]) || 0;
     }
 
     const consolidatedAt = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
-    let recordCount = 0;
-
-    const sumData = summarySheet.getDataRange().getValues();
-    for (let i = sumData.length - 1; i >= 1; i--) {
-      if (String(sumData[i][1]) === String(yearMonth)) {
-        summarySheet.deleteRow(i + 1);
-      }
-    }
-
-    for (let name in empStats) {
-      const stat = empStats[name];
-      const sumId = 'SUM-' + yearMonth + '-' + Utilities.getUuid().substring(0, 4).toUpperCase();
-      summarySheet.appendRow([
-        sumId,
-        yearMonth,
-        name,
-        'ACE TEAM',
+    const newRows = Object.keys(empStats).sort().map(function(key) {
+      const stat = empStats[key];
+      return [
+        'SUM-' + month + '-' + Utilities.getUuid().substring(0, 8).toUpperCase(),
+        month,
+        safeImportCellText_(stat.name),
+        safeImportCellText_(stat.team),
         stat.totalDays,
         stat.normalDays,
         stat.lateDays,
         stat.totalHours.toFixed(1),
         consolidatedAt
-      ]);
-      recordCount++;
+      ];
+    });
+
+    // Rewrite the sheet once: keep other months, replace this month (no per-row delete/append).
+    const sumData = summarySheet.getDataRange().getValues();
+    const width = Math.max(summaryHeader.length, sumData[0] ? sumData[0].length : 0);
+    const pad = function(row) { const out = row.slice(0, width); while (out.length < width) out.push(''); return out; };
+    // Sheets may have turned older 'yyyy-MM' text into a Date; normalise it back to text.
+    const monthText = function(value) { return value instanceof Date ? Utilities.formatDate(value, 'Asia/Bangkok', 'yyyy-MM') : String(value).trim(); };
+    const kept = sumData.slice(1).filter(function(row) {
+      return monthText(row[1]) !== month && row.join('') !== '';
+    }).map(function(row) { const copy = row.slice(); copy[1] = monthText(row[1]); return copy; });
+    const output = kept.concat(newRows).map(pad);
+    if (summarySheet.getLastRow() > 1) summarySheet.getRange(2, 1, summarySheet.getLastRow() - 1, width).clearContent();
+    if (output.length) {
+      summarySheet.getRange(2, 2, output.length, 1).setNumberFormat('@');
+      summarySheet.getRange(2, 1, output.length, width).setValues(output);
     }
 
-    logSystemAction_('Admin', currentUser.name, 'CONSOLIDATE_MONTHLY', clientIp, 'ประมวลผลสรุปเดือน ' + yearMonth + ' จำนวน ' + recordCount + ' พนักงาน');
-    return { success: true, message: 'รวมข้อมูลสรุปเดือน ' + yearMonth + ' สำเร็จเรียบร้อยแล้ว (' + recordCount + ' รายการ)' };
+    logSystemAction_('Admin', authUser.name, 'CONSOLIDATE_MONTHLY', clientIp, 'ประมวลผลสรุปเดือน ' + month + ' จำนวน ' + newRows.length + ' รายการ');
+    return { success: true, message: 'รวมข้อมูลสรุปเดือน ' + month + ' สำเร็จเรียบร้อยแล้ว (' + newRows.length + ' รายการ)' };
   } catch (e) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + e.toString() };
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -1939,26 +1982,48 @@ function getImportShiftThresholds(currentUser) {
 }
 
 function saveShiftSettings(settingsArray, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  if (!Array.isArray(settingsArray) || settingsArray.length > 500) return { success: false, message: 'รูปแบบข้อมูลการตั้งค่ากะไม่ถูกต้อง' };
+
+  // Validate everything before touching the sheet, so a bad row can never wipe the saved settings.
+  const rows = [];
+  const seenTeams = {};
+  for (let i = 0; i < settingsArray.length; i++) {
+    const item = settingsArray[i] || {};
+    const team = String(item.team || '').trim();
+    if (!team) continue;
+    if (team.length > 100) return { success: false, message: 'ชื่อทีมแถวที่ ' + (i + 1) + ' ยาวเกิน 100 ตัวอักษร' };
+    const teamKey = team.toUpperCase();
+    if (seenTeams[teamKey]) return { success: false, message: 'ทีม ' + team + ' ถูกตั้งค่าซ้ำ กรุณาเหลือไว้แถวเดียว' };
+    seenTeams[teamKey] = true;
+    const workStart = normalizeImportTime_(item.workStart);
+    const workEnd = normalizeImportTime_(item.workEnd);
+    const lateThreshold = normalizeImportTime_(item.lateThreshold);
+    if (!workStart || workStart === '-' || !workEnd || workEnd === '-' || !lateThreshold || lateThreshold === '-') {
+      return { success: false, message: 'เวลาของทีม ' + team + ' ไม่ถูกต้อง (ใช้รูปแบบ HH:MM)' };
+    }
+    rows.push([safeImportCellText_(team), workStart, workEnd, lateThreshold, safeImportCellText_(String(item.note || '').slice(0, 300))]);
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
   try {
-    const authUser = isAuthorizedUser_(currentUser, 'Admin');
-    if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
     const ss = getDatabase();
     let sheet = ss.getSheetByName('Shift_Settings');
-    if (!sheet) {
-      sheet = ss.insertSheet('Shift_Settings');
-    } else {
-      sheet.clearContents();
-    }
-    sheet.appendRow(['TEAM', 'WORK_START', 'WORK_END', 'LATE_THRESHOLD', 'Note']);
+    if (!sheet) sheet = ss.insertSheet('Shift_Settings');
+    else sheet.clearContents();
+    const output = [['TEAM', 'WORK_START', 'WORK_END', 'LATE_THRESHOLD', 'Note']].concat(rows);
+    // Keep times as text so they compare correctly with imported HH:mm:ss values.
+    sheet.getRange(1, 1, output.length, 5).setNumberFormat('@');
+    sheet.getRange(1, 1, output.length, 5).setValues(output);
 
-    settingsArray.forEach(function(item) {
-      sheet.appendRow([item.team, item.workStart, item.workEnd, item.lateThreshold, item.note || '']);
-    });
-
-    logSystemAction_('Admin', authUser.name, 'UPDATE_SHIFT_SETTINGS', clientIp, 'อัปเดตการตั้งค่าเวลางานตามทีม');
+    logSystemAction_('Admin', authUser.name, 'UPDATE_SHIFT_SETTINGS', clientIp, 'อัปเดตการตั้งค่าเวลางานตามทีม (' + rows.length + ' ทีม)');
     return { success: true, message: 'บันทึกการตั้งค่าทีมและกะเวลาเรียบร้อยแล้ว' };
   } catch (e) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + e.toString() };
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -1966,8 +2031,25 @@ function updateMembersTeamBulk(stgeNameArray, newTeam, currentUser, clientIp) {
   try {
     const authUser = isAuthorizedUser_(currentUser, 'Admin');
     if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+    const team = String(newTeam || '').trim();
+    if (!team || team.length > 100) return { success: false, message: 'กรุณาเลือกทีมปลายทางที่ถูกต้อง' };
+    if (!Array.isArray(stgeNameArray) || !stgeNameArray.length || stgeNameArray.length > 500) return { success: false, message: 'กรุณาเลือกพนักงาน 1–500 คน' };
+    const names = Array.from(new Set(stgeNameArray.map(function(value) { return String(value || '').trim(); }).filter(Boolean)));
+    if (!names.length || names.some(function(value) { return value.length > 150; })) return { success: false, message: 'รายชื่อพนักงานไม่ถูกต้อง' };
     const ss = getDatabase();
     const curSheet = ss.getSheetByName('vj mc all');
+    // Only move people who already exist; upsert would otherwise try to create a new account.
+    const existing = {};
+    const rosterRows = curSheet.getDataRange().getValues();
+    const rosterHeaders = (rosterRows[0] || []).map(function(value) { return String(value).trim().toUpperCase(); });
+    const nameCol = rosterHeaders.indexOf('NAME') !== -1 ? rosterHeaders.indexOf('NAME') : 0;
+    const stgeCol = rosterHeaders.indexOf('STGE NAME') !== -1 ? rosterHeaders.indexOf('STGE NAME') : 1;
+    rosterRows.slice(1).forEach(function(row) {
+      const key = String(row[stgeCol] || row[nameCol] || '').trim().toLowerCase();
+      if (key) existing[key] = true;
+    });
+    const missing = names.filter(function(value) { return !existing[value.toLowerCase()]; });
+    if (missing.length) return { success: false, message: 'ไม่พบพนักงาน: ' + missing.slice(0, 5).join(', ') };
 
     let sourceSheet = null;
     try {
@@ -1976,8 +2058,8 @@ function updateMembersTeamBulk(stgeNameArray, newTeam, currentUser, clientIp) {
     } catch (e) {}
 
     let updatedCount = 0;
-    stgeNameArray.forEach(function(stge) {
-      const memberObj = { stgeName: stge, team: newTeam };
+    names.forEach(function(stge) {
+      const memberObj = { stgeName: stge, team: safeImportCellText_(team) };
       upsertMemberToSheet(curSheet, memberObj);
       if (sourceSheet) upsertMemberToSheet(sourceSheet, memberObj);
       updatedCount++;
@@ -1985,7 +2067,7 @@ function updateMembersTeamBulk(stgeNameArray, newTeam, currentUser, clientIp) {
 
     autoSyncTeamsFromSheet(currentUser);
 
-    logSystemAction_('Admin', authUser.name, 'BULK_UPDATE_TEAM', clientIp, 'ย้ายพนักงาน ' + updatedCount + ' คน เข้าทีม: ' + newTeam);
+    logSystemAction_('Admin', authUser.name, 'BULK_UPDATE_TEAM', clientIp, 'ย้ายพนักงาน ' + updatedCount + ' คน เข้าทีม: ' + team);
     return { success: true, message: 'ย้ายทีมสำเร็จ ' + updatedCount + ' คน' };
   } catch (e) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + e.toString() };
@@ -2064,30 +2146,66 @@ function saveAttendanceLogs(logsArray, adminInfo, clientIp, duplicateMode) {
       return [name, date, dept].map(function(value) { return String(value || '').trim().toLowerCase().replace(/\s+/g, ' '); }).join('|');
     };
     for (let i = 1; i < data.length; i++) {
-      existingMap[makeAttendanceKey(data[i][1], formatDateString(data[i][2]), data[i][deptColumn])] = i + 1;
+      // Sheets turns 'yyyy-MM-dd' text into a Date cell, so compare on the day part only.
+      existingMap[makeAttendanceKey(data[i][1], attendanceDateKey_(data[i][2]), data[i][deptColumn])] = i + 1;
     }
 
+    const thresholdCache = {};
+    const lateThresholdFor = function(dept) {
+      const teamKey = String(dept || 'DEFAULT').toUpperCase();
+      if (!(teamKey in thresholdCache)) thresholdCache[teamKey] = getTeamShiftConfig_(ss, dept || 'DEFAULT').lateThreshold || '08:45:00';
+      return thresholdCache[teamKey];
+    };
+    const width = Math.max(sheet.getLastColumn(), deptColumn + 1, 11);
+    const ipText = safeImportCellText_(clientIp || '-');
+    const newRows = [];
+    const updates = {};
     let insertedCount = 0, updatedCount = 0, skippedCount = 0;
     normalized.forEach(function(item) {
-      const shiftConfig = getTeamShiftConfig_(ss, item.dept || 'DEFAULT');
-      const threshold = shiftConfig.lateThreshold || '08:45:00';
+      const threshold = lateThresholdFor(item.dept);
       const workHours = calculateImportedWorkHours(item.timeIn, item.timeOut);
       const status = item.timeIn !== '-' && item.timeIn > threshold ? 'สาย' : 'ปกติ';
       const key = makeAttendanceKey(item.name, item.date, item.dept);
       const existingRow = existingMap[key];
-      if (existingRow) {
+      if (typeof existingRow === 'string') {
+        // Same person and day appears twice in this file: the later row wins only in overwrite mode.
         if (duplicateMode === 'overwrite') {
-          sheet.getRange(existingRow, 4, 1, 7).setValues([[item.timeIn, item.timeOut, workHours, status, safeImportCellText_(clientIp || '-'), importedBy, importedAt]]);
-          sheet.getRange(existingRow, deptColumn + 1).setValue(item.dept);
+          const pending = newRows[Number(existingRow.slice(4))];
+          [item.timeIn, item.timeOut, workHours, status].forEach(function(value, index) { pending[3 + index] = value; });
+          updatedCount++;
+        } else skippedCount++;
+      } else if (existingRow) {
+        if (duplicateMode === 'overwrite') {
+          updates[existingRow] = [item.timeIn, item.timeOut, workHours, status, ipText, importedBy, importedAt, item.dept];
           updatedCount++;
         } else skippedCount++;
       } else {
         const logId = 'ATT-' + Utilities.getUuid().substring(0, 8).toUpperCase();
-        sheet.appendRow([logId, item.name, item.date, item.timeIn, item.timeOut, workHours, status, safeImportCellText_(clientIp || '-'), importedBy, importedAt, item.dept]);
-        existingMap[key] = sheet.getLastRow();
+        const row = new Array(width).fill('');
+        [logId, item.name, item.date, item.timeIn, item.timeOut, workHours, status, ipText, importedBy, importedAt].forEach(function(value, index) { row[index] = value; });
+        row[deptColumn] = item.dept;
+        existingMap[key] = 'new:' + newRows.length;
+        newRows.push(row);
         insertedCount++;
       }
     });
+
+    // Write updates back in one pass over the affected block instead of one call per row.
+    const updateRows = Object.keys(updates).map(Number).sort(function(a, b) { return a - b; });
+    if (updateRows.length) {
+      const first = updateRows[0], last = updateRows[updateRows.length - 1];
+      const block = sheet.getRange(first, 1, last - first + 1, width).getValues();
+      updateRows.forEach(function(rowNumber) {
+        const values = updates[rowNumber];
+        const target = block[rowNumber - first];
+        for (let c = 0; c < 7; c++) target[3 + c] = values[c];
+        target[deptColumn] = values[7];
+      });
+      sheet.getRange(first, 1, block.length, width).setValues(block);
+    }
+    if (newRows.length) {
+      sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, width).setValues(newRows);
+    }
     const details = 'เพิ่มใหม่ ' + insertedCount + ' รายการ, อัปเดต ' + updatedCount + ' รายการ, ข้าม ' + skippedCount + ' รายการ';
     logSystemAction_('Admin', importedBy, 'IMPORT_ATTENDANCE', clientIp, details);
     return { success: true, message: 'นำเข้าสำเร็จ: ' + details };
@@ -2096,6 +2214,11 @@ function saveAttendanceLogs(logsArray, adminInfo, clientIp, duplicateMode) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function attendanceDateKey_(value) {
+  if (value instanceof Date) return Utilities.formatDate(value, 'Asia/Bangkok', 'yyyy-MM-dd');
+  return String(value == null ? '' : value).trim().slice(0, 10);
 }
 
 function calculateImportedWorkHours(timeIn, timeOut) {
@@ -2147,7 +2270,7 @@ function manageAdminUsers(action, userData, currentUserInfo, clientIp) {
         }
       }
 
-      sheet.appendRow([userData.username, String(userData.password), userData.name, userData.role || 'Admin', new Date(), userData.idTikTok || '']);
+      sheet.appendRow([userData.username, String(userData.password), safeImportCellText_(String(userData.name || '').slice(0, 150)), 'Admin', new Date(), safeImportCellText_(String(userData.idTikTok || '').slice(0, 100))]);
       logSystemAction_('Super Admin', authUser.name, 'CREATE_ADMIN', clientIp, 'เพิ่มแอดมิน: ' + userData.username);
       return { success: true, message: 'เพิ่มบัญชีแอดมินเรียบร้อยแล้ว' };
     }
@@ -2160,6 +2283,7 @@ function manageAdminUsers(action, userData, currentUserInfo, clientIp) {
       for (let i = 1; i < data.length; i++) {
         if (String(data[i][0]).trim().toLowerCase() === targetUsername.toLowerCase()) {
           sheet.getRange(i + 1, 2).setValue(String(userData.password));
+          if (String(data[i][0]).trim() !== authUser.username) revokeUserSessions_('Admin', String(data[i][0]).trim());
           logSystemAction_('Super Admin', authUser.name, 'RESET_ADMIN_PASSWORD', clientIp, 'รีเซ็ตรหัสผ่านบัญชี: ' + targetUsername);
           return { success: true, message: 'ตั้งรหัสผ่านใหม่ให้บัญชี ' + targetUsername + ' แล้ว' };
         }
@@ -2169,8 +2293,11 @@ function manageAdminUsers(action, userData, currentUserInfo, clientIp) {
 
     if (action === 'DELETE') {
       for (let i = 1; i < data.length; i++) {
-        if (String(data[i][0]) === String(userData.username)) {
+        if (String(data[i][0]) === String(userData && userData.username)) {
+          if (String(data[i][0]).trim() === authUser.username) return { success: false, message: 'ไม่สามารถลบบัญชีของตัวเองได้' };
+          if (String(data[i][3]).trim() === 'Super Admin') return { success: false, message: 'ไม่สามารถลบบัญชี Super Admin ได้' };
           sheet.deleteRow(i + 1);
+          revokeUserSessions_('Admin', String(data[i][0]).trim());
           logSystemAction_('Super Admin', authUser.name, 'DELETE_ADMIN', clientIp, 'ลบบัญชีแอดมิน: ' + userData.username);
           return { success: true, message: 'ลบบัญชีแอดมินเรียบร้อยแล้ว' };
         }
@@ -2243,6 +2370,7 @@ function deleteMember(stgeName, currentUser, clientIp, team, role) {
     const curSheet = ss.getSheetByName('vj mc all');
     const deleted = deleteMemberFromSheet(curSheet, stageName, team, role);
     if (!deleted) return { success: false, message: 'ไม่พบพนักงาน หรือมีชื่อซ้ำจนระบุทีม/ตำแหน่งไม่ได้ จึงยังไม่ลบข้อมูล' };
+    revokeUserSessions_('Employee', stageName);
 
     try {
       const sourceSs = SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID);
@@ -2291,18 +2419,26 @@ function manageAttendanceLogs(action, logData, currentUserInfo, clientIp) {
       return { success: false, message: 'สิทธิ์ไม่ถูกต้อง' };
     }
 
-    const ss = getDatabase();
-    const sheet = ss.getSheetByName('Attendance_Logs');
-    const data = sheet.getDataRange().getValues();
+    if (action !== 'DELETE') return { success: false, message: 'Action ไม่ถูกต้อง' };
+    const logId = String(logData && logData.logId || '').trim();
+    if (!logId) return { success: false, message: 'ไม่พบรายการ' };
 
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][0]) === String(logData.logId)) {
-        if (action === 'DELETE') {
-          sheet.deleteRow(i + 1);
-          logSystemAction_('Super Admin', authUser.name, 'DELETE_ATTENDANCE_LOG', clientIp, 'ลบรายการ LogID: ' + logData.logId);
+    // Lock so an import running at the same time cannot shift rows between the read and the delete.
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(30000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+    try {
+      const ss = getDatabase();
+      const sheet = ss.getSheetByName('Attendance_Logs');
+      const ids = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues() : [];
+      for (let i = 0; i < ids.length; i++) {
+        if (String(ids[i][0]) === logId) {
+          sheet.deleteRow(i + 2);
+          logSystemAction_('Super Admin', authUser.name, 'DELETE_ATTENDANCE_LOG', clientIp, 'ลบรายการ LogID: ' + logId);
           return { success: true, message: 'ลบรายการบันทึกเวลาเรียบร้อยแล้ว' };
         }
       }
+    } finally {
+      lock.releaseLock();
     }
     return { success: false, message: 'ไม่พบรายการ' };
   } catch (e) {
@@ -2320,8 +2456,13 @@ function getSystemLogs(currentUserInfo) {
 
     const ss = getDatabase();
     const sheet = ss.getSheetByName('System_Logs');
-    const data = sheet.getDataRange().getValues();
-    if (data.length <= 1) return { success: true, logs: [] };
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) return { success: true, logs: [] };
+    // System_Logs grows forever; send only the newest rows so the page keeps loading.
+    // Older entries remain searchable through getAdminAuditSearch.
+    const maxRows = 5000;
+    const firstRow = Math.max(2, lastRow - maxRows + 1);
+    const data = [[]].concat(sheet.getRange(firstRow, 1, lastRow - firstRow + 1, 7).getValues());
 
     const logs = [];
     for (let i = 1; i < data.length; i++) {
@@ -2336,7 +2477,7 @@ function getSystemLogs(currentUserInfo) {
       });
     }
 
-    return { success: true, logs: logs.reverse() };
+    return { success: true, logs: logs.reverse(), truncated: firstRow > 2, totalCount: lastRow - 1 };
   } catch (e) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + e.toString() };
   }
@@ -2481,6 +2622,8 @@ function setUserPassword(targetType, targetUsername, newPassword, currentUserInf
       const rowIndex = Number(targetRowIndex);
       if (!Number.isInteger(rowIndex) || rowIndex < 2 || rowIndex > adminRows.length || String(adminRows[rowIndex - 1][0] || '').trim().toLowerCase() !== username.toLowerCase()) return { success: false, message: 'บัญชีเปลี่ยนแปลงแล้ว กรุณาค้นหาใหม่' };
       adminSheet.getRange(rowIndex, 2).setValue(password);
+      const targetAdmin = String(adminRows[rowIndex - 1][0] || '').trim();
+      if (targetAdmin !== authUser.username) revokeUserSessions_('Admin', targetAdmin);
       logSystemAction_('Super Admin', authUser.username, 'SET_ADMIN_PASSWORD', clientIp, 'ตั้งรหัสผ่านบัญชี: ' + username);
       return { success: true, message: 'ตั้งรหัสผ่านบัญชีแอดมินเรียบร้อยแล้ว' };
     }
@@ -2498,6 +2641,7 @@ function setUserPassword(targetType, targetUsername, newPassword, currentUserInf
     const role = String(row[idx.role] || 'Employee');
     if (stageName !== username || team !== String(targetTeam || '') || role !== String(targetRole || 'Employee')) return { success: false, message: 'ข้อมูลพนักงานเปลี่ยนแปลงแล้ว กรุณาค้นหาใหม่' };
     employeeSheet.getRange(rowIndex, idx.password + 1).setValue(password);
+    revokeUserSessions_('Employee', stageName);
 
     // Sync the source roster only when there is exactly one matching identity.
     try {

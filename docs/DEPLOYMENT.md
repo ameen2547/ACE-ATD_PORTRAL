@@ -23,7 +23,16 @@
 
 ### อัปเดตเวอร์ชัน
 
-บันทึก source ใน Apps Script แล้วสร้าง deployment version ใหม่ หรือแก้ไข deployment ที่ใช้งานอยู่ ตรวจ URL `/exec` และทดสอบบนมือถือ/เดสก์ท็อปอีกครั้ง
+ทำทุกครั้งที่มีการ merge โค้ดใหม่เข้า `main` บน GitHub
+
+1. บน GitHub เปิดไฟล์ `Code.gs` แล้วกดปุ่ม **Copy raw file** (ไอคอนคัดลอกมุมขวาบนของไฟล์)
+2. ใน Apps Script Editor เปิดไฟล์ `Code.gs` กด `Ctrl+A` (Mac: `Cmd+A`) แล้ววางทับทั้งหมด จากนั้นกด **Save** (`Ctrl+S`)
+3. ทำซ้ำข้อ 1–2 กับ `Index.html` (ชื่อไฟล์ใน Editor คือ `Index`) และถ้า `appsscript.json` เปลี่ยน ให้เปิด **Project Settings → Show "appsscript.json" manifest file in editor** แล้ววางทับเช่นกัน
+4. ตรวจว่าไม่มีไฟล์ไหนขึ้นจุดแดงหรือ error ตอนบันทึก
+5. ไปที่ **Deploy → Manage deployments** กดไอคอนดินสอของ Web app ที่ใช้อยู่ เลือก **Version: New version** ใส่คำอธิบายสั้นๆ แล้วกด **Deploy** วิธีนี้ URL `/exec` เดิมจะใช้โค้ดใหม่ทันทีโดยไม่ต้องแจก URL ใหม่ (อย่าเลือก **New deployment** เพราะจะได้ URL ใหม่)
+6. เปิด URL `/exec` ใหม่ (หรือกด refresh) แล้วทดสอบล็อกอินแอดมิน/พนักงานบนเดสก์ท็อปและมือถือ
+
+> ถ้าโค้ดใหม่มีปัญหา กลับไปที่ **Manage deployments** แก้ Version ให้เป็นเวอร์ชันก่อนหน้าแล้วกด **Deploy** เพื่อย้อนกลับได้ทันที
 
 ## English
 
@@ -48,5 +57,14 @@
 
 ### Updating the deployment
 
-Save the source in Apps Script and create a new deployment version or update the active deployment. Verify the `/exec` URL and test on desktop and mobile.
+Do this each time new code is merged into `main` on GitHub.
+
+1. On GitHub, open `Code.gs` and click **Copy raw file** (the copy icon at the top right of the file).
+2. In the Apps Script editor, open `Code.gs`, press `Ctrl+A` (Mac: `Cmd+A`), paste over everything, and **Save** (`Ctrl+S`).
+3. Repeat steps 1–2 for `Index.html` (shown as `Index` in the editor). If `appsscript.json` changed, enable **Project Settings → Show "appsscript.json" manifest file in editor** and paste over it too.
+4. Check that no file shows an error when saving.
+5. Open **Deploy → Manage deployments**, click the pencil icon on the active web app, choose **Version: New version**, add a short description, and click **Deploy**. The existing `/exec` URL now serves the new code. (Do not choose **New deployment**, which creates a new URL.)
+6. Reload the `/exec` URL and test admin and employee login on desktop and mobile.
+
+> To roll back, open **Manage deployments**, set the version back to the previous one, and click **Deploy**.
 
