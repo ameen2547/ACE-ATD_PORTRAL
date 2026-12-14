@@ -107,3 +107,18 @@ Do this each time new code is merged into `main` on GitHub.
 
 - Super Admin > "สำรองข้อมูล & แจ้งเตือน" > "ย้ายข้อมูลเก่าไปเก็บ" moves attendance rows older than N months to the `Attendance_Archive` sheet, after a full backup.
 - Reports, yearly charts and the absence report still read the archive for archived periods; scanner rows for archived days are not imported again.
+
+## System status & updates (v1.5.0+)
+
+Super Admin > **สถานะระบบ & อัปเดต** checks every part of the system (database, Drive permission, cache, roster sync and its triggers, scanner imports, backups, e-mail, triggers, Script Properties, admin accounts) and shows the update status.
+
+Releasing a new version:
+
+1. Raise `APP_VERSION` / `APP_RELEASE_DATE` and add a line to `APP_CHANGELOG_` in `Code.gs`.
+2. Set `CLIENT_APP_VERSION` in `Index.html` to the same number (the page flags a mismatch when only one file was pasted).
+3. Update `version.json` on `main`; deployed copies compare themselves with it.
+4. Deploy > Manage deployments > edit > **New version**. Pages already open show a "รีโหลด" banner within a minute.
+
+Checking for the latest release from GitHub needs the scope `https://www.googleapis.com/auth/script.external_request` in `appsscript.json` (the live project has an explicit `oauthScopes` list). Without it everything else works and the page explains how to add it. `UPDATE_CHECK_URL` (Script Property) can point to another `version.json`.
+
+The "ติดตั้งซิงค์อัตโนมัติ" button reinstalls the roster sync triggers with the public, guarded handlers `rosterSourceEditTrigger` and `rosterScheduledSyncTrigger`, replacing the older `sourceRosterChanged_` / `scheduledSourceRosterSync_` triggers.

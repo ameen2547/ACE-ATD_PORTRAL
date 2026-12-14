@@ -822,6 +822,31 @@
     .lx-loading-bar::before { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--lx-brand-grad); animation: lxSlide 1.1s ease-in-out infinite; }
     @keyframes lxSlide { from { left: -35%; } to { left: 100%; } }
     @media (prefers-reduced-motion: reduce) { .lx-loading-bar::before { animation: none; left: 0; width: 100%; opacity: .5; } }
+
+    /* System status page + update banner */
+    .sys-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; margin-top: .45rem; background: #b9b7c4; }
+    .sys-dot.ok { background: #3f9b62; } .sys-dot.warn { background: #d08a1c; } .sys-dot.error { background: #c2412f; } .sys-dot.off { background: #b9b7c4; }
+    .sys-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .65rem; border-radius: 999px; font-size: .78rem; font-weight: 600; border: 1px solid var(--lx-line, #e4e3ec); background: var(--lx-surface, #fff); }
+    .sys-pill.ok { color: #2f7a4b; border-color: #cfe6d7; background: #f1f8f3; } .sys-pill.warn { color: #9a6410; border-color: #f0dcb8; background: #fdf7ec; }
+    .sys-pill.error { color: #a3362a; border-color: #efcdc8; background: #fcf1ef; } .sys-pill.off { color: var(--lx-muted, #686676); }
+    .sys-hero { border-left: 3px solid transparent; border-image: var(--lx-brand-grad) 1; }
+    .sys-check { display: flex; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--lx-line-soft, #efeef4); }
+    .sys-check:last-child { border-bottom: 0; }
+    .sys-check .sys-label { font-weight: 600; font-size: .9rem; }
+    .sys-check .sys-detail { font-size: .82rem; color: var(--lx-muted, #686676); word-break: break-word; }
+    .sys-check .sys-hint { font-size: .8rem; color: #9a6410; margin-top: .15rem; }
+    .sys-check .sys-meta { font-size: .75rem; color: var(--lx-muted, #686676); white-space: nowrap; text-align: right; }
+    .sys-stat { font-size: 1.6rem; font-weight: 600; line-height: 1.1; }
+    .sys-version-chip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; padding: .1rem .45rem; border-radius: 6px; background: var(--lx-accent-soft, #f1edfb); color: var(--lx-accent, #7254cc); }
+    .sys-timeline { list-style: none; padding-left: 0; margin: 0; }
+    .sys-timeline li { position: relative; padding: 0 0 .7rem 1.1rem; font-size: .85rem; }
+    .sys-timeline li::before { content: ''; position: absolute; left: 0; top: .45rem; width: 7px; height: 7px; border-radius: 50%; background: var(--lx-line, #e4e3ec); }
+    .sys-timeline li.current::before { background: var(--lx-accent, #7254cc); }
+    #appUpdateBanner { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 2100; max-width: calc(100vw - 2rem); display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem .6rem 1rem; border-radius: 12px; background: var(--lx-ink, #0f0e17); color: #fff; box-shadow: 0 10px 30px rgba(15, 14, 23, .25); font-size: .88rem; }
+    #appUpdateBanner .btn { white-space: nowrap; }
+    body.mobile-nav-visible #appUpdateBanner { bottom: 5rem; }
+    @media (max-width: 576px) { #appUpdateBanner { left: .75rem; right: .75rem; transform: none; max-width: none; } }
+    .sidebar-app-version { font-size: .72rem; color: var(--lx-muted, #686676); padding: .25rem 1.25rem 1rem; }
   </style>
 </head>
 <body>
@@ -913,6 +938,9 @@
         <a class="nav-link" data-tab="super-automation">
           <i class="fa-solid fa-cloud-arrow-up"></i> <span>สำรองข้อมูล &amp; แจ้งเตือน</span>
         </a>
+        <a class="nav-link" data-tab="super-status">
+          <i class="fa-solid fa-heart-pulse"></i> <span>สถานะระบบ &amp; อัปเดต</span> <span class="badge bg-danger ms-1 d-none" id="navStatusBadge">!</span>
+        </a>
       </div>
       <a class="nav-link" data-tab="account-sessions">
         <i class="fa-solid fa-laptop-code"></i> <span>จัดการบัญชี &amp; อุปกรณ์</span>
@@ -926,6 +954,7 @@
       <a class="nav-link text-danger mt-4" id="btnConfirmLogout">
         <i class="fa-solid fa-right-from-bracket"></i> <span data-i18n="navLogout">ออกจากระบบ</span>
       </a>
+      <div class="sidebar-app-version" id="sidebarAppVersion"></div>
     </div>
   </aside>
 
@@ -1872,6 +1901,59 @@
 
       <!-- 9. SUPER ADMIN: SYSTEM LOGS -->
       <!-- SUPER ADMIN: BACKUP & NOTIFICATIONS -->
+      <section id="view-super-status" class="d-none">
+        <div class="card card-custom p-3 p-md-4 mb-4 sys-hero">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+              <div class="small text-muted mb-1">สถานะระบบโดยรวม</div>
+              <h4 class="fw-bold mb-1" id="sysOverallText">-</h4>
+              <div class="small text-muted" id="sysCheckedAt">ยังไม่ได้ตรวจ</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-success fw-bold d-none" id="btnSysFixAll"><i class="fa-solid fa-wand-magic-sparkles me-1"></i><span>แก้ไขอัตโนมัติ</span></button>
+              <button type="button" class="btn btn-primary" id="btnSysRefresh"><i class="fa-solid fa-rotate me-1"></i>ตรวจสถานะอีกครั้ง</button>
+              <button type="button" class="btn btn-outline-secondary" id="btnSysCheckUpdate"><i class="fa-solid fa-cloud-arrow-down me-1"></i>ตรวจหาอัปเดต</button>
+              <button type="button" class="btn btn-outline-secondary" id="btnSysCopy"><i class="fa-regular fa-copy me-1"></i>คัดลอกรายงาน</button>
+            </div>
+          </div>
+          <div class="row g-3 mt-2">
+            <div class="col-6 col-md-3"><div class="small text-muted">ปกติ</div><div class="sys-stat" style="color:#2f7a4b" id="sysCountOk">-</div></div>
+            <div class="col-6 col-md-3"><div class="small text-muted">ควรตรวจ</div><div class="sys-stat" style="color:#9a6410" id="sysCountWarn">-</div></div>
+            <div class="col-6 col-md-3"><div class="small text-muted">ผิดพลาด</div><div class="sys-stat" style="color:#a3362a" id="sysCountError">-</div></div>
+            <div class="col-6 col-md-3"><div class="small text-muted">ปิดอยู่ / ยังไม่ใช้</div><div class="sys-stat text-muted" id="sysCountOff">-</div></div>
+          </div>
+        </div>
+        <div class="row g-4">
+          <div class="col-12 col-xl-7">
+            <div class="card card-custom p-3 p-md-4 mb-4">
+              <h5 class="fw-bold mb-2"><i class="fa-solid fa-heart-pulse text-primary me-2"></i>ตรวจสุขภาพแต่ละส่วน</h5>
+              <div id="sysChecks"><div class="text-muted small py-3">กำลังโหลด...</div></div>
+            </div>
+          </div>
+          <div class="col-12 col-xl-5">
+            <div class="card card-custom p-3 p-md-4 mb-4">
+              <h5 class="fw-bold mb-3"><i class="fa-solid fa-code-branch text-primary me-2"></i>สถานะการอัปเดต</h5>
+              <ul class="list-group list-group-flush small mb-3">
+                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">เวอร์ชันที่ใช้งาน</span><span id="sysServerVersion">-</span></li>
+                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">หน้าเว็บ (Index.html)</span><span id="sysClientVersion">-</span></li>
+                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">อัปเดตเข้าระบบเมื่อ</span><strong id="sysDeployedAt">-</strong></li>
+                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">เวอร์ชันล่าสุด</span><span id="sysLatest" class="text-end">-</span></li>
+              </ul>
+              <div class="alert alert-warning small d-none" id="sysUpdateHelp"></div>
+              <div class="small fw-bold mb-2">ประวัติการอัปเดตในระบบนี้</div>
+              <ul class="sys-timeline mb-3" id="sysHistory"></ul>
+              <div class="small fw-bold mb-2">มีอะไรใหม่ในแต่ละเวอร์ชัน</div>
+              <ul class="sys-timeline" id="sysChangelog"></ul>
+            </div>
+            <div class="card card-custom p-3 p-md-4 mb-4">
+              <h5 class="fw-bold mb-1"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>ข้อมูลอัปเดตล่าสุดแต่ละส่วน</h5>
+              <p class="small text-muted mb-2">ดูจากประวัติการใช้งาน 3,000 รายการล่าสุด และงานอัตโนมัติ</p>
+              <div id="sysAreas"><div class="text-muted small py-3">กำลังโหลด...</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="view-super-automation" class="d-none">
         <div class="row g-4">
           <div class="col-12 col-xl-5">
@@ -2123,7 +2205,7 @@
         <div class="modal-body">
           <div class="text-warning mb-3"><i class="fa-solid fa-circle-question fa-3x"></i></div>
           <h5 id="confirmModalTitle" class="fw-bold mb-2">ยืนยันทำรายการ</h5>
-          <p id="confirmModalBody" class="text-secondary mb-4"></p>
+          <p id="confirmModalBody" class="text-secondary mb-4" style="white-space: pre-line;"></p>
           <div class="d-flex justify-content-center gap-2">
             <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">ยกเลิก</button>
             <button type="button" class="btn btn-primary px-4 fw-bold" id="btnConfirmModalAction">ตกลง</button>
@@ -2443,7 +2525,7 @@
           getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1,
           getTimeCorrections: 1, getMyTimeCorrections: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
         };
-        const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1 };
+        const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1 };
         const store = {};
         const inflight = {};
         const methodNames = [];
@@ -3120,6 +3202,7 @@
           window.serverClockBaseClient = Date.now();
           $('#serverClockBadge').attr('title', 'เชื่อมต่อเวลาเซิร์ฟเวอร์แล้ว · ' + (result.timeZone || 'Asia/Bangkok'));
           renderServerClock_();
+          if (result.appVersion) showAppUpdateBanner_(String(result.appVersion));
         })
         .withFailureHandler(function() {
           if (!window.serverClockBaseEpoch) $('#serverClockTime').text('เชื่อมต่อเวลาไม่ได้');
@@ -5945,11 +6028,14 @@ function handleAddMemberToTeam(e) {
       } else if (tabName === 'super-automation') {
         showView('view-super-automation');
         loadAutomationStatus();
+      } else if (tabName === 'super-status') {
+        showView('view-super-status');
+        loadSystemStatus(false);
       }
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-admin-workdays, #view-account-sessions').addClass('d-none');
+      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -7772,6 +7858,150 @@ function handleSavePositions() {
       $('#btnLoadCorrections').on('click', loadAdminCorrections);
       $('#corrFilterStatus').on('change', loadAdminCorrections);
       $('#leaveFilterTeam, #leaveFilterMonth').on('change', loadAdminCorrections);
+    });
+
+    /* ---------- App version + System status ---------- */
+    const CLIENT_APP_VERSION = '1.5.0';
+    let lastSystemStatus = null;
+
+    function showAppUpdateBanner_(serverVersion) {
+      if (!serverVersion || serverVersion === CLIENT_APP_VERSION || window.appUpdateBannerDismissed === serverVersion) return;
+      if (document.getElementById('appUpdateBanner')) return;
+      const banner = $('\x3Cdiv id="appUpdateBanner" role="status">\x3C/div>');
+      banner.append($('\x3Cspan>').text('ระบบอัปเดตเป็นเวอร์ชัน ' + serverVersion + ' แล้ว รีโหลดหน้าเพื่อใช้เวอร์ชันใหม่'));
+      banner.append($('\x3Cbutton type="button" class="btn btn-sm btn-light fw-bold">').text('รีโหลด').on('click', function() { window.top.location.reload(); }));
+      banner.append($('\x3Cbutton type="button" class="btn btn-sm btn-link text-white-50 p-0" aria-label="ปิด">').html('\x3Ci class="fa-solid fa-xmark">\x3C/i>').on('click', function() { window.appUpdateBannerDismissed = serverVersion; banner.remove(); }));
+      $('body').append(banner);
+    }
+
+    const SYS_STATUS_TEXT = { ok: 'ปกติ', warn: 'ควรตรวจ', error: 'ผิดพลาด', off: 'ปิดอยู่' };
+    const SYS_GROUP_TEXT = { core: 'ระบบหลัก', sync: 'ซิงค์ & นำเข้าข้อมูล', auto: 'งานอัตโนมัติ', config: 'การตั้งค่า', update: 'การอัปเดต' };
+    const SYS_ACTION_TEXT = { 'super-automation': 'ไปหน้าสำรองข้อมูล & แจ้งเตือน', 'admin-upload': 'ไปหน้านำเข้าไฟล์สแกน' };
+    const SYS_FIX_TEXT = { 'install-roster-triggers': 'ติดตั้งซิงค์อัตโนมัติให้', 'sync-roster': 'ซิงค์ให้ตอนนี้', 'install-automation': 'ตั้งเวลาให้', 'backup-now': 'สำรองให้ตอนนี้' };
+
+    function sysPill(status) {
+      return '\x3Cspan class="sys-pill ' + escapeHtml(status) + '">\x3Cspan class="sys-dot ' + escapeHtml(status) + '" style="margin:0">\x3C/span>' + escapeHtml(SYS_STATUS_TEXT[status] || status) + '\x3C/span>';
+    }
+
+    function loadSystemStatus(force) {
+      $('#btnSysRefresh, #btnSysCheckUpdate').prop('disabled', true);
+      callServer('getSystemStatus', [currentUser, CLIENT_APP_VERSION, { force: !!force }], function(res) {
+        $('#btnSysRefresh, #btnSysCheckUpdate').prop('disabled', false);
+        if (!res || !res.success) { showModalAlert('โหลดสถานะไม่สำเร็จ', (res && res.message) || '', 'error'); return; }
+        lastSystemStatus = res;
+        renderSystemStatus(res);
+      }, force ? 'กำลังตรวจหาอัปเดต...' : 'กำลังตรวจสถานะระบบ...');
+    }
+
+    function renderSystemStatus(res) {
+      const overallText = { ok: 'ทุกระบบทำงานปกติ', warn: 'ระบบใช้งานได้ แต่มีบางส่วนควรตรวจ', error: 'มีบางส่วนทำงานผิดพลาด' };
+      $('#sysOverallText').html(sysPill(res.overall) + ' \x3Cspan class="ms-1">' + escapeHtml(overallText[res.overall] || '') + '\x3C/span>');
+      $('#sysCheckedAt').text('ตรวจเมื่อ ' + res.checkedAt + ' · ใช้เวลา ' + (res.elapsedMs / 1000).toFixed(1) + ' วินาที');
+      $('#sysCountOk').text(res.summary.ok || 0);
+      $('#sysCountWarn').text(res.summary.warn || 0);
+      $('#sysCountError').text(res.summary.error || 0);
+      $('#sysCountOff').text(res.summary.off || 0);
+      $('#navStatusBadge').toggleClass('d-none', res.overall !== 'error');
+
+      let html = '';
+      let group = '';
+      res.checks.forEach(function(c) {
+        if (c.group !== group) {
+          group = c.group;
+          html += '\x3Cdiv class="small text-uppercase text-muted fw-bold mt-3 mb-1" style="letter-spacing:.04em">' + escapeHtml(SYS_GROUP_TEXT[group] || group) + '\x3C/div>';
+        }
+        html += '\x3Cdiv class="sys-check">\x3Cspan class="sys-dot ' + escapeHtml(c.status) + '">\x3C/span>\x3Cdiv class="flex-grow-1">' +
+          '\x3Cdiv class="sys-label">' + escapeHtml(c.label) + '\x3C/div>' +
+          (c.detail ? '\x3Cdiv class="sys-detail">' + escapeHtml(c.detail) + '\x3C/div>' : '') +
+          (c.hint ? '\x3Cdiv class="sys-hint">\x3Ci class="fa-solid fa-circle-info me-1">\x3C/i>' + escapeHtml(c.hint) + '\x3C/div>' : '') +
+          (c.fix && SYS_FIX_TEXT[c.fix]
+            ? '\x3Cbutton type="button" class="btn btn-sm btn-success mt-2 btn-sys-fix" data-fix="' + escapeHtml(c.fix) + '">\x3Ci class="fa-solid fa-wand-magic-sparkles me-1">\x3C/i>' + escapeHtml(SYS_FIX_TEXT[c.fix]) + '\x3C/button>'
+            : (c.status === 'warn' || c.status === 'error'
+              ? '\x3Cdiv class="small mt-1">\x3Cspan class="text-muted">\x3Ci class="fa-solid fa-user-gear me-1">\x3C/i>ต้องแก้เอง\x3C/span>' + (c.action && SYS_ACTION_TEXT[c.action] ? ' · \x3Ca href="javascript:void(0)" class="btn-sys-action" data-action="' + escapeHtml(c.action) + '">' + escapeHtml(SYS_ACTION_TEXT[c.action]) + '\x3C/a>' : '') + '\x3C/div>'
+              : (c.action && SYS_ACTION_TEXT[c.action] ? '\x3Cdiv class="small mt-1">\x3Ca href="javascript:void(0)" class="btn-sys-action" data-action="' + escapeHtml(c.action) + '">' + escapeHtml(SYS_ACTION_TEXT[c.action]) + '\x3C/a>\x3C/div>' : ''))) +
+          '\x3C/div>\x3Cdiv class="sys-meta">' + escapeHtml(SYS_STATUS_TEXT[c.status] || '') + (c.ago ? '\x3Cbr>' + escapeHtml(c.ago) : '') + '\x3C/div>\x3C/div>';
+      });
+      $('#sysChecks').html(html);
+      const fixes = systemFixKeys(res);
+      $('#btnSysFixAll').toggleClass('d-none', !fixes.length).find('span').text('แก้ไขอัตโนมัติ (' + fixes.length + ' รายการ)');
+
+      const u = res.update;
+      $('#sysServerVersion').html('\x3Cspan class="sys-version-chip">v' + escapeHtml(u.serverVersion) + '\x3C/span> \x3Cspan class="text-muted">' + escapeHtml(u.releaseDate) + '\x3C/span>');
+      $('#sysClientVersion').html(u.filesMatch ? '\x3Cspan class="sys-version-chip">v' + escapeHtml(CLIENT_APP_VERSION) + '\x3C/span> ' + sysPill('ok') : '\x3Cspan class="sys-version-chip">v' + escapeHtml(CLIENT_APP_VERSION) + '\x3C/span> ' + sysPill('error'));
+      $('#sysDeployedAt').text(u.deployedAt || '-');
+      let latestHtml = '-';
+      let help = '';
+      if (u.latest && u.latest.ok) {
+        latestHtml = '\x3Cspan class="sys-version-chip">v' + escapeHtml(u.latest.version) + '\x3C/span> ' + sysPill(u.behind ? 'warn' : 'ok');
+        if (u.behind) help = '\x3Cstrong>มีเวอร์ชันใหม่ v' + escapeHtml(u.latest.version) + '\x3C/strong>' + (u.latest.notes && u.latest.notes.length ? '\x3Cul class="mb-1 mt-1 ps-3">' + u.latest.notes.map(function(n) { return '\x3Cli>' + escapeHtml(n) + '\x3C/li>'; }).join('') + '\x3C/ul>' : '') + 'คัดลอก Code.gs และ Index.html ชุดใหม่ไปวางทับใน Apps Script editor แล้ว Deploy เป็น New version';
+      } else if (u.latest) {
+        latestHtml = '\x3Cspan class="text-muted">ตรวจไม่ได้\x3C/span>';
+        if (u.latest.needsScope) help = escapeHtml(u.latest.message);
+      }
+      if (!u.filesMatch) help = '\x3Cstrong>ไฟล์ 2 ไฟล์คนละเวอร์ชัน\x3C/strong> Code.gs = v' + escapeHtml(u.serverVersion) + ' แต่หน้าเว็บนี้ = v' + escapeHtml(CLIENT_APP_VERSION) + ' กรุณาวางไฟล์ให้ครบทั้ง 2 ไฟล์แล้ว Deploy ใหม่' + (help ? '\x3Chr class="my-2">' + help : '');
+      $('#sysLatest').html(latestHtml);
+      $('#sysUpdateHelp').html(help).toggleClass('d-none', !help);
+
+      $('#sysHistory').html((u.history || []).length ? u.history.map(function(h, i) {
+        return '\x3Cli class="' + (i === 0 ? 'current' : '') + '">\x3Cspan class="sys-version-chip">v' + escapeHtml(h.version) + '\x3C/span> \x3Cspan class="text-muted">เริ่มใช้ ' + escapeHtml(h.at) + (h.from ? ' (จาก v' + escapeHtml(h.from) + ')' : '') + '\x3C/span>\x3C/li>';
+      }).join('') : '\x3Cli class="text-muted">เริ่มบันทึกตั้งแต่เวอร์ชันนี้\x3C/li>');
+      $('#sysChangelog').html((u.changelog || []).map(function(c) {
+        return '\x3Cli class="' + (c.version === u.serverVersion ? 'current' : '') + '">\x3Cspan class="sys-version-chip">v' + escapeHtml(c.version) + '\x3C/span> \x3Cspan class="text-muted">' + escapeHtml(c.date) + '\x3C/span>\x3Cdiv>' + escapeHtml(c.title) + '\x3C/div>\x3C/li>';
+      }).join(''));
+
+      $('#sysAreas').html((res.areas || []).map(function(a) {
+        return '\x3Cdiv class="sys-check">\x3Cspan class="sys-dot ' + (a.at ? 'ok' : 'off') + '">\x3C/span>\x3Cdiv class="flex-grow-1">\x3Cdiv class="sys-label">' + escapeHtml(a.label) + '\x3C/div>' +
+          '\x3Cdiv class="sys-detail">' + (a.at ? escapeHtml(a.at) + (a.by ? ' · ' + escapeHtml(a.by) : '') + (a.details ? '\x3Cbr>' + escapeHtml(a.details) : '') : 'ยังไม่มีการเปลี่ยนแปลงในช่วงนี้') + '\x3C/div>\x3C/div>' +
+          '\x3Cdiv class="sys-meta">' + escapeHtml(a.ago || '') + '\x3C/div>\x3C/div>';
+      }).join(''));
+    }
+
+    function systemStatusReportText() {
+      const res = lastSystemStatus;
+      if (!res) return '';
+      const lines = ['ACE Work Attendance - รายงานสถานะระบบ', 'ตรวจเมื่อ ' + res.checkedAt, 'เวอร์ชัน Code.gs v' + res.update.serverVersion + ' / Index.html v' + CLIENT_APP_VERSION + (res.update.deployedAt ? ' (อัปเดตเมื่อ ' + res.update.deployedAt + ')' : ''), ''];
+      res.checks.forEach(function(c) { lines.push('[' + (SYS_STATUS_TEXT[c.status] || c.status) + '] ' + c.label + (c.detail ? ': ' + c.detail : '') + (c.at ? ' (' + c.at + ')' : '')); });
+      lines.push('', 'ข้อมูลอัปเดตล่าสุด');
+      (res.areas || []).forEach(function(a) { lines.push('- ' + a.label + ': ' + (a.at || '-') + (a.by ? ' โดย ' + a.by : '')); });
+      return lines.join('\n');
+    }
+
+    function systemFixKeys(res) {
+      const keys = [];
+      ((res && res.checks) || []).forEach(function(c) { if (c.fix && keys.indexOf(c.fix) < 0) keys.push(c.fix); });
+      return keys;
+    }
+
+    function runSystemAction(action) {
+      if (action === 'super-automation' || action === 'admin-upload') $('#sidebar .nav-link[data-tab="' + action + '"]').first().trigger('click');
+    }
+
+    function runSystemFixes(keys) {
+      if (!keys.length) return;
+      callServer('fixSystemIssues', [currentUser, keys, clientIp], function(res) {
+        if (!res || !res.results) { showModalAlert('แก้ไขไม่สำเร็จ', (res && res.message) || '', 'error'); loadSystemStatus(false); return; }
+        const lines = res.results.map(function(r) { return (r.success ? '✓ ' : '✗ ') + r.label + (r.message ? ': ' + r.message : ''); });
+        showModalAlert(res.success ? 'แก้ไขเรียบร้อย' : res.message, lines.join('\n'), res.success ? 'success' : 'warning');
+        loadSystemStatus(false);
+      }, 'กำลังแก้ไขให้อัตโนมัติ (อาจใช้เวลาสักครู่)...');
+    }
+
+    $(document).ready(function() {
+      $('#sidebarAppVersion').text('เวอร์ชัน ' + CLIENT_APP_VERSION);
+      $('#btnSysRefresh').on('click', function() { loadSystemStatus(false); });
+      $('#btnSysCheckUpdate').on('click', function() { loadSystemStatus(true); });
+      $('#btnSysCopy').on('click', function() {
+        const text = systemStatusReportText();
+        if (!text) { showModalAlert('ยังไม่มีข้อมูล', 'กดตรวจสถานะก่อน', 'warning'); return; }
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(function() { $('#btnSysCopy').html('\x3Ci class="fa-solid fa-check me-1">\x3C/i>คัดลอกแล้ว'); window.setTimeout(function() { $('#btnSysCopy').html('\x3Ci class="fa-regular fa-copy me-1">\x3C/i>คัดลอกรายงาน'); }, 2000); });
+      });
+      $(document).on('click', '.btn-sys-action', function() { runSystemAction(String($(this).data('action'))); });
+      $(document).on('click', '.btn-sys-fix', function() { runSystemFixes([String($(this).data('fix'))]); });
+      $('#btnSysFixAll').on('click', function() {
+        const keys = systemFixKeys(lastSystemStatus);
+        const labels = keys.map(function(k) { return '• ' + (SYS_FIX_TEXT[k] || k); }).join('\n');
+        showModalConfirm('ให้ระบบแก้ไข ' + keys.length + ' รายการ?', labels + '\n\nรายการที่ต้องแก้เองจะไม่ถูกแตะต้อง', function() { runSystemFixes(keys); });
+      });
     });
 
     /* ---------- Super Admin: backups & notifications ---------- */
