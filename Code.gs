@@ -22,9 +22,14 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 const APP_RELEASE_DATE = '2026-12-14';
 const APP_CHANGELOG_ = [
+  { version: '1.7.1', date: '2026-12-14', title: 'ปรับทุกหน้าจอให้ใช้บนมือถือได้ดีขึ้น และแก้จุดเล็กๆ ในรายงาน',
+    notes: ['ตารางทุกหน้าบนมือถือเป็นการ์ดกระชับ 2 คอลัมน์ ไม่ล้นจอ (รายงานเวลา, นำเข้าไฟล์สแกน, ทะเบียนพนักงาน ฯลฯ)',
+      'หน้าอุปกรณ์ที่เข้าสู่ระบบบนมือถือแสดงหัวข้อตรงกับข้อมูล',
+      'รายงานแสดงวันที่โดยไม่มี 00:00:00 และกราฟสรุปตามทีมแสดงข้อมูลทันที',
+      'ตรวจแล้ว: การนำเข้าไฟล์สแกนนิ้ว .xlsx / .xls / .csv ทำงานเหมือนเดิม'] },
   { version: '1.7.0', date: '2026-12-14', title: 'ระบบอัปเดตอัตโนมัติบนเว็บและแอป พร้อมโลโก้ใหม่',
     notes: ['เว็บและแอปบนมือถือตรวจหาเวอร์ชันใหม่เอง กดอัปเดตครั้งเดียวโดยไม่ต้องเข้าสู่ระบบใหม่',
       'หน้าเข้าสู่ระบบอัปเดตเป็นเวอร์ชันใหม่ให้เองทันที และแสดง "มีอะไรใหม่" หลังอัปเดต',
@@ -1377,7 +1382,7 @@ function getAllAttendanceLogsUncached_(filterOptions) {
     const logs = [];
 
     for (let i = 1; i < data.length; i++) {
-      const dateStr = formatDateString(data[i][2]);
+      const dateStr = formatLogDate_(data[i][2]);
       const empName = String(data[i][1]).trim();
       // Attendance log team is the source of truth when names collide across teams.
       const loggedTeam = data[i].length > 10 ? String(data[i][10] || '').trim() : '';
@@ -1442,7 +1447,7 @@ function getComprehensiveSummariesUncached_(filterOptions) {
     const individualMap = {};
 
     for (let i = 1; i < logData.length; i++) {
-      const dateStr = formatDateString(logData[i][2]);
+      const dateStr = formatLogDate_(logData[i][2]);
       if (!dateStr || dateStr === '-') continue;
 
       const dateParts = dateStr.split('-');
@@ -1569,7 +1574,7 @@ function getHistoricalAnalyticsDataUncached_(targetYear, targetTeam) {
     let totalHoursSum = 0;
 
     for (let i = 1; i < logData.length; i++) {
-      const dateStr = formatDateString(logData[i][2]);
+      const dateStr = formatLogDate_(logData[i][2]);
       if (!dateStr || dateStr === '-') continue;
 
       const dateParts = dateStr.split('-');
@@ -1970,7 +1975,7 @@ function getEmployeeAttendanceUncached_(empName, stgeName, targetMonth, team) {
     const logs = [];
     for (let i = 1; i < data.length; i++) {
       const recName = String(data[i][1]).trim();
-      const recDate = formatDateString(data[i][2]);
+      const recDate = formatLogDate_(data[i][2]);
 
       // Logs record the team (Dept); skip same-named people from other teams.
       const recTeam = String(data[i][10] == null ? '' : data[i][10]).trim().toLowerCase();
@@ -3134,6 +3139,12 @@ function formatDateString(val) {
     return Utilities.formatDate(val, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
   }
   return String(val);
+}
+
+// Attendance dates are Date cells in Sheets; show only the day (no 00:00:00).
+function formatLogDate_(val) {
+  if (!val) return '-';
+  return attendanceDateKey_(val) || '-';
 }
 
 function formatDateOrTime(val) {

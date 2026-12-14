@@ -863,6 +863,60 @@
     @media (max-width: 576px) { #appUpdateBanner { left: .75rem; right: .75rem; transform: none; max-width: none; } }
     .hr-from-roster { border-color: var(--lx-accent, #7254cc) !important; background: var(--lx-accent-soft, #f1edfb) !important; }
     .sidebar-app-version { font-size: .72rem; color: var(--lx-muted, #686676); padding: .25rem 1.25rem 1rem; }
+
+    /* Mobile fit (1.7.1): compact two-column cards for every data table, nothing wider than the screen. */
+    @media (max-width: 768px) {
+      html, body { overflow-x: hidden; }
+      #main-content, .card-custom, section[id^="view-"] { min-width: 0; max-width: 100%; }
+      .mobile-card-table tbody tr:not(.data-group-row) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .85rem; padding: .55rem .8rem .35rem; }
+      .mobile-card-table tbody tr:not(.data-group-row) td { display: block; min-width: 0; padding: .32rem 0; text-align: left !important; border-bottom: 1px solid #eef1f5; font-size: .86rem; }
+      .mobile-card-table tbody tr:not(.data-group-row) td::before { display: block; margin-bottom: .1rem; font-size: .7rem; line-height: 1.2; letter-spacing: .01em; text-align: left; }
+      .mobile-card-table tbody tr:not(.data-group-row) td[data-label=""]::before { display: none; }
+      .mobile-card-table tbody tr:not(.data-group-row) td:first-child,
+      .mobile-card-table tbody tr:not(.data-group-row) td.mc-wide,
+      .mobile-card-table tbody tr:not(.data-group-row) td:has(.btn),
+      .mobile-card-table tbody tr:not(.data-group-row) td:has(input:not([type=checkbox]):not([type=radio])),
+      .mobile-card-table tbody tr:not(.data-group-row) td:has(select),
+      .mobile-card-table tbody tr:not(.data-group-row) td:has(textarea) { grid-column: 1 / -1; }
+      .mobile-card-table tbody tr:not(.data-group-row) td:last-child { border-bottom: 0; }
+      .mobile-card-table tbody tr:not(.data-group-row) td[colspan] { grid-column: 1 / -1; }
+      .mobile-card-table td .text-nowrap, .mobile-card-table td.text-nowrap { white-space: normal !important; }
+      .mobile-card-table td .d-flex > div { min-width: 0; }
+      .mobile-card-table td .btn { min-height: 36px; }
+      .mobile-card-table td .btn:only-child { width: auto; }
+      .mobile-card-table td .badge { white-space: normal; }
+      .mobile-card-table tbody tr.data-group-row td { position: sticky; top: 0; z-index: 2; }
+      .card-custom .d-flex.flex-wrap > .btn, .card-custom .d-flex.flex-wrap > .btn-group { flex: 0 1 auto; }
+      .form-select, .form-control { max-width: 100%; }
+      .modal-dialog { margin: .5rem; }
+      .modal-dialog.modal-xl, .modal-dialog.modal-lg { max-width: none; }
+      canvas { max-width: 100% !important; }
+      img { max-width: 100%; }
+      #view-admin-upload .table-responsive { max-height: none !important; }
+      #view-admin-upload thead th { white-space: nowrap; }
+      #excelPreviewArea > .d-flex .d-flex { flex-wrap: wrap; }
+      #selectDuplicateMode { flex: 1 1 100%; width: 100% !important; }
+      #btnConfirmSaveExcel { flex: 1 1 100%; }
+    }
+    @media (max-width: 768px) {
+      /* Attendance report: one short card per scan (name, then date / in / out / hours / status). */
+      #adminReportTableBody tr:not(.data-group-row) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      #adminReportTableBody tr:not(.data-group-row) td:nth-child(1),
+      #adminReportTableBody tr:not(.data-group-row) td:nth-child(9) { display: none; }
+      #adminReportTableBody tr:not(.data-group-row) td:nth-child(2) { grid-column: 1 / -1; font-size: .95rem; }
+      /* Fingerprint import preview: time in / out side by side, warnings full width. */
+      #excelPreviewTableBody tr:not(.data-group-row) td:nth-child(1) { grid-column: 1 / -1; font-weight: 700; padding-bottom: 0; border-bottom: 0; }
+      #excelPreviewTableBody tr:not(.data-group-row) td:nth-child(1)::before { display: inline; margin-right: .3rem; }
+      #excelPreviewTableBody tr:not(.data-group-row) td:nth-child(5),
+      #excelPreviewTableBody tr:not(.data-group-row) td:nth-child(6) { grid-column: auto; }
+      #excelPreviewTableBody tr:not(.data-group-row) td:nth-child(9) { grid-column: 1 / -1; }
+      #excelPreviewTableBody tr:not(.data-group-row) td:nth-child(10) { grid-column: 1 / -1; text-align: right !important; }
+      #excelPreviewTableBody tr:not(.data-group-row) td:nth-child(10)::before { display: none; }
+      #excelPreviewTableBody .table-editable-input, #excelPreviewTableBody .form-select { width: 100%; min-height: 38px; font-size: 16px; }
+    }
+    @media (max-width: 380px) {
+      .mobile-card-table tbody tr:not(.data-group-row) { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
 </head>
 <body>
@@ -3816,15 +3870,21 @@
         table.classList.add('mobile-card-table');
         const headRows = table.tHead ? Array.from(table.tHead.rows) : [];
         const headerCells = headRows.length ? Array.from(headRows[headRows.length - 1].cells) : [];
-        const labels = headerCells.map(function(cell) { return String(cell.textContent || '').trim().replace(/\s+/g, ' '); });
+        const labelOf = function(cell) { return String(cell.textContent || '').trim().replace(/\s+/g, ' '); };
+        const labels = headerCells.map(labelOf);
+        // A column hidden with d-none (e.g. "Account" for non-Super Admins) has no cell in the rows.
+        const shownLabels = headerCells.filter(function(cell) { return !cell.classList.contains('d-none') && cell.style.display !== 'none'; }).map(labelOf);
         Array.from(table.tBodies || []).forEach(function(body) {
           Array.from(body.rows).forEach(function(row) {
             if (row.classList.contains('data-group-row')) return;
             let logicalColumn = 0;
-            Array.from(row.cells).forEach(function(cell) {
+            const cells = Array.from(row.cells);
+            const width = cells.reduce(function(sum, cell) { return sum + Math.max(1, Number(cell.colSpan) || 1); }, 0);
+            const rowLabels = width === labels.length || width !== shownLabels.length ? labels : shownLabels;
+            cells.forEach(function(cell) {
               const span = Math.max(1, Number(cell.colSpan) || 1);
               if (span > 1) { logicalColumn += span; return; }
-              const label = labels[logicalColumn] || ('รายการ ' + (logicalColumn + 1));
+              const label = rowLabels[logicalColumn] != null ? rowLabels[logicalColumn] : '';
               if (cell.getAttribute('data-label') !== label) cell.setAttribute('data-label', label);
               logicalColumn += span;
             });
@@ -4697,6 +4757,8 @@
             });
           }
 
+          // The team chart needs these summaries; the logs may have drawn it before they arrived.
+          renderReportSummaryCharts();
           settleReportRequest(false);
         })
         .withFailureHandler(function() { settleReportRequest(true); })
@@ -8295,7 +8357,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.7.0';
+    const CLIENT_APP_VERSION = '1.7.1';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
