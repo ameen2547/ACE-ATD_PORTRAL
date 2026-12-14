@@ -21,7 +21,7 @@
 ### ออกเวอร์ชันแอปใหม่
 1. เพิ่ม `version` ใน `desktop/package.json` และ `desktop.version` ใน `version.json`
 2. รวมเข้า main: workflow "Build desktop app" สร้าง release `desktop-v<เวอร์ชัน>` ให้เอง (หรือกด Run workflow)
-3. ลิงก์ดาวน์โหลดถาวร: `https://github.com/ameen2547/ACE-ATD_PORTRAL/releases/latest/download/ACE-Content-Portal-Setup.exe` และ `.../ACE-Content-Portal.dmg`
+3. ลิงก์ดาวน์โหลดถาวร: `https://github.com/ameen2547/ACE-ATD_PORTRAL/releases/latest/download/ACE-Work-Attendance-Setup.exe` และ `.../ACE-Work-Attendance.dmg`
 
 ## โลโก้
 - ไฟล์ต้นฉบับ `assets/logo.svg` (PNG 512/192 อยู่ข้างกัน, ไอคอนแอป `desktop/build/icon.png`)

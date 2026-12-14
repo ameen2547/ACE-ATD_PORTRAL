@@ -89,5 +89,5 @@ jobs:
           fi
           ls -la out
           gh release create "$TAG" out/* --target "$GITHUB_SHA" --latest \
-            --title "ACE Content Portal (แอปเดสก์ท็อป) $VERSION" \
-            --notes "แอปเดสก์ท็อปเวอร์ชัน $VERSION · Windows: ACE-Content-Portal-Setup.exe · Mac: ACE-Content-Portal.dmg · เครื่องที่ติดตั้งเวอร์ชัน 1.1.0 ขึ้นไปจะอัปเดตเองอัตโนมัติ"
+            --title "ACE WORK ATTENDANCE (แอปเดสก์ท็อป) $VERSION" \
+            --notes "แอปเดสก์ท็อปเวอร์ชัน $VERSION · Windows: ACE-Work-Attendance-Setup.exe · Mac: ACE-Work-Attendance.dmg · เครื่องที่ติดตั้งเวอร์ชัน 1.1.0 ขึ้นไปจะอัปเดตเองอัตโนมัติ"
