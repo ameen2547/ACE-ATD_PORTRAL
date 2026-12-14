@@ -60,3 +60,8 @@ ACE attendance tracking web application built with Google Apps Script and Google
 
 > **Important:** Never commit spreadsheet IDs, passwords, session tokens, or personal data. Configure `SOURCE_SPREADSHEET_ID` through Script Properties only. Review `docs/SECURITY.md` for password-storage and web-app access considerations before deployment.
 
+
+## Desktop app (PC / Mac)
+
+- **Quickest:** open the web app in Chrome or Edge and use "Install page as app" (guide inside the portal: menu "ติดตั้งบน PC / Mac").
+- **Installer files:** GitHub → Actions → "Build desktop app" → Run workflow, paste the web app `/exec` URL. Download `ACE-Windows` (.exe) and `ACE-Mac` (.dmg) from the run's artifacts, upload them to e.g. Google Drive, and put that share link in Script Property `DESKTOP_DOWNLOAD_URL` so the in-app guide shows a download button. Installers are unsigned: Windows shows "More info → Run anyway", Mac needs right-click → Open the first time.

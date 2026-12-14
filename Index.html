@@ -11,6 +11,7 @@
   <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet">
 
   <style>
     :root {
@@ -626,6 +627,201 @@
       html { scroll-behavior: auto; }
       *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     }
+
+    /* =====================================================================
+       Theme: เรียบหรู มินิมอล (elegant minimal)
+       Cool light background, white surfaces with hairline borders, black
+       primary actions, ACE violet accent and the logo's gradient as a thin signature. Loaded last so it
+       restyles every screen without changing their markup.
+       ===================================================================== */
+    :root {
+      /* ACE brand: black with a magenta → violet → sky-blue gradient (from the logo) */
+      --lx-bg: #f6f6f9;
+      --lx-surface: #ffffff;
+      --lx-line: #e4e3ec;
+      --lx-line-soft: #efeef4;
+      --lx-ink: #0f0e17;
+      --lx-ink-2: #34323f;
+      --lx-muted: #686676;
+      --lx-accent: #7254cc;
+      --lx-accent-soft: #f1edfb;
+      --lx-magenta: #d94fd9;
+      --lx-sky: #3f9be0;
+      --lx-brand-grad: linear-gradient(100deg, #e255e6 0%, #8b6fd6 50%, #4ba3e3 100%);
+      --lx-ok: #3f6b4e;
+      --lx-warn: #a8329f;
+      --lx-bad: #9b3b32;
+      --lx-radius: 14px;
+      --primary-color: var(--lx-ink);
+      --brand-primary: var(--lx-ink);
+      --bs-body-font-family: 'IBM Plex Sans Thai', 'Kanit', system-ui, sans-serif;
+      --bs-body-color: var(--lx-ink);
+      --bs-body-bg: var(--lx-bg);
+      --bs-border-color: var(--lx-line);
+      --bs-primary: #0f0e17; --bs-primary-rgb: 15,14,23;
+      --bs-link-color: var(--lx-ink); --bs-link-color-rgb: 15,14,23; --bs-link-hover-color: var(--lx-accent);
+      --page-line: var(--lx-line); --page-shadow: none; --page-radius: var(--lx-radius);
+    }
+    html body { font-family: 'IBM Plex Sans Thai', 'Kanit', system-ui, sans-serif; background: var(--lx-bg); color: var(--lx-ink); font-weight: 400; letter-spacing: .005em; -webkit-font-smoothing: antialiased; }
+    body h1, body h2, body h3, body h4, body h5, body h6 { font-weight: 500; letter-spacing: -.01em; color: var(--lx-ink); }
+    body .fw-bold, body strong, body b { font-weight: 600 !important; }
+    body .text-muted, body .text-secondary { color: var(--lx-muted) !important; }
+    body .text-primary { color: var(--lx-ink) !important; }
+    body .text-info { color: var(--lx-accent) !important; }
+    body .text-success { color: var(--lx-ok) !important; }
+    body .text-warning { color: var(--lx-warn) !important; }
+    body .text-danger { color: var(--lx-bad) !important; }
+    body a { color: var(--lx-ink); text-underline-offset: 3px; }
+    body a:hover { color: var(--lx-accent); }
+
+    /* Sidebar */
+    body #sidebar { background: var(--lx-surface); color: var(--lx-ink); border-right: 1px solid var(--lx-line); box-shadow: none; }
+    body .sidebar-brand { background: transparent; border-bottom: 1px solid var(--lx-line-soft); color: var(--lx-ink); font-weight: 600; letter-spacing: .02em; min-height: 68px; }
+    body .sidebar-brand .btn { color: var(--lx-muted) !important; }
+    body .sidebar-brand .btn:hover { color: var(--lx-ink) !important; background: var(--lx-bg); }
+    body .user-profile-card { background: transparent; border-bottom: 1px solid var(--lx-line-soft); padding: 1.1rem 1rem; }
+    body .user-profile-card h6 { color: var(--lx-ink) !important; font-weight: 500 !important; }
+    body .user-profile-card small { color: var(--lx-muted) !important; letter-spacing: .04em; }
+    body .avatar-img { border: 1px solid var(--lx-line); box-shadow: 0 0 0 4px var(--lx-bg); width: 64px; height: 64px; }
+    body #btnEditAdminTiktok { border-color: var(--lx-line) !important; color: var(--lx-muted) !important; }
+    body .nav-section-title { color: #9b978f !important; font-size: .68rem !important; font-weight: 500 !important; letter-spacing: .14em !important; text-transform: uppercase; border: 0 !important; margin-top: .9rem !important; padding: .4rem .85rem !important; }
+    body .nav-menu .nav-link { color: var(--lx-ink-2) !important; border-radius: 10px; border-left: 0 !important; font-size: .9rem; font-weight: 400; min-height: 40px; padding: .55rem .85rem; background: transparent !important; box-shadow: none !important; position: relative; }
+    body .nav-menu .nav-link i { color: #8f8b84 !important; font-size: .92rem; width: 18px; }
+    body .nav-menu .nav-link:hover { background: var(--lx-bg) !important; color: var(--lx-ink) !important; transform: none !important; }
+    body .nav-menu .nav-link.active { background: var(--lx-accent-soft) !important; color: var(--lx-ink) !important; font-weight: 500; }
+    body .nav-menu .nav-link.active::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: linear-gradient(180deg, #e255e6, #8b6fd6, #4ba3e3); }
+    body .nav-menu .nav-link.active i { color: var(--lx-accent) !important; }
+    body #btnConfirmLogout { color: var(--lx-bad) !important; }
+    body #btnConfirmLogout i { color: var(--lx-bad) !important; }
+    body .nav-menu { scrollbar-color: var(--lx-line) transparent; }
+    body .nav-menu::-webkit-scrollbar-thumb { background: var(--lx-line); }
+
+    /* Top bar */
+    body .top-navbar { background: rgba(246,246,249,.86); border-bottom: 1px solid var(--lx-line); box-shadow: none; backdrop-filter: saturate(1.2) blur(12px); }
+    body #pageTitle { color: var(--lx-ink) !important; font-weight: 500 !important; letter-spacing: -.005em; font-size: 1.02rem; }
+    body .top-navbar .btn, body .top-navbar .badge, body .server-clock-badge { background: var(--lx-surface) !important; color: var(--lx-ink-2) !important; border: 1px solid var(--lx-line) !important; box-shadow: none !important; border-radius: 999px !important; font-weight: 500 !important; }
+    body .server-clock-label { color: var(--lx-muted) !important; }
+
+    /* Surfaces */
+    body .card-custom, body .kpi-card, body .card, body .upload-page-card { background: var(--lx-surface); border: 1px solid var(--lx-line) !important; border-radius: var(--lx-radius) !important; box-shadow: none !important; transform: none !important; }
+    body .card-custom::after, body .card-custom::before { display: none !important; }
+    body .card-custom:hover, body .kpi-card:hover { border-color: #d9d5cd !important; }
+    body .card-custom h5, body .card-custom h6 { font-weight: 500 !important; }
+    body .card-custom h5 > i:first-child, body .card-custom h6 > i:first-child { color: var(--lx-accent) !important; }
+    body .kpi-icon { background: var(--lx-bg) !important; color: var(--lx-accent) !important; border: 1px solid var(--lx-line); border-radius: 50% !important; width: 44px; height: 44px; box-shadow: none !important; }
+    body .kpi-icon i { color: var(--lx-accent) !important; }
+    body .kpi-card h3, body .kpi-card .fs-3, body .kpi-card .h3 { font-weight: 400 !important; letter-spacing: -.02em; color: var(--lx-ink) !important; }
+    body .bg-light { background: var(--lx-bg) !important; }
+    body .border, body .border-top, body .border-bottom, body .border-start, body .border-end { border-color: var(--lx-line) !important; }
+    body .rounded, body .rounded-3, body .rounded-4 { border-radius: 12px !important; }
+    body .shadow, body .shadow-sm, body .shadow-lg { box-shadow: none !important; }
+    body hr { border-color: var(--lx-line); opacity: 1; }
+
+    /* Buttons */
+    body .btn { border-radius: 10px; font-weight: 500; letter-spacing: .01em; box-shadow: none !important; transform: none !important; }
+    body .btn-primary, body .btn-dark, body .btn-indigo { --bs-btn-bg: var(--lx-ink); --bs-btn-border-color: var(--lx-ink); --bs-btn-hover-bg: #000; --bs-btn-hover-border-color: #000; --bs-btn-active-bg: #000; --bs-btn-disabled-bg: #8a877f; --bs-btn-disabled-border-color: #8a877f; background: var(--lx-ink) !important; border-color: var(--lx-ink) !important; color: #fff !important; background-image: none !important; }
+    body .btn-primary:hover, body .btn-dark:hover { background: #000 !important; }
+    body .btn-success { background: var(--lx-ok) !important; border-color: var(--lx-ok) !important; color: #fff !important; background-image: none !important; }
+    body .btn-danger { background: var(--lx-bad) !important; border-color: var(--lx-bad) !important; color: #fff !important; background-image: none !important; }
+    body .btn-warning { background: #e9dcc4 !important; border-color: #e9dcc4 !important; color: var(--lx-ink) !important; }
+    body .btn-info { background: var(--lx-accent) !important; border-color: var(--lx-accent) !important; color: #fff !important; }
+    body .btn-light, body .btn-secondary { background: var(--lx-surface) !important; border: 1px solid var(--lx-line) !important; color: var(--lx-ink) !important; }
+    body [class*="btn-outline-"] { background: transparent !important; border: 1px solid var(--lx-line) !important; color: var(--lx-ink-2) !important; }
+    body [class*="btn-outline-"]:hover, body .btn-light:hover, body .btn-secondary:hover { background: var(--lx-bg) !important; border-color: #d2cec6 !important; color: var(--lx-ink) !important; }
+    body .btn-outline-danger { color: var(--lx-bad) !important; }
+    body .btn-outline-success { color: var(--lx-ok) !important; }
+    body .btn-check:checked + .btn, body .btn.active { background: var(--lx-ink) !important; color: #fff !important; border-color: var(--lx-ink) !important; }
+    body .nav-pills .nav-link { color: var(--lx-ink-2); border-radius: 10px; }
+    body .nav-pills .nav-link.active { background: var(--lx-ink) !important; color: #fff !important; }
+    body .nav-tabs { border-bottom-color: var(--lx-line); }
+    body .nav-tabs .nav-link { color: var(--lx-muted); border: 0; border-bottom: 2px solid transparent; }
+    body .nav-tabs .nav-link.active { color: var(--lx-ink); background: transparent; border-bottom-color: var(--lx-accent); }
+
+    /* Forms */
+    body .form-control, body .form-select, body .select2-container--bootstrap-5 .select2-selection, body .input-group-text { border-color: var(--lx-line) !important; border-radius: 10px; background-color: var(--lx-surface); color: var(--lx-ink); box-shadow: none !important; }
+    body .input-group-text { background: var(--lx-bg) !important; color: var(--lx-muted); }
+    body .form-control:focus, body .form-select:focus { border-color: var(--lx-accent) !important; box-shadow: 0 0 0 3px rgba(114,84,204,.15) !important; }
+    body .form-label, body label { color: var(--lx-ink-2); font-weight: 500; }
+    body .form-check-input:checked { background-color: var(--lx-ink); border-color: var(--lx-ink); }
+
+    /* Tables */
+    body .table { --bs-table-bg: transparent; --bs-table-striped-bg: #fafafc; --bs-table-hover-bg: #f7f6fb; color: var(--lx-ink); border-color: var(--lx-line-soft); }
+    body .table > thead th, body .table thead.table-light th, body .table thead.table-dark th { background: var(--lx-surface) !important; color: var(--lx-muted) !important; font-weight: 500 !important; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--lx-line) !important; border-top: 0 !important; }
+    body .table td { border-color: var(--lx-line-soft) !important; vertical-align: middle; }
+
+    /* Badges and alerts */
+    body .badge { font-weight: 500; letter-spacing: .02em; border-radius: 999px; padding: .38em .75em; }
+    body .badge.bg-primary, body .badge.bg-dark, body .badge.bg-indigo { background: var(--lx-ink) !important; color: #fff !important; }
+    body .badge.bg-success, body .badge-normal { background: #e6efe8 !important; color: var(--lx-ok) !important; }
+    body .badge.bg-warning, body .badge-late { background: #f5ead6 !important; color: var(--lx-warn) !important; }
+    body .badge.bg-danger { background: #f4e3e0 !important; color: var(--lx-bad) !important; }
+    body .badge.bg-info, body .badge.bg-secondary { background: var(--lx-accent-soft) !important; color: var(--lx-ink-2) !important; }
+    body .badge.bg-light { background: var(--lx-bg) !important; color: var(--lx-ink-2) !important; border: 1px solid var(--lx-line); }
+    body #navLeavePendingBadge { background: var(--lx-accent) !important; color: #fff !important; }
+    body .alert { border-radius: 12px; border: 1px solid var(--lx-line); background: var(--lx-surface); color: var(--lx-ink-2); }
+    body .alert-warning { background: #fbf6ec; border-color: #eddcbc; }
+    body .alert-danger { background: #fbf1ef; border-color: #efd2cd; color: var(--lx-bad); }
+    body .alert-success { background: #f1f6f2; border-color: #d3e3d7; color: var(--lx-ok); }
+    body .alert-info, body .alert-primary { background: var(--lx-accent-soft); border-color: #e7dcc9; }
+
+    /* Modals, dropdowns */
+    body .modal-content { border: 1px solid var(--lx-line); border-radius: 18px; box-shadow: 0 24px 60px rgba(15,14,23,.14); }
+    body .modal-header { border-bottom: 1px solid var(--lx-line-soft); }
+    body .modal-footer { border-top: 1px solid var(--lx-line-soft); }
+    body .modal-header[class*="bg-"] { background: var(--lx-surface) !important; color: var(--lx-ink) !important; }
+    body .modal-header[class*="bg-"] .btn-close-white { filter: none; }
+    body .modal-backdrop.show { opacity: .28; }
+    body .dropdown-menu { border: 1px solid var(--lx-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(27,27,26,.08); }
+
+    /* Login */
+    body .auth-container .card-custom { padding: 2.25rem !important; }
+    body .auth-container h3, body .auth-container h4 { font-weight: 500 !important; letter-spacing: -.01em; }
+
+    /* Upload */
+    body .file-drop-zone { background: var(--lx-surface) !important; border: 1px dashed #cfcac1 !important; border-radius: var(--lx-radius) !important; box-shadow: none !important; }
+    body .file-drop-zone::before, body .file-drop-zone::after { display: none !important; }
+    body .file-drop-zone:hover, body .file-drop-zone.is-dragover { border-color: var(--lx-accent) !important; background: #fbfaff !important; }
+    body .upload-cloud-icon, body .upload-heading-icon { background: var(--lx-bg) !important; color: var(--lx-accent) !important; box-shadow: none !important; border: 1px solid var(--lx-line); }
+    body .upload-format-chip { background: var(--lx-bg) !important; border: 1px solid var(--lx-line) !important; color: var(--lx-ink-2) !important; }
+
+    /* Mobile */
+    body .mobile-bottom-nav { background: rgba(255,255,255,.96) !important; border-top: 1px solid var(--lx-line) !important; box-shadow: none !important; }
+    body .mobile-bottom-nav .mobile-nav-item { color: var(--lx-muted) !important; }
+    body .mobile-bottom-nav .mobile-nav-item.active { color: var(--lx-ink) !important; background: transparent !important; }
+    body .mobile-bottom-nav .mobile-nav-item.active i { color: var(--lx-accent) !important; }
+    @media (max-width: 768px) {
+      body .mobile-card-table tbody tr:not(.data-group-row) { border-color: var(--lx-line) !important; box-shadow: none !important; }
+      body .mobile-card-table tbody tr:not(.data-group-row) td { border-bottom-color: var(--lx-line-soft) !important; }
+    }
+
+    body #main-content { background: var(--lx-bg) !important; }
+    body .member-report-toolbar { border-left: 1px solid var(--lx-line) !important; background: var(--lx-surface) !important; }
+    body .modal-header:not(.bg-dark):not(.bg-primary):not(.bg-warning-subtle) { background: var(--lx-surface) !important; border-bottom-color: var(--lx-line-soft) !important; }
+    body .bulk-action-bar { background: var(--lx-surface) !important; border: 1px solid var(--lx-line) !important; box-shadow: none !important; }
+    body .pos-badge { background: var(--lx-bg) !important; border: 1px solid var(--lx-line) !important; color: var(--lx-ink-2) !important; }
+    body .clickable-stge { color: var(--lx-ink) !important; text-decoration: underline; text-decoration-color: var(--lx-line); text-underline-offset: 3px; }
+    body .clickable-stge:hover { text-decoration-color: var(--lx-accent); }
+
+    body .data-group-row td { background: #f7f6fb !important; color: var(--lx-ink) !important; font-weight: 500 !important; border-top: 1px solid var(--lx-line) !important; }
+    body .data-group-row td i { color: var(--lx-accent) !important; }
+    body .data-group-row td::after { color: var(--lx-muted) !important; }
+
+    body .sidebar-brand { position: relative; }
+    body .sidebar-brand::after { content: ''; position: absolute; left: 1.2rem; right: 1.2rem; bottom: -1px; height: 1px; background: var(--lx-brand-grad); opacity: .7; }
+    body .sidebar-logo-img, body .login-logo-img, body .top-navbar img[alt="ACE Logo"] { border-radius: 8px; }
+    body #view-login .card-custom { position: relative; overflow: hidden; }
+    body #view-login .card-custom::before { content: ''; display: block !important; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--lx-brand-grad); }
+    body .badge.bg-warning, body .badge-late { background: #fbe9fb !important; color: #a32ba6 !important; }
+    body #sidebar.d-none ~ #main-content { margin-left: 0 !important; }
+    body #view-login.auth-container { min-height: calc(100vh - 160px); display: flex; flex-direction: column; justify-content: center; }
+    body #view-login .card-custom { max-width: 440px; margin-left: auto; margin-right: auto; width: 100%; }
+
+    /* Quiet loading indicator used instead of the full-screen dialog for page reads */
+    .lx-loading-bar { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 2000; pointer-events: none; opacity: 0; transition: opacity .2s; overflow: hidden; }
+    .lx-loading-bar.active { opacity: 1; }
+    .lx-loading-bar::before { content: ''; position: absolute; top: 0; bottom: 0; width: 35%; background: var(--lx-brand-grad); animation: lxSlide 1.1s ease-in-out infinite; }
+    @keyframes lxSlide { from { left: -35%; } to { left: 100%; } }
+    @media (prefers-reduced-motion: reduce) { .lx-loading-bar::before { animation: none; left: 0; width: 100%; opacity: .5; } }
   </style>
 </head>
 <body>
@@ -688,6 +884,9 @@
         <a class="nav-link" data-tab="admin-exceptions">
           <i class="fa-solid fa-user-clock"></i> <span>ขาดงาน / ออกก่อนเวลา</span>
         </a>
+        <a class="nav-link" data-tab="admin-workdays">
+          <i class="fa-solid fa-calendar-check"></i> <span>คำนวณวันทำงาน</span>
+        </a>
         <a class="nav-link" data-tab="admin-leave">
           <i class="fa-solid fa-umbrella-beach"></i> <span>วันลา &amp; วันหยุด</span> <span class="badge bg-danger ms-1 d-none" id="navLeavePendingBadge">0</span>
         </a>
@@ -715,6 +914,12 @@
           <i class="fa-solid fa-cloud-arrow-up"></i> <span>สำรองข้อมูล &amp; แจ้งเตือน</span>
         </a>
       </div>
+      <a class="nav-link" data-tab="account-sessions">
+        <i class="fa-solid fa-laptop-code"></i> <span>จัดการบัญชี &amp; อุปกรณ์</span>
+      </a>
+      <a class="nav-link" id="btnShowDesktopInstallGuide" role="button">
+        <i class="fa-solid fa-desktop"></i> <span>ติดตั้งบน PC / Mac</span>
+      </a>
       <a class="nav-link" id="btnShowMobileInstallGuide" role="button">
         <i class="fa-solid fa-mobile-screen-button"></i> <span>วิธีติดตั้งบนมือถือ</span>
       </a>
@@ -829,6 +1034,26 @@
 
       <!-- 2. ADMIN: ANALYTICS & CHARTS DASHBOARD -->
       <section id="view-admin-analytics" class="d-none">
+        <div class="card card-custom p-3 p-md-4 mb-4" id="adminTodoCard">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h5 class="fw-bold mb-1"><i class="fa-solid fa-list-check me-2"></i>สิ่งที่ต้องทำวันนี้</h5>
+              <p class="text-muted small mb-0" id="todoSummary">กำลังโหลด...</p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnRefreshTodo" title="โหลดใหม่"><i class="fa-solid fa-rotate"></i></button>
+              <button type="button" class="btn btn-outline-danger btn-sm" id="btnTodoReject" disabled>ไม่อนุมัติที่เลือก</button>
+              <button type="button" class="btn btn-success btn-sm" id="btnTodoApprove" disabled><i class="fa-solid fa-check me-1"></i>อนุมัติที่เลือก</button>
+            </div>
+          </div>
+          <div class="row g-3 mb-2" id="todoStatus"></div>
+          <div class="table-responsive" style="max-height: 360px">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead><tr><th style="width:36px"><input type="checkbox" class="form-check-input" id="todoCheckAll" aria-label="เลือกทั้งหมด"></th><th>ประเภท</th><th>พนักงาน</th><th>รายละเอียด</th></tr></thead>
+              <tbody id="todoTableBody"><tr><td colspan="4" class="text-center text-muted py-3">กำลังโหลด...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
         <div class="card card-custom p-3 p-md-4 mb-4">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
@@ -1410,10 +1635,47 @@
               <div class="form-check mb-1"><input class="form-check-input" type="checkbox" id="excOnlyIssues" checked><label class="form-check-label small" for="excOnlyIssues">เฉพาะคนที่มีรายการ</label></div>
               <button type="button" class="btn btn-primary btn-sm" id="btnLoadExceptions"><i class="fa-solid fa-magnifying-glass me-1"></i>แสดง</button>
               <button type="button" class="btn btn-outline-success btn-sm" id="btnExportExceptions"><i class="fa-solid fa-file-excel me-1"></i>Excel</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnExportPayroll" title="สรุปรายคนสำหรับทำเงินเดือน: วันทำงาน สาย ขาด ลาแยกประเภท ชั่วโมงงาน และ OT ที่อนุมัติแล้ว"><i class="fa-solid fa-file-invoice-dollar me-1"></i>สรุปทำเงินเดือน</button>
             </div>
           </div>
           <div class="alert alert-light border small mb-3" id="excInfo">เลือกเดือนแล้วกด "แสดง" ระบบตัดสินเฉพาะวันที่มีข้อมูลสแกนนำเข้าแล้ว วันทำงานตั้งได้ที่หน้า "ตั้งค่ากะเวลา" (ทีม) หรือหน้าแก้ไขพนักงาน (รายคน)</div>
           <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>Stage Name</th><th>ทีม</th><th class="text-center">วันทำงาน</th><th class="text-center">มาทำงาน</th><th class="text-center text-danger">ขาด</th><th class="text-center text-warning">สาย</th><th class="text-center">ออกก่อน</th><th class="text-center">ไม่มีเวลาออก</th><th class="text-center">ลา</th><th></th></tr></thead><tbody id="excTableBody"><tr><td colspan="10" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- ADMIN: WORKING-DAY CALCULATION -->
+      <section id="view-admin-workdays" class="d-none">
+        <div class="card card-custom p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-calendar-check text-primary me-2"></i>คำนวณวันทำงาน</h5>
+            <div class="d-flex flex-wrap gap-2 align-items-end">
+              <div><label class="form-label small fw-bold mb-0" for="wdMonth">เดือน</label><input type="month" id="wdMonth" class="form-control form-control-sm"></div>
+              <div><label class="form-label small fw-bold mb-0" for="wdTeam">ทีม</label><select id="wdTeam" class="form-select form-select-sm"><option value="ALL">ทุกทีม</option></select></div>
+              <div><label class="form-label small fw-bold mb-0" for="wdSearch">ค้นหา</label><input type="search" id="wdSearch" class="form-control form-control-sm" placeholder="ชื่อ / รหัส"></div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnLoadWorkdays"><i class="fa-solid fa-calculator me-1"></i>คำนวณ</button>
+              <button type="button" class="btn btn-success btn-sm" id="btnSaveWorkdays" disabled><i class="fa-solid fa-floppy-disk me-1"></i>บันทึก <span id="wdDirtyCount"></span></button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnExportWorkdays"><i class="fa-solid fa-file-excel me-1"></i>Excel</button>
+            </div>
+          </div>
+          <div class="alert alert-light border small mb-3" id="wdInfo">ระบบคำนวณ "วันมาทำงาน" จากข้อมูลสแกนนิ้วให้อัตโนมัติ ถ้าต้องการใช้ตัวเลขอื่น ให้พิมพ์ในช่อง "กรอกเอง" แล้วกดบันทึก (เว้นว่าง = ใช้ค่าที่ระบบคำนวณ) ค่าที่กรอกจะถูกใช้ในไฟล์สรุปทำเงินเดือนด้วย</div>
+          <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>พนักงาน</th><th>ทีม</th><th class="text-center">ตามตาราง</th><th class="text-center">มาทำงาน</th><th class="text-center">ลา</th><th class="text-center">ขาด</th><th class="text-center">วันหยุด</th><th class="text-center" style="width:110px">กรอกเอง (วัน)</th><th style="min-width:160px">หมายเหตุ</th><th class="text-center">ใช้คำนวณ</th></tr></thead><tbody id="wdTableBody"><tr><td colspan="10" class="text-center text-muted">เลือกเดือนแล้วกด "คำนวณ"</td></tr></tbody><tfoot id="wdTableFoot"></tfoot></table></div>
+        </div>
+      </section>
+
+      <!-- ACCOUNT: SESSIONS & DEVICES -->
+      <section id="view-account-sessions" class="d-none">
+        <div class="card card-custom p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-laptop-code text-primary me-2"></i>จัดการบัญชี &amp; อุปกรณ์ที่เข้าสู่ระบบ</h5>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <select id="sessScope" class="form-select form-select-sm d-none" style="width:auto"><option value="MINE">เฉพาะบัญชีของฉัน</option><option value="ALL">ทุกบัญชี (Super Admin)</option></select>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnReloadSessions"><i class="fa-solid fa-rotate me-1"></i>โหลดใหม่</button>
+              <button type="button" class="btn btn-outline-danger btn-sm" id="btnSignOutOthers"><i class="fa-solid fa-right-from-bracket me-1"></i>ออกจากระบบอุปกรณ์อื่นทั้งหมด</button>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-3 border rounded-3 p-3 mb-3" id="sessAccountBox"></div>
+          <p class="small text-muted mb-2">อุปกรณ์ที่เข้าสู่ระบบในช่วง 30 วันล่าสุด หากพบอุปกรณ์ที่ไม่รู้จัก ให้กด "ออกจากระบบ" แล้วเปลี่ยนรหัสผ่าน (การเข้าสู่ระบบแต่ละครั้งใช้ได้สูงสุด 6 ชั่วโมง)</p>
+          <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>อุปกรณ์</th><th id="sessAccountCol" class="d-none">บัญชี</th><th>IP</th><th>เข้าสู่ระบบเมื่อ</th><th>ใช้งานล่าสุด</th><th>สถานะ</th><th class="text-center"></th></tr></thead><tbody id="sessTableBody"><tr><td colspan="7" class="text-center text-muted">กำลังโหลด...</td></tr></tbody></table></div>
         </div>
       </section>
 
@@ -1438,6 +1700,8 @@
               <div><label class="form-label small fw-bold mb-0" for="leaveFilterStatus">สถานะ</label><select id="leaveFilterStatus" class="form-select form-select-sm"><option value="ALL">ทั้งหมด</option><option value="Pending">รออนุมัติ</option><option value="Approved">อนุมัติแล้ว</option><option value="Rejected">ไม่อนุมัติ</option><option value="Cancelled">ยกเลิก</option></select></div>
               <div><label class="form-label small fw-bold mb-0" for="leaveFilterTeam">ทีม</label><select id="leaveFilterTeam" class="form-select form-select-sm"><option value="ALL">ทุกทีม</option></select></div>
               <button type="button" class="btn btn-primary btn-sm" id="btnLoadLeaves"><i class="fa-solid fa-rotate me-1"></i>โหลด</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnLeavesPdf"><i class="fa-solid fa-file-pdf me-1"></i>PDF</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnLeavesExcel"><i class="fa-solid fa-file-excel me-1"></i>Excel</button>
             </div>
           </div>
           <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>พนักงาน</th><th>ทีม</th><th>ประเภท</th><th>วันที่</th><th class="text-center">วัน</th><th>เหตุผล</th><th>สถานะ</th><th class="text-center">จัดการ</th></tr></thead><tbody id="leaveTableBody"><tr><td colspan="8" class="text-center text-muted">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
@@ -1614,11 +1878,25 @@
             <div class="card card-custom p-3 p-md-4 h-100">
               <h5 class="fw-bold mb-3"><i class="fa-solid fa-cloud-arrow-up text-primary me-2"></i>สำรองข้อมูล</h5>
               <ul class="list-group list-group-flush small mb-3">
-                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">สำรองอัตโนมัติทุกคืน 02:00</span><strong id="autoBackupScheduled">-</strong></li>
+                <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">สำรองอัตโนมัติทุกวัน <span id="autoBackupHourText">02:00</span></span><strong id="autoBackupScheduled">-</strong></li>
                 <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">สำรองล่าสุด</span><strong id="autoLastBackup">-</strong></li>
                 <li class="list-group-item px-0 text-danger d-none" id="autoLastBackupError"></li>
                 <li class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">โฟลเดอร์ใน Google Drive</span><a id="autoBackupFolder" href="#" target="_blank" rel="noopener" class="d-none">เปิดโฟลเดอร์</a><span id="autoBackupFolderNone">ยังไม่มี</span></li>
               </ul>
+              <div class="alert alert-warning small d-none" id="autoAuthHelp">
+                <strong>ต้องอนุญาตสิทธิ์ Google Drive ก่อน</strong> (ทำครั้งเดียว โดยบัญชีเจ้าของสคริปต์)
+                <ol class="mb-0 ps-3 mt-1">
+                  <li>เปิดโปรเจกต์ใน Apps Script editor</li>
+                  <li>ตรวจว่า appsscript.json มี scope <code>https:&#47;&#47;www.googleapis.com/auth/drive</code></li>
+                  <li>เลือกฟังก์ชัน <code>authorizeAutomation</code> ด้านบน แล้วกด Run และกดอนุญาต</li>
+                  <li>กลับมาหน้านี้ กด "บันทึกการตั้งค่าสำรอง" แล้วกด "สำรองข้อมูลตอนนี้" เพื่อทดสอบ</li>
+                </ol>
+              </div>
+              <div class="row g-2 mb-3">
+                <div class="col-5"><label class="form-label small fw-bold" for="autoBackupHour">เวลาสำรองอัตโนมัติ (นาฬิกา)</label><input type="number" id="autoBackupHour" class="form-control form-control-sm" min="0" max="23" value="2"></div>
+                <div class="col-7"><label class="form-label small fw-bold" for="autoBackupFolderInput">โฟลเดอร์ Drive (ลิงก์ ไม่บังคับ)</label><input type="text" id="autoBackupFolderInput" class="form-control form-control-sm" maxlength="300" placeholder="ว่างไว้ = สร้างโฟลเดอร์ให้อัตโนมัติ"></div>
+              </div>
+              <button type="button" class="btn btn-outline-secondary w-100 mb-2" id="btnSaveBackupSettings"><i class="fa-solid fa-gear me-1"></i>บันทึกการตั้งค่าสำรอง</button>
               <button type="button" class="btn btn-primary fw-bold" id="btnBackupNow"><i class="fa-solid fa-floppy-disk me-1"></i>สำรองข้อมูลตอนนี้</button>
             </div>
           </div>
@@ -1637,6 +1915,18 @@
               <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-success fw-bold" id="btnSaveAutomation"><i class="fa-solid fa-floppy-disk me-1"></i>บันทึกและเปิดใช้งาน</button>
                 <button type="button" class="btn btn-outline-primary" id="btnTestEmail"><i class="fa-solid fa-paper-plane me-1"></i>ส่งอีเมลทดสอบ</button>
+              </div>
+            </div>
+          </div>
+          <div class="col-12">
+            <div class="card card-custom p-3 p-md-4">
+              <h5 class="fw-bold mb-1"><i class="fa-solid fa-box-archive me-2"></i>ย้ายข้อมูลเก่าไปเก็บ</h5>
+              <p class="text-muted small mb-3">ย้ายบันทึกเวลาที่เก่ากว่าที่กำหนดจากชีต Attendance_Logs ไปชีต Attendance_Archive ในไฟล์เดียวกัน ทุกหน้าจะโหลดเร็วขึ้นเพราะอ่านข้อมูลน้อยลง ระบบสำรองข้อมูลทั้งไฟล์ก่อนย้ายทุกครั้ง รายงานและกราฟของเดือนหรือปีที่ย้ายไปแล้วยังดูได้ตามปกติ</p>
+              <div class="row g-3 align-items-end">
+                <div class="col-6 col-md-3"><div class="small text-muted">รายการในชีตหลัก</div><div class="fs-5" id="archLiveRows">-</div></div>
+                <div class="col-6 col-md-3"><div class="small text-muted">รายการที่เก็บแล้ว</div><div class="fs-5" id="archArchiveRows">-</div><div class="small text-muted" id="archCutoff"></div></div>
+                <div class="col-6 col-md-3"><label class="form-label small fw-bold" for="archKeepMonths">เก็บไว้ในชีตหลัก (เดือนล่าสุด)</label><input type="number" id="archKeepMonths" class="form-control form-control-sm" min="3" max="60" value="12"></div>
+                <div class="col-6 col-md-3"><button type="button" class="btn btn-primary w-100" id="btnArchiveNow"><i class="fa-solid fa-box-archive me-1"></i>ย้ายข้อมูลเก่าตอนนี้</button></div>
               </div>
             </div>
           </div>
@@ -1769,6 +2059,40 @@
         <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ตรวจแก้ภายหลัง</button><button type="button" class="btn btn-primary" data-bs-dismiss="modal">ดูรายการนำเข้า</button></div>
       </div>
     </div>
+  </div>
+
+  <div class="modal fade" id="desktopInstallModal" tabindex="-1" aria-labelledby="desktopInstallTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+      <div class="modal-body p-3 p-sm-4">
+        <div class="d-flex align-items-start gap-3 mb-3">
+          <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 text-white" style="width:42px;height:42px;background:var(--lx-brand-grad,#7254cc)"><i class="fa-solid fa-desktop"></i></div>
+          <div class="flex-grow-1"><h5 id="desktopInstallTitle" class="fw-bold mb-1">ติดตั้ง ACE บนคอมพิวเตอร์ (PC / Mac)</h5><div class="small text-muted">เปิดระบบเป็นหน้าต่างแยก มีไอคอนบน Desktop / Dock เหมือนโปรแกรมทั่วไป</div></div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6"><div class="border rounded-3 p-3 h-100">
+            <div class="fw-bold mb-2"><span class="badge bg-dark me-1">วิธีที่ 1</span>ผ่าน Chrome / Edge (แนะนำ)</div>
+            <ol class="small mb-2 ps-3">
+              <li class="mb-1">เปิดลิงก์ระบบด้านล่างใน <b>Google Chrome</b> หรือ <b>Microsoft Edge</b></li>
+              <li class="mb-1"><b>Chrome:</b> กดเมนู ⋮ → <i>แคสต์ บันทึก และแชร์</i> → <b>ติดตั้งหน้าเว็บเป็นแอป</b> (เวอร์ชันเก่า: <i>เครื่องมือเพิ่มเติม → สร้างทางลัด</i> แล้วติ๊ก <b>เปิดเป็นหน้าต่าง</b>)</li>
+              <li class="mb-1"><b>Edge:</b> กดเมนู ⋯ → <i>แอป</i> → <b>ติดตั้งไซต์นี้เป็นแอป</b></li>
+              <li>ไอคอน ACE จะอยู่บน Desktop / Start menu (Windows) หรือ Launchpad / Dock (Mac) อัปเดตตามระบบอัตโนมัติ</li>
+            </ol>
+          </div></div>
+          <div class="col-md-6"><div class="border rounded-3 p-3 h-100">
+            <div class="fw-bold mb-2"><span class="badge bg-dark me-1">วิธีที่ 2</span>ไฟล์ติดตั้งโปรแกรม</div>
+            <div class="small mb-2">Windows (.exe) และ Mac (.dmg) ดาวน์โหลดแล้วดับเบิลคลิกติดตั้ง</div>
+            <div class="d-flex flex-wrap gap-2">
+              <a id="desktopDownloadWin" class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1jQ4biRGegNCOnWwQY6T8J-7ncZ_uemon/view?usp=drive_link"><i class="fa-brands fa-windows me-1"></i>ดาวน์โหลดสำหรับ Windows</a>
+              <a id="desktopDownloadMac" class="btn btn-dark btn-sm" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1b-9sPU51ZHymM1RtYK4W1M8AQsuYXRsW/view?usp=drive_link"><i class="fa-brands fa-apple me-1"></i>ดาวน์โหลดสำหรับ Mac</a>
+            </div>
+            <div class="small text-muted mt-2">ครั้งแรกที่เปิด Windows อาจขึ้น "Windows protected your PC" ให้กด <i>More info → Run anyway</i> ส่วน Mac ให้คลิกขวาที่แอป → <i>Open</i></div>
+          </div></div>
+        </div>
+        <label class="form-label small fw-bold mt-3 mb-1" for="desktopAppUrl">ลิงก์ระบบ</label>
+        <div class="input-group input-group-sm"><input id="desktopAppUrl" class="form-control" readonly value="https://script.google.com/macros/s/AKfycbxZHguoGmCs0B1Ddxo1YZN_KIlRfSabaKkQ3CfrTwkjuh6Fmr-JHel9rQZlE9LxszpA7g/exec"><button class="btn btn-outline-secondary" type="button" id="btnCopyAppUrl"><i class="fa-regular fa-copy me-1"></i>คัดลอก</button></div>
+      </div>
+    </div></div>
   </div>
 
   <div class="modal fade" id="mobileInstallNoticeModal" tabindex="-1" aria-labelledby="mobileInstallNoticeTitle" aria-hidden="true">
@@ -2098,11 +2422,92 @@
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <script>
+    /* Server call layer: answers repeat reads from a short-lived memory cache,
+       merges identical requests that are already in flight, clears the cache
+       after any write, and makes sure every failed call closes the loading
+       dialog and tells the user, even where the caller set no failure handler. */
+    (function installServerCallLayer() {
+      try {
+        if (!window.google || !google.script || !google.script.run) return;
+        const realRun = google.script.run;
+        const READ_TTL_MS = 90000;
+        const READ_METHODS = {
+          getHistoricalAnalyticsData: 1, getWorkdayCalc: 1, getComprehensiveSummaries: 1, getShiftSettings: 1, getImportShiftThresholds: 1,
+          getOvertimeLogs: 1, getMyOvertimeLogs: 1, getOvertimeTeamOptions: 1, getPositionsList: 1,
+          getEmployeeAttendance: 1, getMemberProfileDetails: 1, getLeaveOptions: 1, getHolidays: 1,
+          getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1,
+          getTimeCorrections: 1, getMyTimeCorrections: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
+        };
+        const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1 };
+        const store = {};
+        const inflight = {};
+        const methodNames = [];
+        for (const key in realRun) { if (typeof realRun[key] === 'function' && key.indexOf('with') !== 0) methodNames.push(key); }
+        if (!methodNames.length) return;
+
+        function isCachedRead(name) { return !!READ_METHODS[name]; }
+        function clearAll() { Object.keys(store).forEach(function(key) { delete store[key]; }); }
+        function defaultFailure(err) {
+          try { if (typeof hideModalLoading === 'function') hideModalLoading(); } catch (e) {}
+          const message = (err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่';
+          try { if (typeof showModalAlert === 'function') showModalAlert('เชื่อมต่อไม่สำเร็จ', message, 'error'); } catch (e) {}
+          if (window.console) console.warn('Server call failed', err);
+        }
+        function deliver(state, value) {
+          if (state.ok) state.ok(value, state.user);
+        }
+        function invoke(name, args, state) {
+          const cacheable = isCachedRead(name, args);
+          if (!cacheable && !NO_CACHE_EFFECT[name]) clearAll();
+          const fail = function(err) { if (state.fail) state.fail(err, state.user); else defaultFailure(err); };
+          let key = '';
+          if (cacheable) {
+            try { key = name + '|' + JSON.stringify(args); } catch (e) { key = ''; }
+          }
+          if (key && store[key] && Date.now() - store[key].at < READ_TTL_MS) {
+            const text = store[key].text;
+            window.setTimeout(function() { deliver(state, JSON.parse(text)); }, 0);
+            return;
+          }
+          if (key && inflight[key]) { inflight[key].push({ state: state, fail: fail }); return; }
+          if (key) inflight[key] = [{ state: state, fail: fail }];
+          const waiting = function() { const list = key ? inflight[key] : [{ state: state, fail: fail }]; if (key) delete inflight[key]; return list || []; };
+          let runner = realRun.withSuccessHandler(function(res) {
+            let text = null;
+            if (key) { try { text = JSON.stringify(res); if (text !== undefined) store[key] = { at: Date.now(), text: text }; } catch (e) {} }
+            waiting().forEach(function(item, index) {
+              try { deliver(item.state, index === 0 || text == null ? res : JSON.parse(text)); } catch (e) { if (window.console) console.error(e); }
+            });
+          }).withFailureHandler(function(err) {
+            waiting().forEach(function(item) { item.fail(err); });
+          });
+          runner[name].apply(runner, args);
+        }
+        function makeRunner(state) {
+          const runner = {
+            withSuccessHandler: function(fn) { return makeRunner(Object.assign({}, state, { ok: fn })); },
+            withFailureHandler: function(fn) { return makeRunner(Object.assign({}, state, { fail: fn })); },
+            withUserObject: function(obj) { return makeRunner(Object.assign({}, state, { user: obj })); }
+          };
+          methodNames.forEach(function(name) { runner[name] = function() { invoke(name, Array.prototype.slice.call(arguments), state); }; });
+          return runner;
+        }
+        const wrapped = makeRunner({});
+        Object.defineProperty(google.script, 'run', { configurable: true, get: function() { return wrapped; } });
+        if (google.script.run !== wrapped) return;
+        window.aceServerCache = { clear: clearAll };
+        /* Refresh buttons always fetch fresh data. */
+        document.addEventListener('click', function(event) {
+          const target = event.target && event.target.closest ? event.target.closest('[id*="Refresh"], [id*="refresh"], [data-refresh]') : null;
+          if (target) clearAll();
+        }, true);
+      } catch (e) {
+        if (window.console) console.warn('Server call layer not installed', e);
+      }
+    })();
+
     let currentUser = null;
     let clientIp = '127.0.0.1';
     let parsedExcelData = [];
@@ -2506,6 +2911,101 @@
       return String(value == null ? '' : value).replace(/[&<>\"']/g, function(ch) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' })[ch]; });
     }
 
+    /* Branded PDF: header style 2 + acknowledgement box drawn on every page */
+    function loadPdfLogo_() {
+      return new Promise(function(resolve) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function() { resolve(img); };
+        img.onerror = function() { resolve(null); };
+        setTimeout(function() { resolve(null); }, 5000);
+        img.src = companyLogoUrl;
+      });
+    }
+    function roundRectPath_(ctx, x, y, w, h, r) {
+      ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+    function drawPdfHeaderCanvas_(doc, widthPx, meta, logo) {
+      const W = widthPx, H = Math.round(widthPx * 0.085), c = doc.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d'), u = H / 100, font = "'Kanit','IBM Plex Sans Thai',Arial,sans-serif";
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#120b26'); bg.addColorStop(0.55, '#2a1650'); bg.addColorStop(1, '#3d2275');
+      roundRectPath_(ctx, 0, 0, W, H, 10 * u); ctx.fillStyle = bg; ctx.fill();
+      const strip = ctx.createLinearGradient(0, 0, W, 0);
+      strip.addColorStop(0, '#e255e6'); strip.addColorStop(0.5, '#8b6fd6'); strip.addColorStop(1, '#4ba3e3');
+      ctx.fillStyle = strip; ctx.fillRect(10 * u, H - 5 * u, W - 20 * u, 5 * u);
+      const tile = 68 * u, tx = 16 * u, ty = (H - tile) / 2 - 2 * u;
+      roundRectPath_(ctx, tx, ty, tile, tile, 12 * u); ctx.fillStyle = '#05040b'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1.5 * u; ctx.stroke();
+      if (logo) { try { ctx.drawImage(logo, tx + 5 * u, ty + 5 * u, tile - 10 * u, tile - 10 * u); } catch (e) {} }
+      else { ctx.fillStyle = '#fff'; ctx.font = '700 ' + (24 * u) + 'px ' + font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ACE', tx + tile / 2, ty + tile / 2); }
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#ffffff'; ctx.font = '700 ' + (30 * u) + 'px ' + font;
+      ctx.fillText('ACE CONTENT PORTAL', tx + tile + 18 * u, H * 0.47);
+      ctx.fillStyle = '#d9ccff'; ctx.font = '400 ' + (15 * u) + 'px ' + font;
+      ctx.fillText(String(meta.subtitle || 'ระบบบริหารเวลาทำงาน VJ / MC'), tx + tile + 18 * u, H * 0.72);
+      const badgeText = 'ฉบับจริง';
+      ctx.font = '600 ' + (14 * u) + 'px ' + font;
+      const bw = ctx.measureText(badgeText).width + 26 * u, bh = 24 * u, bx = W - 18 * u - bw, by = 14 * u;
+      roundRectPath_(ctx, bx, by, bw, bh, bh / 2); ctx.fillStyle = strip; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(badgeText, bx + bw / 2, by + bh * 0.7);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffffff'; ctx.font = '600 ' + (17 * u) + 'px ' + font;
+      ctx.fillText(String(meta.title || 'รายงาน'), bx - 14 * u, by + bh * 0.72);
+      ctx.fillStyle = '#e9e3ff'; ctx.font = '400 ' + (13.5 * u) + 'px ' + font;
+      ctx.fillText('งวดข้อมูล: ' + String(meta.period || '-'), W - 18 * u, H * 0.66);
+      ctx.fillText('วันที่พิมพ์: ' + new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }), W - 18 * u, H * 0.84);
+      return c;
+    }
+    function drawPdfAckCanvas_(doc, widthPx) {
+      const W = widthPx, H = Math.round(widthPx * 0.04), c = doc.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d'), u = H / 100, font = "'Kanit','IBM Plex Sans Thai',Arial,sans-serif";
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+      const bw = W * 0.5, bx = W - bw;
+      roundRectPath_(ctx, bx + 2, 4 * u, bw - 4, H - 8 * u, 12 * u); ctx.fillStyle = '#faf8ff'; ctx.fill();
+      ctx.strokeStyle = '#8b6fd6'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#2a1650'; ctx.font = '600 ' + (30 * u) + 'px ' + font; ctx.textBaseline = 'middle';
+      ctx.fillText('ลงชื่อรับทราบ', bx + 18 * u, H / 2);
+      ctx.strokeStyle = '#9aa0b4'; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5;
+      const l1 = bx + bw * 0.27, l2 = bx + bw * 0.62;
+      ctx.beginPath(); ctx.moveTo(l1, H * 0.68); ctx.lineTo(l2, H * 0.68); ctx.stroke();
+      ctx.fillStyle = '#2a1650'; ctx.fillText('วันที่', l2 + 14 * u, H / 2);
+      ctx.beginPath(); ctx.moveTo(l2 + 90 * u, H * 0.68); ctx.lineTo(W - 22 * u, H * 0.68); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#7a7f93'; ctx.font = '400 ' + (24 * u) + 'px ' + font;
+      ctx.fillText('ACE CONTENT PORTAL · เอกสารสำหรับใช้ภายในองค์กร', 4, H / 2);
+      return c;
+    }
+    function saveBrandedPdf_(doc, report, options, meta) {
+      const landscape = options.jsPDF && options.jsPDF.orientation === 'landscape';
+      const pageW = landscape ? 297 : 210, side = 8;
+      const contentW = pageW - side * 2, headerH = contentW * 0.085, ackH = contentW * 0.04;
+      const opts = Object.assign({}, options, { margin: [headerH + side + 4, side, ackH + side + 4, side] });
+      const inlineHeader = report.querySelector('header.header, header.head');
+      return Promise.all([loadPdfLogo_(), Promise.resolve(doc.fonts && doc.fonts.ready).catch(function() {})]).then(function(r) {
+        const logo = r[0];
+        let headerImg, ackImg;
+        try { headerImg = drawPdfHeaderCanvas_(doc, 2400, meta || {}, logo).toDataURL('image/png'); }
+        catch (e) { headerImg = drawPdfHeaderCanvas_(doc, 2400, meta || {}, null).toDataURL('image/png'); }
+        ackImg = drawPdfAckCanvas_(doc, 2400).toDataURL('image/png');
+        if (inlineHeader) inlineHeader.style.display = 'none';
+        return html2pdf().set(opts).from(report).toPdf().get('pdf').then(function(pdf) {
+          const n = pdf.internal.getNumberOfPages();
+          const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+          for (let i = 1; i <= n; i++) {
+            pdf.setPage(i);
+            pdf.addImage(headerImg, 'PNG', side, side, pw - side * 2, headerH);
+            pdf.addImage(ackImg, 'PNG', side, ph - side - ackH, pw - side * 2, ackH);
+            pdf.setFontSize(7); pdf.setTextColor(140, 140, 160);
+            pdf.text(i + ' / ' + n, pw / 2, ph - 3, { align: 'center' });
+          }
+          pdf.save(opts.filename);
+        });
+      }).finally(function() { if (inlineHeader) inlineHeader.style.display = ''; });
+    }
+
     function mountReportDocument_(targetWindow, html) {
       const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
       const targetDocument = targetWindow.document;
@@ -2650,15 +3150,41 @@
       } else {
         $('#loadingElapsed').addClass('d-none');
       }
-      const modalEl = document.getElementById('loadingModal');
-      let modalInstance = bootstrap.Modal.getInstance(modalEl);
-      if (!modalInstance) {
-        modalInstance = new bootstrap.Modal(modalEl, { backdrop: 'static', keyboard: false });
+      /* Quick calls finish without the dialog ever appearing: a thin bar shows
+         at once and the dialog only opens if the call is still running. */
+      setQuietLoading_(true);
+      if (window.lxLoadingDelay) window.clearTimeout(window.lxLoadingDelay);
+      const openDialog = function() {
+        window.lxLoadingDelay = null;
+        const modalEl = document.getElementById('loadingModal');
+        let modalInstance = bootstrap.Modal.getInstance(modalEl);
+        if (!modalInstance) {
+          modalInstance = new bootstrap.Modal(modalEl, { backdrop: 'static', keyboard: false });
+        }
+        modalInstance.show();
+      };
+      if (showElapsed) openDialog();
+      else window.lxLoadingDelay = window.setTimeout(openDialog, 450);
+    }
+
+    function setQuietLoading_(active) {
+      let bar = document.getElementById('lxLoadingBar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'lxLoadingBar';
+        bar.className = 'lx-loading-bar';
+        bar.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(bar);
       }
-      modalInstance.show();
+      bar.classList.toggle('active', !!active);
     }
 
     function hideModalLoading(onHidden) {
+      setQuietLoading_(false);
+      if (window.lxLoadingDelay) {
+        window.clearTimeout(window.lxLoadingDelay);
+        window.lxLoadingDelay = null;
+      }
       if (window.loadingElapsedTimer) window.clearInterval(window.loadingElapsedTimer);
       window.loadingElapsedTimer = null;
       $('#loadingElapsed').addClass('d-none');
@@ -2690,6 +3216,8 @@
         try { localStorage.setItem('ace_mobile_install_notice_dismissed_v1', '1'); } catch (error) {}
       });
       $('#btnShowMobileInstallGuide').on('click', showMobileInstallGuide);
+      $('#btnShowDesktopInstallGuide').on('click', showDesktopInstallGuide);
+      $('#btnCopyAppUrl').on('click', function() { const v = $('#desktopAppUrl').val(); if (navigator.clipboard && v) navigator.clipboard.writeText(v).then(function() { $('#btnCopyAppUrl').html('\x3Ci class="fa-solid fa-check me-1">\x3C/i>คัดลอกแล้ว'); }); });
       $('#importNameMismatchModal').on('click', '.btn-mismatch-use-candidate', function() {
         const index = Number($(this).data('idx'));
         const candidate = JSON.parse(decodeURIComponent($(this).attr('data-candidate')));
@@ -3059,6 +3587,16 @@
       else showNotice();
     }
 
+    function showDesktopInstallGuide() {
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('desktopInstallModal')).show();
+      google.script.run.withSuccessHandler(function(info) {
+        info = info || {};
+        if (info.appUrl) $('#desktopAppUrl').val(info.appUrl);
+        if (info.winUrl) $('#desktopDownloadWin').attr('href', info.winUrl);
+        if (info.macUrl) $('#desktopDownloadMac').attr('href', info.macUrl);
+      }).withFailureHandler(function() {}).getDesktopInstallInfo();
+    }
+
     function showMobileInstallGuide() {
       $('#mobileInstallWelcome').text('');
       $('#btnInstallMobileApp').toggleClass('d-none', !deferredInstallPrompt);
@@ -3130,6 +3668,7 @@
             currentUser = res.user;
             setupUserProfileUI();
             showView('view-admin-analytics');
+            loadAdminTodo();
             loadAnalyticsDashboard();
             showLoginSuccessNotice('สิทธิ์การใช้งาน: ' + currentUser.role);
           } else {
@@ -3140,6 +3679,7 @@
     }
 
     function setupUserProfileUI() {
+      registerThisDevice();
       $('#sidebar').removeClass('d-none');
       $('#btnToggleSidebar').removeClass('d-none');
       $('body').addClass('mobile-nav-visible');
@@ -3623,7 +4163,7 @@
         if (downloadButton) downloadButton.disabled = true;
         const imagesReady = !logo || logo.complete ? Promise.resolve() : new Promise(resolve => { logo.onload = resolve; logo.onerror = resolve; setTimeout(resolve, 5000); });
         Promise.all([Promise.resolve(pdfDocument.fonts && pdfDocument.fonts.ready), imagesReady])
-          .then(function() { return html2pdf().set(options).from(report).save(filename); })
+          .then(function() { return saveBrandedPdf_(pdfDocument, report, Object.assign({ filename: filename }, options), { title: title, period: month }); })
           .then(function() {
             hideModalLoading();
             const status = pdfDocument.getElementById('pdfStatus');
@@ -4077,7 +4617,7 @@ function renderMonthlyAttendancePDF(month) {
     button.disabled = true;
     const logoReady = !logo || logo.complete ? Promise.resolve() : new Promise(resolve => { logo.onload = resolve; logo.onerror = resolve; setTimeout(resolve, 5000); });
     Promise.all([Promise.resolve(monthlyReportDocument.fonts && monthlyReportDocument.fonts.ready), logoReady])
-      .then(function() { return html2pdf().set(options).from(report).save(options.filename); })
+      .then(function() { return saveBrandedPdf_(monthlyReportDocument, report, options, { title: 'รายงานสรุปการเข้างาน', period: monthTitle }); })
       .then(function() { button.textContent = 'ดาวน์โหลด PDF อีกครั้ง'; button.disabled = false; })
       .catch(function(error) {
         button.disabled = false;
@@ -4873,6 +5413,28 @@ function handleAddMemberToTeam(e) {
     .addNewMemberToTeam(memberObj, currentUser, clientIp);
 }
 
+    let adminUsersCache = [];
+    let editingAdminUsername = '';
+    function setAdminModalMode(editing) {
+      $('#addAdminModal .modal-header-title').text(editing ? 'แก้ไขบัญชีผู้ดูแลระบบ' : 'เพิ่มผู้ดูแลระบบใหม่');
+      $('#newAdminUsername').prop('readonly', editing);
+      $('#newAdminPassword, #confirmAdminPassword').prop('required', !editing).val('');
+      $('#newAdminPassword').attr('placeholder', editing ? 'เว้นว่างถ้าไม่เปลี่ยนรหัสผ่าน' : '');
+      $('#newAdminRole').prop('disabled', editing);
+    }
+    function openEditAdmin(username) {
+      const u = adminUsersCache.filter(function(x) { return String(x.username) === username; })[0];
+      if (!u) return;
+      editingAdminUsername = username;
+      setAdminModalMode(true);
+      $('#newAdminUsername').val(u.username);
+      $('#newAdminName').val(u.name || '');
+      $('#newAdminTikTokId').val(u.idTikTok || '');
+      $('#newAdminRole').val(u.role === 'Super Admin' ? 'Super Admin' : 'Admin');
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('addAdminModal')).show();
+    }
+    $(document).on('hidden.bs.modal', '#addAdminModal', function() { if (editingAdminUsername) { editingAdminUsername = ''; setAdminModalMode(false); $('#formAddAdmin')[0].reset(); } });
+
     function loadAdminUsers() {
       google.script.run
         .withSuccessHandler(function(res) {
@@ -4894,12 +5456,14 @@ function handleAddMemberToTeam(e) {
                   '\x3Ctd>\x3Cspan class="badge ' + badgeClass + '">' + escapeHtml(u.role) + '\x3C/span>\x3C/td>' +
                   '\x3Ctd>\x3Csmall>' + escapeHtml(u.idTikTok || '-') + '\x3C/small>\x3C/td>' +
                   '\x3Ctd>\x3Csmall>' + escapeHtml(u.createdAt) + '\x3C/small>\x3C/td>' +
-                  '\x3Ctd>\x3Cbutton class="btn btn-sm btn-outline-danger btn-del-admin" data-username="' + escapeHtml(u.username) + '">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/td>' +
+                  '\x3Ctd class="text-nowrap">\x3Cbutton class="btn btn-sm btn-outline-secondary btn-edit-admin me-1" title="แก้ไข" data-username="' + escapeHtml(u.username) + '">\x3Ci class="fa-solid fa-pen">\x3C/i>\x3C/button>\x3Cbutton class="btn btn-sm btn-outline-danger btn-del-admin" title="ลบ" data-username="' + escapeHtml(u.username) + '">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/td>' +
                 '\x3C/tr>'
               );
             });
 
+            adminUsersCache = res.users;
             $('.btn-del-admin').on('click', function() { deleteAdminUser($(this).data('username')); });
+            $('.btn-edit-admin').on('click', function() { openEditAdmin(String($(this).data('username'))); });
           }
         })
         .manageAdminUsers('GET_ALL', null, currentUser, clientIp);
@@ -4907,6 +5471,20 @@ function handleAddMemberToTeam(e) {
 
     function handleCreateAdmin(e) {
       e.preventDefault();
+      if (editingAdminUsername) {
+        const pw = $('#newAdminPassword').val();
+        if (pw && !updatePasswordCheck('#newAdminPassword', '#confirmAdminPassword', '#adminPasswordCheck', false)) {
+          showModalAlert('ตรวจสอบรหัสผ่าน', 'รหัสผ่านใหม่ต้องมี 5–8 ตัวอักษรและยืนยันให้ตรงกัน', 'warning');
+          return;
+        }
+        showModalLoading('กำลังบันทึก...');
+        google.script.run.withSuccessHandler(function(res) {
+          hideModalLoading();
+          if (res.success) { $('#addAdminModal').modal('hide'); showModalAlert('สำเร็จ', res.message, 'success'); loadAdminUsers(); }
+          else showModalAlert('ข้อผิดพลาด', res.message, 'error');
+        }).manageAdminUsers('UPDATE', { username: editingAdminUsername, password: pw, name: $('#newAdminName').val(), idTikTok: $('#newAdminTikTokId').val() }, currentUser, clientIp);
+        return;
+      }
       if (!updatePasswordCheck('#newAdminPassword', '#confirmAdminPassword', '#adminPasswordCheck', false)) {
         showModalAlert('ตรวจสอบรหัสผ่าน', 'กรุณากำหนดรหัสผ่าน 5–8 ตัวอักษรและยืนยันให้ตรงกัน', 'warning');
         return;
@@ -5296,6 +5874,7 @@ function handleAddMemberToTeam(e) {
         }, 30);
       } else if (tabName === 'admin-analytics') {
         showView('view-admin-analytics');
+        loadAdminTodo();
         loadAnalyticsDashboard();
       } else if (tabName === 'admin-upload') {
         showView('view-admin-upload');
@@ -5328,6 +5907,12 @@ function handleAddMemberToTeam(e) {
       } else if (tabName === 'admin-leave') {
         showView('view-admin-leave');
         initAdminLeavePage();
+      } else if (tabName === 'admin-workdays') {
+        showView('view-admin-workdays');
+        initWorkdaysPage();
+      } else if (tabName === 'account-sessions') {
+        showView('view-account-sessions');
+        loadAccountSessions();
       } else if (tabName === 'super-automation') {
         showView('view-super-automation');
         loadAutomationStatus();
@@ -5335,7 +5920,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation').addClass('d-none');
+      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-admin-workdays, #view-account-sessions').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -6644,6 +7229,10 @@ function handleSavePositions() {
           ((res && res.members) || []).filter(function(m) { return m.employmentStatus !== 'Resigned'; }).forEach(function(m) {
             $select.append(new Option(m.stgeName + ' · ' + m.team + (m.employeeId ? ' · ' + m.employeeId : ''), JSON.stringify({ stgeName: String(m.stgeName), team: String(m.team || ''), employeeId: String(m.employeeId || '') })));
           });
+          if ($.fn.select2) {
+            if ($select.hasClass('select2-hidden-accessible')) $select.select2('destroy');
+            $select.select2({ theme: 'bootstrap-5', width: '100%', placeholder: '-- พิมพ์ค้นหาชื่อ / ทีม / รหัส --', allowClear: true, language: { noResults: function() { return 'ไม่พบพนักงานที่ตรงกับคำค้น'; } } });
+          }
         });
       }
       loadLeaveTypes(function() { fillLeaveTypeSelect($('#adminLeaveType')); renderLeaveQuotaFields(); });
@@ -6659,12 +7248,76 @@ function handleSavePositions() {
       });
     }
 
+    let adminLeavesCache = [];
+    const LEAVE_STATUS_TH = { Pending: 'รออนุมัติ', Approved: 'อนุมัติแล้ว', Rejected: 'ไม่อนุมัติ', Cancelled: 'ยกเลิก' };
+    function leaveExportFilterLabel_() {
+      return 'เดือน ' + ($('#leaveFilterMonth').val() || '-') + ' · สถานะ ' + $('#leaveFilterStatus option:selected').text() + ' · ทีม ' + $('#leaveFilterTeam option:selected').text();
+    }
+    function leaveExportRows_() {
+      return adminLeavesCache.map(function(l, i) {
+        return { 'ลำดับ': i + 1, 'รหัสพนักงาน': l.employeeId || '', 'Stage Name': l.stgeName, 'ทีม': l.team, 'ประเภทการลา': l.typeLabel, 'วันที่เริ่ม': l.startDate, 'วันที่สิ้นสุด': l.endDate, 'ช่วงเวลา': l.portion === 'AM' ? 'เช้า' : l.portion === 'PM' ? 'บ่าย' : 'ทั้งวัน', 'จำนวนวัน': Number(l.days) || 0, 'เหตุผล': l.reason || '', 'สถานะ': LEAVE_STATUS_TH[l.status] || l.status, 'ผู้พิจารณา': l.reviewedBy || '', 'หมายเหตุผู้พิจารณา': l.reviewNote || '' };
+      });
+    }
+    function exportLeavesExcel() {
+      if (!adminLeavesCache.length) return showModalAlert('ไม่มีข้อมูล', 'กดโหลดรายการลาก่อน แล้วค่อยส่งออก', 'warning');
+      if (typeof XLSX === 'undefined') return showModalAlert('ส่งออกไม่ได้', 'โหลดเครื่องมือ Excel ไม่สำเร็จ กรุณารีเฟรชหน้า', 'error');
+      const rows = leaveExportRows_();
+      const byPerson = {};
+      rows.forEach(function(r) {
+        if (r['สถานะ'] !== LEAVE_STATUS_TH.Approved) return;
+        const k = r['Stage Name'] + '|' + r['ทีม'];
+        if (!byPerson[k]) byPerson[k] = { 'รหัสพนักงาน': r['รหัสพนักงาน'], 'Stage Name': r['Stage Name'], 'ทีม': r['ทีม'], 'รวมวันลาที่อนุมัติ': 0 };
+        byPerson[k]['รวมวันลาที่อนุมัติ'] += r['จำนวนวัน'];
+        byPerson[k][r['ประเภทการลา']] = (byPerson[k][r['ประเภทการลา']] || 0) + r['จำนวนวัน'];
+      });
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'รายการลา');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.keys(byPerson).map(function(k) { return byPerson[k]; })), 'สรุปรายคน');
+      XLSX.writeFile(wb, 'ACE_Leave_Report_' + ($('#leaveFilterMonth').val() || 'all') + '.xlsx');
+    }
+    function exportLeavesPdf() {
+      if (!adminLeavesCache.length) return showModalAlert('ไม่มีข้อมูล', 'กดโหลดรายการลาก่อน แล้วค่อยส่งออก', 'warning');
+      if (typeof html2pdf !== 'function') return showModalAlert('ส่งออก PDF ไม่ได้', 'โหลดเครื่องมือสร้าง PDF ไม่สำเร็จ กรุณารีเฟรชหน้าแล้วลองใหม่', 'error');
+      const w = window.open('', '_blank');
+      if (!w) return showModalAlert('ถูกบล็อกการเปิดแท็บใหม่', 'โปรดอนุญาต Pop-up บนเบราว์เซอร์เพื่อแสดงรายงาน', 'warning');
+      const rows = leaveExportRows_();
+      const totals = { Pending: 0, Approved: 0, Rejected: 0, Cancelled: 0 };
+      adminLeavesCache.forEach(function(l) { if (totals[l.status] != null) totals[l.status] += Number(l.days) || 0; });
+      const period = $('#leaveFilterMonth').val() || '-';
+      const body = rows.map(function(r) {
+        return '<tr><td>' + r['ลำดับ'] + '</td><td class="left"><b>' + escapeHtml(r['Stage Name']) + '</b><br><small>' + escapeHtml(r['รหัสพนักงาน']) + '</small></td><td>' + escapeHtml(r['ทีม']) + '</td><td>' + escapeHtml(r['ประเภทการลา']) + '</td><td>' + escapeHtml(r['วันที่เริ่ม'] + (r['วันที่สิ้นสุด'] !== r['วันที่เริ่ม'] ? ' – ' + r['วันที่สิ้นสุด'] : '')) + '</td><td>' + escapeHtml(r['ช่วงเวลา']) + '</td><td>' + r['จำนวนวัน'] + '</td><td class="left">' + escapeHtml(r['เหตุผล'] || '-') + '</td><td>' + escapeHtml(r['สถานะ']) + '</td><td>' + escapeHtml(r['ผู้พิจารณา'] || '-') + '</td></tr>';
+      }).join('');
+      const html = '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>รายงานการลา ' + escapeHtml(period) + '</title><link href="https:\/\/fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet"><style>' +
+        '*{box-sizing:border-box}body{font-family:Kanit,Arial,sans-serif;color:#141225;background:#f3f2f8;margin:0;padding:18px;font-size:10px}.actions{max-width:1120px;margin:0 auto 12px;display:flex;justify-content:flex-end;gap:8px}.actions button{border:0;border-radius:6px;padding:8px 14px;font:600 12px Kanit;cursor:pointer;background:#141225;color:#fff}.actions .download{background:#7254cc}.report{max-width:1120px;margin:auto;background:#fff;padding:22px 26px;border-radius:8px}.header{background:linear-gradient(100deg,#120b26,#3d2275);color:#fff;padding:14px 18px;border-radius:10px;margin-bottom:14px;font-size:16px;font-weight:700}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.kpi{border:1px solid #ddd8ee;border-radius:8px;padding:9px;text-align:center}.kpi label{display:block;color:#5d5a72;font-size:9px}.kpi strong{font-size:16px;color:#7254cc}.filters{color:#6b6880;font-size:9px;margin-bottom:8px}table{width:100%;border-collapse:collapse;font-size:9px}th{background:#141225;color:#fff;padding:6px 5px;border:1px solid #ddd8ee}td{padding:5px;border:1px solid #ddd8ee;text-align:center}td.left{text-align:left}tbody tr:nth-child(even){background:#f8f7fc}tr{break-inside:avoid}.signatures{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px;break-inside:avoid}.sign{border:1px solid #ddd8ee;border-radius:8px;padding:10px;text-align:center;min-height:70px}.line{border-bottom:1px dashed #9aa0b4;margin:22px 6px 5px}@page{size:A4 landscape;margin:8mm}@media print{body{padding:0;background:#fff}.actions{display:none}.report{padding:0}thead{display:table-header-group}}' +
+        '</style></head><body><div class="actions"><button id="printLeaveReport">พิมพ์รายงาน</button><button id="downloadLeaveReport" class="download">ดาวน์โหลด PDF</button></div><main class="report" id="report">' +
+        '<header class="header">ACE CONTENT PORTAL · รายงานการลา ' + escapeHtml(period) + '</header>' +
+        '<section class="kpis"><div class="kpi"><label>คำขอทั้งหมด</label><strong>' + rows.length + ' รายการ</strong></div><div class="kpi"><label>อนุมัติแล้ว</label><strong>' + totals.Approved + ' วัน</strong></div><div class="kpi"><label>รออนุมัติ</label><strong>' + totals.Pending + ' วัน</strong></div><div class="kpi"><label>ไม่อนุมัติ / ยกเลิก</label><strong>' + (totals.Rejected + totals.Cancelled) + ' วัน</strong></div></section>' +
+        '<div class="filters">เงื่อนไข: ' + escapeHtml(leaveExportFilterLabel_()) + '</div>' +
+        '<table><thead><tr><th>#</th><th>พนักงาน</th><th>ทีม</th><th>ประเภท</th><th>วันที่</th><th>ช่วง</th><th>วัน</th><th>เหตุผล</th><th>สถานะ</th><th>ผู้พิจารณา</th></tr></thead><tbody>' + body + '</tbody></table>' +
+        '<section class="signatures"><div class="sign"><b>ผู้จัดทำรายงาน</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้รับทราบ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div><div class="sign"><b>ผู้อนุมัติ</b><div class="line"></div><small>วันที่ ........../........../..........</small></div></section>' +
+        '</main></body></html>';
+      const d = mountReportDocument_(w, html);
+      const report = d.getElementById('report');
+      d.getElementById('printLeaveReport').addEventListener('click', function() { w.print(); });
+      const btn = d.getElementById('downloadLeaveReport');
+      const options = { filename: 'ACE_Leave_Report_' + period + '.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 1.5, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1120 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'] } };
+      function go() {
+        btn.disabled = true;
+        saveBrandedPdf_(d, report, options, { title: 'รายงานการลา', period: period })
+          .then(function() { btn.disabled = false; btn.textContent = 'ดาวน์โหลด PDF อีกครั้ง'; })
+          .catch(function(e) { btn.disabled = false; showModalAlert('ส่งออก PDF ไม่สำเร็จ', (e && e.message) || 'ลองกดดาวน์โหลดในแท็บรายงานอีกครั้ง', 'error'); });
+      }
+      btn.addEventListener('click', go);
+      go();
+    }
+
     function loadAdminLeaves() {
       const filter = { period: $('#leaveFilterMonth').val(), status: $('#leaveFilterStatus').val(), team: $('#leaveFilterTeam').val() };
       callServer('getLeaveRequests', [filter, currentUser], function(res) {
         const $body = $('#leaveTableBody').empty();
         if (!res || !res.success) { $body.append('\x3Ctr>\x3Ctd colspan="8" class="text-center text-muted">' + escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
         updateLeavePendingBadge();
+        adminLeavesCache = res.leaves.slice();
         if (!res.leaves.length) { $body.append('\x3Ctr>\x3Ctd colspan="8" class="text-center text-muted">ไม่พบคำขอลา\x3C/td>\x3C/tr>'); return; }
         res.leaves.forEach(function(l) {
           let actions = '';
@@ -6675,6 +7328,80 @@ function handleSavePositions() {
         });
       });
     }
+
+    /* ---------- Admin: to do today ---------- */
+    let adminTodoCache = null;
+    const TODO_KIND_LABELS = { LEAVE: 'วันลา', CORRECTION: 'แก้เวลา', OT: 'OT' };
+
+    function loadAdminTodo() {
+      if (!currentUser || currentUser.userType !== 'Admin') return;
+      google.script.run.withSuccessHandler(function(res) {
+        adminTodoCache = res && res.success ? res : null;
+        renderAdminTodo();
+      }).withFailureHandler(function() {
+        $('#todoSummary').text('โหลดรายการไม่สำเร็จ กดปุ่มโหลดใหม่');
+      }).getAdminTodo(currentUser);
+    }
+
+    function renderAdminTodo() {
+      const res = adminTodoCache;
+      const $body = $('#todoTableBody').empty();
+      $('#todoCheckAll').prop('checked', false);
+      updateTodoButtons();
+      if (!res) { $('#todoSummary').text('โหลดรายการไม่สำเร็จ'); $body.append('\x3Ctr>\x3Ctd colspan="4" class="text-center text-muted py-3">-\x3C/td>\x3C/tr>'); return; }
+      const total = res.items.length;
+      $('#todoSummary').text(total ? 'รออนุมัติ ' + total + ' รายการ (ลา ' + res.counts.leave + ' · แก้เวลา ' + res.counts.correction + ' · OT ' + res.counts.ot + ')' : 'ไม่มีคำขอค้างอนุมัติ');
+      const scanText = res.lastScanDate ? res.lastScanDate + (res.daysSinceScan > 1 ? ' (' + res.daysSinceScan + ' วันก่อน)' : '') : 'ยังไม่มี';
+      const scanWarn = res.daysSinceScan == null || res.daysSinceScan > 2;
+      const backupText = res.lastBackupError ? 'ผิดพลาด' : (res.lastBackupAt || 'ยังไม่เคยสำรอง');
+      const tile = function(label, value, warn, note) {
+        return '\x3Cdiv class="col-12 col-md-4">\x3Cdiv class="border rounded p-3 h-100">\x3Cdiv class="small text-muted">' + escapeHtml(label) + '\x3C/div>\x3Cdiv class="fs-6 ' + (warn ? 'text-warning' : '') + '">' + escapeHtml(value) + '\x3C/div>' + (note ? '\x3Cdiv class="small text-muted">' + escapeHtml(note) + '\x3C/div>' : '') + '\x3C/div>\x3C/div>';
+      };
+      const missing = res.missingOut || [];
+      $('#todoStatus').html(
+        tile('นำเข้าไฟล์สแกนล่าสุด', scanText, scanWarn, scanWarn ? 'ควรนำเข้าไฟล์ล่าสุด' : '') +
+        tile('ไม่มีเวลาออก (วันที่นำเข้าล่าสุด)', missing.length + ' คน', missing.length > 0, missing.slice(0, 4).map(function(m) { return m.stgeName; }).join(', ') + (missing.length > 4 ? ' ...' : '')) +
+        tile('สำรองข้อมูลล่าสุด', backupText, !!res.lastBackupError || !res.lastBackupAt, res.lastBackupError ? res.lastBackupError.slice(0, 80) : ''));
+      if (!total) { $body.append('\x3Ctr>\x3Ctd colspan="4" class="text-center text-muted py-3">เรียบร้อย ไม่มีงานค้าง\x3C/td>\x3C/tr>'); return; }
+      res.items.forEach(function(item, index) {
+        $body.append('\x3Ctr>\x3Ctd>\x3Cinput type="checkbox" class="form-check-input todo-check" data-index="' + index + '" aria-label="เลือก">\x3C/td>' +
+          '\x3Ctd>\x3Cspan class="badge bg-light">' + escapeHtml(TODO_KIND_LABELS[item.kind] || item.kind) + '\x3C/span>\x3C/td>' +
+          '\x3Ctd>\x3Cstrong>' + escapeHtml(item.stgeName) + '\x3C/strong>\x3Cdiv class="small text-muted">' + escapeHtml(item.team) + '\x3C/div>\x3C/td>' +
+          '\x3Ctd>\x3Cdiv>' + escapeHtml(item.title) + '\x3C/div>\x3Cdiv class="small text-muted">' + escapeHtml(item.detail) + '\x3C/div>\x3C/td>\x3C/tr>');
+      });
+    }
+
+    function selectedTodoItems() {
+      if (!adminTodoCache) return [];
+      return $('.todo-check:checked').map(function() { const item = adminTodoCache.items[Number($(this).data('index'))]; return item ? { kind: item.kind, id: item.id } : null; }).get().filter(Boolean);
+    }
+
+    function updateTodoButtons() {
+      const count = $('.todo-check:checked').length;
+      $('#btnTodoApprove').prop('disabled', !count).html('\x3Ci class="fa-solid fa-check me-1">\x3C/i>อนุมัติที่เลือก' + (count ? ' (' + count + ')' : ''));
+      $('#btnTodoReject').prop('disabled', !count);
+    }
+
+    function reviewSelectedTodo(decision) {
+      const items = selectedTodoItems();
+      if (!items.length) return;
+      const verb = decision === 'Approved' ? 'อนุมัติ' : 'ไม่อนุมัติ';
+      showModalConfirm(verb + ' ' + items.length + ' รายการ?', 'ระบบจะ' + verb + 'คำขอที่เลือกทั้งหมด', function() {
+        callServer('reviewRequestsBulk', [items.slice(0, 50), decision, currentUser, clientIp], function(res) {
+          showModalAlert(res && res.success ? 'เรียบร้อย' : 'ดำเนินการไม่สำเร็จ', (res && res.message) || '', res && res.success && !(res.failed || []).length ? 'success' : 'warning');
+          loadAdminTodo();
+          if (typeof updateLeavePendingBadge === 'function') updateLeavePendingBadge();
+        }, 'กำลัง' + verb + '...');
+      });
+    }
+
+    $(document).ready(function() {
+      $(document).on('change', '.todo-check', updateTodoButtons);
+      $('#todoCheckAll').on('change', function() { $('.todo-check').prop('checked', this.checked); updateTodoButtons(); });
+      $('#btnRefreshTodo').on('click', loadAdminTodo);
+      $('#btnTodoApprove').on('click', function() { reviewSelectedTodo('Approved'); });
+      $('#btnTodoReject').on('click', function() { reviewSelectedTodo('Rejected'); });
+    });
 
     function updateLeavePendingBadge() {
       if (!currentUser || currentUser.userType !== 'Admin') return;
@@ -6744,6 +7471,131 @@ function handleSavePositions() {
       }, 'กำลังบันทึก...');
     }
 
+    /* ---------- Admin: working-day calculation ---------- */
+    let workdayCache = null;
+    const workdayDirty = {};
+    const WD_BADGE = ' \x3Cspan class="badge bg-primary-subtle text-primary-emphasis">กรอกเอง\x3C/span>';
+    function initWorkdaysPage() {
+      if (!$('#wdMonth').val()) { $('#wdMonth').val(currentMonthValue()); fillTeamSelects(['#wdTeam']); }
+      loadWorkdays();
+    }
+    function workdayRowKey(r) { return (r.employeeId || '') + '|' + r.stgeName + '|' + r.team; }
+    function loadWorkdays() {
+      if (Object.keys(workdayDirty).length && !window.confirm('มีค่าที่ยังไม่ได้บันทึก ต้องการคำนวณใหม่และทิ้งค่าที่แก้ไว้หรือไม่?')) return;
+      Object.keys(workdayDirty).forEach(function(k) { delete workdayDirty[k]; });
+      callServer('getWorkdayCalc', [$('#wdMonth').val(), $('#wdTeam').val(), currentUser], function(res) {
+        workdayCache = res && res.success ? res : null;
+        if (!workdayCache) { $('#wdTableBody').html('\x3Ctr>\x3Ctd colspan="10" class="text-center text-muted">' + escapeHtml((res && res.message) || 'คำนวณไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        $('#wdInfo').text('ข้อมูลสแกนถึงวันที่ ' + (res.judgeUntil || '-') + ' · วันหลังจากนี้ยังไม่นับ · พิมพ์ในช่อง "กรอกเอง" เพื่อใช้ตัวเลขของคุณแทน (เว้นว่าง = ใช้ค่าที่ระบบคำนวณ) แล้วกดบันทึก ค่าที่กรอกจะใช้ในไฟล์สรุปทำเงินเดือนด้วย');
+        renderWorkdays();
+      }, 'กำลังคำนวณวันทำงาน...');
+    }
+    function renderWorkdays() {
+      const $body = $('#wdTableBody').empty();
+      updateWorkdayDirty();
+      if (!workdayCache) return;
+      const q = String($('#wdSearch').val() || '').trim().toLowerCase();
+      const rows = workdayCache.rows.slice().sort(function(a, b) { return a.team.localeCompare(b.team) || a.stgeName.localeCompare(b.stgeName); })
+        .filter(function(r) { return !q || (r.stgeName + ' ' + (r.fullName || '') + ' ' + (r.employeeId || '')).toLowerCase().indexOf(q) >= 0; });
+      if (!rows.length) { $body.append('\x3Ctr>\x3Ctd colspan="10" class="text-center text-muted">ไม่พบพนักงาน\x3C/td>\x3C/tr>'); $('#wdTableFoot').empty(); return; }
+      let total = 0;
+      rows.forEach(function(r) {
+        const key = workdayRowKey(r);
+        const d = workdayDirty[key];
+        const val = d ? d.days : (r.overrideDays == null ? '' : r.overrideDays);
+        const note = d ? d.note : (r.overrideNote || '');
+        const finalDays = val === '' ? r.calculatedDays : Number(val);
+        total += Number(finalDays) || 0;
+        const by = r.overrideBy ? '\x3Cdiv class="small text-muted">แก้โดย ' + escapeHtml(r.overrideBy) + ' ' + escapeHtml(r.overrideAt) + '\x3C/div>' : '';
+        $body.append('\x3Ctr data-key="' + escapeHtml(key) + '">\x3Ctd>\x3Cstrong>' + escapeHtml(r.stgeName) + '\x3C/strong>\x3Cdiv class="small text-muted">' + escapeHtml(r.employeeId || '') + '\x3C/div>\x3C/td>\x3Ctd>' + escapeHtml(r.team) + '\x3C/td>\x3Ctd class="text-center">' + r.scheduledDays + '\x3C/td>\x3Ctd class="text-center">' + r.calculatedDays + '\x3C/td>\x3Ctd class="text-center">' + r.leaveDays + '\x3C/td>\x3Ctd class="text-center text-danger">' + r.absentDays + '\x3C/td>\x3Ctd class="text-center">' + r.holidayDays + '\x3C/td>' +
+          '\x3Ctd>\x3Cinput type="number" class="form-control form-control-sm text-center wd-days' + (d ? ' border-warning' : '') + '" min="0" max="31" step="0.5" placeholder="' + r.calculatedDays + '" value="' + escapeHtml(String(val)) + '">\x3C/td>' +
+          '\x3Ctd>\x3Cinput type="text" class="form-control form-control-sm wd-note" maxlength="200" placeholder="เหตุผล (ถ้ามี)" value="' + escapeHtml(note) + '">' + by + '\x3C/td>' +
+          '\x3Ctd class="text-center fw-bold wd-final">' + finalDays + (val !== '' ? WD_BADGE : '') + '\x3C/td>\x3C/tr>');
+      });
+      $('#wdTableFoot').html('\x3Ctr>\x3Cth colspan="9" class="text-end">รวมวันทำงานที่ใช้คำนวณ (' + rows.length + ' คน)\x3C/th>\x3Cth class="text-center">' + total + '\x3C/th>\x3C/tr>');
+    }
+    function updateWorkdayDirty() {
+      const n = Object.keys(workdayDirty).length;
+      $('#wdDirtyCount').text(n ? '(' + n + ')' : '');
+      $('#btnSaveWorkdays').prop('disabled', !n);
+    }
+    function onWorkdayInput() {
+      const $tr = $(this).closest('tr');
+      const key = String($tr.data('key'));
+      const r = workdayCache && workdayCache.rows.filter(function(x) { return workdayRowKey(x) === key; })[0];
+      if (!r) return;
+      const days = String($tr.find('.wd-days').val()).trim();
+      const note = String($tr.find('.wd-note').val());
+      const orig = r.overrideDays == null ? '' : String(r.overrideDays);
+      if (days === orig && note === (r.overrideNote || '')) delete workdayDirty[key];
+      else workdayDirty[key] = { employeeId: r.employeeId || '', stgeName: r.stgeName, team: r.team, days: days, note: note };
+      $tr.find('.wd-days').toggleClass('border-warning', !!workdayDirty[key]);
+      $tr.find('.wd-final').html((days === '' ? r.calculatedDays : Number(days)) + (days !== '' ? WD_BADGE : ''));
+      updateWorkdayDirty();
+    }
+    function saveWorkdays() {
+      const entries = Object.keys(workdayDirty).map(function(k) { return workdayDirty[k]; });
+      if (!entries.length) return;
+      const bad = entries.filter(function(e) { return e.days !== '' && (isNaN(Number(e.days)) || Number(e.days) < 0 || Number(e.days) > 31); });
+      if (bad.length) return showModalAlert('ตรวจสอบตัวเลข', 'จำนวนวันต้องอยู่ระหว่าง 0–31: ' + bad.map(function(e) { return e.stgeName; }).join(', '), 'warning');
+      callServer('saveWorkdayOverrides', [$('#wdMonth').val(), entries, currentUser, clientIp], function(res) {
+        if (res && res.success) { Object.keys(workdayDirty).forEach(function(k) { delete workdayDirty[k]; }); loadWorkdays(); }
+        showModalAlert(res && res.success ? 'บันทึกแล้ว' : 'บันทึกไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', res && res.success ? 'success' : 'error');
+      }, 'กำลังบันทึกวันทำงาน...');
+    }
+    function exportWorkdays() {
+      if (!workdayCache || typeof XLSX === 'undefined') return showModalAlert('ยังไม่มีข้อมูล', 'กด "คำนวณ" ก่อน แล้วจึง Export', 'warning');
+      const rows = [['รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ทีม', 'วันทำงานตามตาราง', 'มาทำงาน (ระบบคำนวณ)', 'ลา', 'ขาด', 'วันหยุด', 'กรอกเอง', 'หมายเหตุ', 'วันทำงานที่ใช้คำนวณ', 'แก้โดย']];
+      workdayCache.rows.forEach(function(r) { rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.scheduledDays, r.calculatedDays, r.leaveDays, r.absentDays, r.holidayDays, r.overrideDays == null ? '' : r.overrideDays, r.overrideNote || '', r.finalDays, r.overrideBy || '']); });
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), 'วันทำงาน');
+      XLSX.writeFile(book, 'ACE_Workdays_' + $('#wdMonth').val() + '.xlsx');
+    }
+
+    /* ---------- Account: sessions & devices ---------- */
+    function describeDevice() {
+      const ua = navigator.userAgent || '';
+      const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'อุปกรณ์อื่น';
+      const br = /Edg\x2F/.test(ua) ? 'Edge' : /OPR\x2F/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Line\x2F/.test(ua) ? 'LINE' : /CriOS|Chrome\x2F/.test(ua) ? 'Chrome' : /FxiOS|Firefox\x2F/.test(ua) ? 'Firefox' : /Safari\x2F/.test(ua) ? 'Safari' : 'เบราว์เซอร์';
+      return br + ' บน ' + os;
+    }
+    function registerThisDevice() {
+      if (!currentUser || !currentUser.sessionId || currentUser._deviceSent === currentUser.sessionId) return;
+      currentUser._deviceSent = currentUser.sessionId;
+      google.script.run.withFailureHandler(function() {}).registerSessionDevice(currentUser, describeDevice());
+    }
+    function deviceIcon(device) {
+      return /iPhone|Android/.test(device) ? 'fa-mobile-screen' : /iPad/.test(device) ? 'fa-tablet-screen-button' : 'fa-laptop';
+    }
+    function loadAccountSessions() {
+      if (!currentUser) return;
+      const isSuper = currentUser.userType === 'Admin' && currentUser.role === 'Super Admin';
+      $('#sessScope').toggleClass('d-none', !isSuper);
+      const scope = isSuper ? $('#sessScope').val() : 'MINE';
+      const who = currentUser.userType === 'Employee' ? currentUser.stgeName + ' · ทีม ' + currentUser.team : (currentUser.name || currentUser.username) + ' · ' + currentUser.role;
+      $('#sessAccountBox').html('\x3Cdiv class="rounded-circle d-flex align-items-center justify-content-center text-white flex-shrink-0" style="width:44px;height:44px;background:var(--lx-brand-grad,#7254cc)">\x3Ci class="fa-solid fa-user">\x3C/i>\x3C/div>\x3Cdiv class="flex-grow-1">\x3Cdiv class="fw-bold">' + escapeHtml(who) + '\x3C/div>\x3Cdiv class="small text-muted">อุปกรณ์นี้: ' + escapeHtml(describeDevice()) + '\x3C/div>\x3C/div>');
+      google.script.run.withSuccessHandler(function(res) {
+        const $body = $('#sessTableBody').empty();
+        $('#sessAccountCol').toggleClass('d-none', !(res && res.all));
+        if (!res || !res.success) { $body.append('\x3Ctr>\x3Ctd colspan="7" class="text-center text-muted">' + escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        if (!res.sessions.length) { $body.append('\x3Ctr>\x3Ctd colspan="7" class="text-center text-muted">ยังไม่มีประวัติ (เริ่มบันทึกตั้งแต่เข้าสู่ระบบครั้งถัดไปหลังอัปเดต)\x3C/td>\x3C/tr>'); return; }
+        res.sessions.forEach(function(x) {
+          const device = x.device || 'ไม่ทราบอุปกรณ์';
+          const badge = x.current ? '\x3Cspan class="badge bg-success">อุปกรณ์นี้\x3C/span>' : x.status === 'Active' ? '\x3Cspan class="badge bg-primary">ใช้งานอยู่\x3C/span>' : x.status === 'Expired' ? '\x3Cspan class="badge bg-secondary">หมดอายุ\x3C/span>' : '\x3Cspan class="badge bg-light text-dark border">ออกจากระบบแล้ว\x3C/span>';
+          const action = x.status === 'Active' && !x.current ? '\x3Cbutton class="btn btn-sm btn-outline-danger btn-sess-out" data-id="' + escapeHtml(x.sessionId) + '">ออกจากระบบ\x3C/button>' : '';
+          $body.append('\x3Ctr>\x3Ctd>\x3Ci class="fa-solid ' + deviceIcon(device) + ' text-muted me-2">\x3C/i>' + escapeHtml(device) + '\x3C/td>' + (res.all ? '\x3Ctd>' + escapeHtml(x.name || x.username) + '\x3Cdiv class="small text-muted">' + escapeHtml(x.userType + (x.role ? ' · ' + x.role : '')) + '\x3C/div>\x3C/td>' : '') + '\x3Ctd class="small">' + escapeHtml(x.ip || '-') + '\x3C/td>\x3Ctd class="small text-nowrap">' + escapeHtml(x.signedInAt) + '\x3C/td>\x3Ctd class="small text-nowrap">' + escapeHtml(x.lastActiveAt) + '\x3C/td>\x3Ctd>' + badge + '\x3C/td>\x3Ctd class="text-center">' + action + '\x3C/td>\x3C/tr>');
+        });
+      }).withFailureHandler(function() { $('#sessTableBody').html('\x3Ctr>\x3Ctd colspan="7" class="text-center text-muted">โหลดไม่สำเร็จ\x3C/td>\x3C/tr>'); }).listAccountSessions(currentUser, scope);
+    }
+    function signOutSession(id) {
+      showModalConfirm('ออกจากระบบอุปกรณ์?', id === 'OTHERS' ? 'อุปกรณ์อื่นทั้งหมดของบัญชีนี้จะต้องเข้าสู่ระบบใหม่' : 'อุปกรณ์นี้จะต้องเข้าสู่ระบบใหม่', function() {
+        google.script.run.withSuccessHandler(function(res) {
+          showModalAlert(res && res.success ? 'เรียบร้อย' : 'ทำรายการไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', res && res.success ? 'success' : 'error');
+          loadAccountSessions();
+        }).signOutAccountSession(currentUser, id, clientIp);
+      });
+    }
+
     /* ---------- Admin: attendance exceptions ---------- */
     function initExceptionsPage() {
       if (!$('#excMonth').val()) {
@@ -6776,6 +7628,30 @@ function handleSavePositions() {
           '\x3Ctd class="text-end">\x3Ci class="fa-solid fa-chevron-down text-muted">\x3C/i>\x3C/td>\x3C/tr>' +
           '\x3Ctr class="d-none exc-detail" data-index="' + index + '">\x3Ctd colspan="10" class="bg-light small">' + (r.details.length ? r.details.map(function(d) { return escapeHtml(d.date + ' ' + d.label + (d.time ? ' ' + d.time : '')); }).join('\x3Cbr>') : 'ไม่มีรายการ') + '\x3C/td>\x3C/tr>');
       });
+    }
+
+    function exportPayrollSummary() {
+      if (typeof XLSX === 'undefined') { showModalAlert('ยังโหลดไม่เสร็จ', 'กรุณารอสักครู่แล้วลองใหม่', 'warning'); return; }
+      const month = $('#excMonth').val() || currentMonthValue();
+      callServer('getWorkdayCalc', [month, $('#excTeam').val() || 'ALL', currentUser], function(res) {
+        if (!res || !res.success) { showModalAlert('สร้างสรุปไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', 'error'); return; }
+        const leaveTypes = [['SICK', 'ลาป่วย'], ['PERSONAL', 'ลากิจ'], ['VACATION', 'ลาพักร้อน'], ['OTHER', 'ลาอื่น ๆ']];
+        const header = ['รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ทีม', 'ตำแหน่ง', 'วันทำงานตามตาราง', 'มาทำงาน (วัน)', 'วันทำงานที่ใช้คำนวณ (กรอกเอง/ระบบ)', 'ขาด (วัน)', 'มาสาย (ครั้ง)', 'สายรวม (นาที)', 'ออกก่อน (ครั้ง)', 'ออกก่อนรวม (นาที)', 'ไม่มีเวลาออก (ครั้ง)']
+          .concat(leaveTypes.map(function(t) { return t[1] + ' (วัน)'; })).concat(['ลารวม (วัน)', 'วันหยุด (วัน)', 'ชั่วโมงทำงานรวม', 'OT อนุมัติ (ชม.)']);
+        const rows = [header];
+        res.rows.slice().sort(function(a, b) { return a.team.localeCompare(b.team) || a.stgeName.localeCompare(b.stgeName); }).forEach(function(r) {
+          const byType = r.leaveByType || {};
+          rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.role || '', r.scheduledDays, r.presentDays, r.finalDays, r.absentDays, r.lateDays, r.lateMinutes || 0, r.earlyDays, r.earlyMinutes || 0, r.missingOutDays]
+            .concat(leaveTypes.map(function(t) { return byType[t[0]] || 0; })).concat([r.leaveDays, r.holidayDays, r.workHours || 0, r.otHours || 0]));
+        });
+        const note = [['สรุปเงินเดือน ACE - Work Attendance เดือน ' + month], ['ข้อมูลสแกนถึงวันที่ ' + (res.judgeUntil || '-') + ' · วันหลังจากนี้ยังไม่นับ'], ['สร้างเมื่อ ' + new Date().toLocaleString('th-TH')]];
+        const sheet = XLSX.utils.aoa_to_sheet(rows);
+        sheet['!cols'] = header.map(function(h, i) { return { wch: i < 5 ? 16 : 12 }; });
+        const book = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(book, sheet, 'สรุปเงินเดือน');
+        XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(note), 'หมายเหตุ');
+        XLSX.writeFile(book, 'ACE_Payroll_Summary_' + month + '.xlsx');
+      }, 'กำลังสร้างสรุปเงินเดือน...');
     }
 
     function exportExceptions() {
@@ -6884,12 +7760,37 @@ function handleSavePositions() {
         $('#autoDailyDigest').prop('checked', res.notify.dailyDigest);
         $('#autoDigestHour').val(res.notify.digestHour);
         $('#autoKeepDays').val(res.keepDays);
+        $('#autoBackupHour').val(res.backupHour);
+        $('#autoBackupHourText').text(String(res.backupHour).padStart(2, '0') + ':00');
+        $('#autoBackupFolderInput').val(res.folderUrl || '');
+        $('#autoAuthHelp').toggleClass('d-none', !res.needsAuthorization);
+        loadArchiveStatus();
         $('#autoMailQuota').text((res.digestScheduled ? 'สรุปรายวันตั้งเวลาไว้แล้ว · ' : 'สรุปรายวันยังไม่ได้ตั้งเวลา · ') + (res.mailQuota != null ? 'โควตาอีเมลวันนี้เหลือ ' + res.mailQuota + ' ฉบับ' : ''));
       }, 'กำลังโหลดสถานะ...');
     }
 
+    function loadArchiveStatus() {
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res || !res.success) return;
+        $('#archLiveRows').text(Number(res.liveRows).toLocaleString());
+        $('#archArchiveRows').text(Number(res.archiveRows).toLocaleString());
+        $('#archCutoff').text(res.cutoff ? 'เก็บข้อมูลก่อน ' + res.cutoff + (res.lastArchiveAt ? ' · ย้ายล่าสุด ' + res.lastArchiveAt : '') : 'ยังไม่เคยย้าย');
+      }).getArchiveStatus(currentUser);
+    }
+
+    function archiveNow() {
+      const months = Number($('#archKeepMonths').val());
+      if (!Number.isInteger(months) || months < 3 || months > 60) { showModalAlert('จำนวนเดือนไม่ถูกต้อง', 'เลือก 3–60 เดือน', 'warning'); return; }
+      showModalConfirm('ย้ายข้อมูลเก่ากว่า ' + months + ' เดือน?', 'ระบบจะสำรองข้อมูลทั้งไฟล์ก่อน แล้วย้ายบันทึกเวลาเก่าไปชีต Attendance_Archive ไฟล์สแกนของวันที่ย้ายไปแล้วจะนำเข้าซ้ำไม่ได้', function() {
+        callServer('archiveOldAttendance', [months, currentUser, clientIp], function(res) {
+          showModalAlert(res && res.success ? 'เรียบร้อย' : 'ย้ายไม่สำเร็จ', (res && res.message) || '', res && res.success ? 'success' : 'error');
+          loadArchiveStatus();
+        }, 'กำลังสำรองและย้ายข้อมูล (อาจใช้เวลา 1–2 นาที)...');
+      });
+    }
+
     function saveAutomation() {
-      const settings = { emails: $('#autoEmails').val(), onLeave: $('#autoOnLeave').is(':checked'), onOvertime: $('#autoOnOvertime').is(':checked'), dailyDigest: $('#autoDailyDigest').is(':checked'), digestHour: Number($('#autoDigestHour').val()), keepDays: Number($('#autoKeepDays').val()) };
+      const settings = { emails: $('#autoEmails').val(), onLeave: $('#autoOnLeave').is(':checked'), onOvertime: $('#autoOnOvertime').is(':checked'), dailyDigest: $('#autoDailyDigest').is(':checked'), digestHour: Number($('#autoDigestHour').val()), keepDays: Number($('#autoKeepDays').val()), backupHour: Number($('#autoBackupHour').val()), backupFolder: $('#autoBackupFolderInput').val() };
       callServer('saveAutomationSettings', [settings, currentUser, clientIp], function(res) {
         showModalAlert(res.success ? 'บันทึกแล้ว' : 'บันทึกไม่ได้', res.message, res.success ? 'success' : 'error');
         if (res.success) window.setTimeout(loadAutomationStatus, 600);
@@ -6897,6 +7798,8 @@ function handleSavePositions() {
     }
 
     $(document).ready(function() {
+      $('#btnArchiveNow').on('click', archiveNow);
+      $('#btnSaveBackupSettings').on('click', saveAutomation);
       $('#btnReloadMyLeave').on('click', loadMyLeavePage);
       $('#btnSubmitMyLeave').on('click', submitMyLeave);
       $('#empLeaveStart').on('change', function() { if (!$('#empLeaveEnd').val() || $('#empLeaveEnd').val() < this.value) $('#empLeaveEnd').val(this.value); });
@@ -6913,6 +7816,17 @@ function handleSavePositions() {
       $(document).on('click', '.exc-row', function() { $('.exc-detail[data-index="' + $(this).data('index') + '"]').toggleClass('d-none'); });
       $('#newMemberUseTeamDays').on('change', function() { $('#newMemberWorkDays').toggleClass('d-none', this.checked); });
       $('#btnLoadLeaves').on('click', loadAdminLeaves);
+      $('#btnLoadWorkdays').on('click', loadWorkdays);
+      $('#btnSaveWorkdays').on('click', saveWorkdays);
+      $('#btnExportWorkdays').on('click', exportWorkdays);
+      $('#wdSearch').on('input', renderWorkdays);
+      $('#wdTableBody').on('input', '.wd-days, .wd-note', onWorkdayInput);
+      $('#btnReloadSessions').on('click', loadAccountSessions);
+      $('#sessScope').on('change', loadAccountSessions);
+      $('#btnSignOutOthers').on('click', function() { signOutSession('OTHERS'); });
+      $('#sessTableBody').on('click', '.btn-sess-out', function() { signOutSession(String($(this).data('id'))); });
+      $('#btnLeavesPdf').on('click', exportLeavesPdf);
+      $('#btnLeavesExcel').on('click', exportLeavesExcel);
       $('#leaveFilterStatus, #leaveFilterTeam, #leaveFilterMonth').on('change', loadAdminLeaves);
       $('#btnAdminRecordLeave').on('click', adminRecordLeave);
       $('#holidayYear').on('change', loadHolidays);
@@ -6921,6 +7835,7 @@ function handleSavePositions() {
       $('#btnLoadExceptions').on('click', loadExceptions);
       $('#excOnlyIssues').on('change', renderExceptions);
       $('#btnExportExceptions').on('click', exportExceptions);
+      $('#btnExportPayroll').on('click', exportPayrollSummary);
       $('#btnBackupNow').on('click', function() {
         callServer('runBackupNow', [currentUser, clientIp], function(res) {
           showModalAlert(res.success ? 'สำรองข้อมูลแล้ว' : 'สำรองข้อมูลไม่สำเร็จ', res.message, res.success ? 'success' : 'error');
@@ -6932,6 +7847,57 @@ function handleSavePositions() {
         callServer('sendTestEmail', [currentUser, clientIp], function(res) { showModalAlert(res.success ? 'ส่งแล้ว' : 'ส่งไม่ได้', res.message, res.success ? 'success' : 'error'); }, 'กำลังส่งอีเมลทดสอบ...');
       });
     });
+  </script>
+  <!-- Export, chart and PDF libraries load after the app so the first screen shows sooner. -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script>
+    /* Chart theme: quiet palette and type that match the minimal style. Bright
+       colours set by the page are mapped by hue to the theme's colours. */
+    (function themeCharts() {
+      if (!window.Chart) return;
+      const P = { green: [75, 140, 214], gold: [217, 79, 217], red: [190, 52, 95], ink: [114, 84, 204], stone: [160, 158, 176] };
+      function parse(c) {
+        if (typeof c !== 'string') return null;
+        let m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+        if (m) { let h = m[1]; if (h.length === 3) h = h.split('').map(function(x) { return x + x; }).join(''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), 1]; }
+        m = c.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i);
+        if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] == null ? 1 : Number(m[4])];
+        return null;
+      }
+      function mapColor(c) {
+        const v = parse(c);
+        if (!v) return c;
+        const r = v[0] / 255, g = v[1] / 255, b = v[2] / 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+        if (d < 0.12) return c;
+        let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h = (h * 60 + 360) % 360;
+        const t = h < 18 || h >= 330 ? P.red : h < 70 ? P.gold : h < 175 ? P.green : h < 250 ? P.ink : P.stone;
+        return 'rgba(' + t[0] + ',' + t[1] + ',' + t[2] + ',' + v[3] + ')';
+      }
+      function mapValue(v) { return Array.isArray(v) ? v.map(mapColor) : mapColor(v); }
+      Chart.defaults.font.family = "'IBM Plex Sans Thai', 'Kanit', system-ui, sans-serif";
+      Chart.defaults.color = '#686676';
+      Chart.defaults.borderColor = '#efeef4';
+      Chart.defaults.plugins.legend.labels.boxWidth = 10;
+      Chart.defaults.plugins.legend.labels.boxHeight = 10;
+      Chart.defaults.plugins.tooltip.backgroundColor = '#0f0e17';
+      Chart.defaults.plugins.tooltip.cornerRadius = 8;
+      Chart.defaults.elements.line.borderWidth = 2;
+      Chart.defaults.elements.point.radius = 0;
+      Chart.defaults.elements.point.hoverRadius = 4;
+      Chart.defaults.elements.bar.borderRadius = 4;
+      Chart.register({
+        id: 'lxPalette',
+        beforeInit: function(chart) {
+          ((chart.config.data || {}).datasets || []).forEach(function(ds) {
+            ['backgroundColor', 'borderColor', 'pointBackgroundColor', 'pointBorderColor', 'hoverBackgroundColor'].forEach(function(key) { if (ds[key] != null && typeof ds[key] !== 'function') ds[key] = mapValue(ds[key]); });
+          });
+        }
+      });
+    })();
   </script>
 </body>
 </html>
