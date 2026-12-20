@@ -121,16 +121,21 @@
     <div class="ace-panel">
       <h3>1. เลือกแหล่งข้อมูล</h3>
       <div class="d-flex flex-wrap gap-3 mb-2">
-        <label class="form-check"><input class="form-check-input" type="radio" name="aceSrc" value="FILE" checked> <span class="form-check-label">ไฟล์ CSV / Excel</span></label>
-        <label class="form-check"><input class="form-check-input" type="radio" name="aceSrc" value="SHEET"> <span class="form-check-label">ชีตใน Google Sheets (อ่านอย่างเดียว)</span></label>
+        <label class="form-check"><input class="form-check-input" type="radio" name="aceSrc" value="FILE"> <span class="form-check-label">ไฟล์ CSV / Excel</span></label>
+        <label class="form-check"><input class="form-check-input" type="radio" name="aceSrc" value="SHEET" checked> <span class="form-check-label">ชีตใน Google Sheets (อ่านอย่างเดียว)</span></label>
       </div>
-      <div id="aceSrcFile">
+      <div id="aceSrcFile" class="d-none">
         <input type="file" class="form-control form-control-sm" id="aceFile" accept=".csv,.xlsx,.xls" aria-label="ไฟล์ยอด">
         <div class="ace-note mt-1">ไฟล์แบบหนึ่งแถวต่อหนึ่งยอด หรือแบบตารางรายเดือน (หนึ่งคอลัมน์ต่อวัน) <a href="javascript:void(0)" id="aceTemplateLink">ดาวน์โหลดไฟล์ตัวอย่าง</a></div>
       </div>
-      <div id="aceSrcSheet" class="d-none">
-        <div class="d-flex flex-wrap gap-2"><select class="form-select form-select-sm" id="aceSheetPick" style="max-width:420px" aria-label="ชีต"></select><button type="button" class="btn btn-sm btn-outline-dark" id="aceSheetLoad">อ่านหัวตาราง</button></div>
-        <div class="ace-note mt-1">ระบบอ่านชีตเท่านั้น ไม่แก้ไขไฟล์ต้นฉบับหรือชีตเดิม</div>
+      <div id="aceSrcSheet">
+        <div class="ace-note mb-2" id="aceKpiSourceInfo">กำลังโหลดรายชื่อชีต…</div>
+        <div class="d-flex flex-wrap gap-2"><select class="form-select form-select-sm" id="aceSheetPick" style="max-width:420px" aria-label="ชีต"></select><button type="button" class="btn btn-sm btn-dark" id="aceSheetLoad">อ่านชีตนี้</button></div>
+        <div class="ace-note mt-1">ระบบอ่านชีตเท่านั้น ไม่แก้ไขไฟล์ต้นฉบับหรือชีตเดิม ชีตที่เคยนำเข้าแล้วจะจำการจับคู่คอลัมน์ไว้ให้ กด "อ่านชีตนี้" แล้วกดตรวจสอบและบันทึกได้เลย</div>
+        <div class="d-none mt-2" id="aceKpiSourceEdit">
+          <div class="d-flex flex-wrap gap-2"><input class="form-control form-control-sm" id="aceKpiSourceInput" style="max-width:420px" placeholder="วางลิงก์ Google Sheets ของไฟล์ KPI" aria-label="ลิงก์ไฟล์ KPI"><button type="button" class="btn btn-sm btn-outline-dark" id="aceKpiSourceSave">ใช้ไฟล์นี้</button></div>
+          <div class="ace-note mt-1">ปล่อยว่างแล้วกด "ใช้ไฟล์นี้" เพื่อกลับไปใช้ไฟล์ ACE Content 月度总结</div>
+        </div>
       </div>
     </div>
     <div class="ace-panel d-none" id="aceMapPanel">
@@ -493,11 +498,55 @@
     if (state.sheetListLoaded) return;
     rpc('aceListImportSources', [], function(d) {
       state.sheetListLoaded = true;
-      el('aceSheetPick').innerHTML = d.sheets.map(function(s) {
-        var label = (s.book === 'SOURCE' ? 'ไฟล์ต้นฉบับ' : 'ฐานข้อมูลพอร์ทัล') + ' › ' + s.sheet + ' (' + s.rows + ' แถว)';
-        return T('option', 'value="' + esc(s.book + '|' + s.sheet) + '"', esc(label));
+      state.savedMappings = d.savedMappings || {};
+      var k = d.kpiSource || {};
+      var bookLabel = { KPI: 'ไฟล์ KPI', SOURCE: 'ไฟล์รายชื่อต้นฉบับ', DATABASE: 'ฐานข้อมูลพอร์ทัล' };
+      var groups = {};
+      d.sheets.forEach(function(s) { (groups[s.book] = groups[s.book] || []).push(s); });
+      el('aceSheetPick').innerHTML = ['KPI', 'SOURCE', 'DATABASE'].filter(function(b) { return groups[b]; }).map(function(b) {
+        var name = b === 'KPI' && k.name ? bookLabel.KPI + ' · ' + k.name : bookLabel[b];
+        return T('optgroup', 'label="' + esc(name) + '"', groups[b].map(function(s) {
+          var saved = state.savedMappings[s.book + '|' + s.sheet] ? ' ✓ จำการจับคู่แล้ว' : '';
+          return T('option', 'value="' + esc(s.book + '|' + s.sheet) + '"', esc(s.sheet + ' (' + s.rows + ' แถว)' + saved));
+        }).join(''));
       }).join('');
-    }, function() {});
+      var pref = d.sheets.filter(function(s) { return s.book === 'KPI' && state.savedMappings[s.book + '|' + s.sheet]; })[0] ||
+        d.sheets.filter(function(s) { return s.book === 'KPI' && /revenue_daily_log/i.test(s.sheet); })[0];
+      if (pref) el('aceSheetPick').value = pref.book + '|' + pref.sheet;
+      el('aceKpiSourceInfo').innerHTML = k.error ? T('span', 'class="text-danger"', esc(k.error))
+        : 'ไฟล์ KPI: ' + T('a', 'href="' + esc(k.url) + '" target="_blank" rel="noopener"', esc(k.name || k.id)) + (can('kpi.settings') ? ' · ' + T('a', 'href="javascript:void(0)" id="aceKpiSourceToggle"', 'เปลี่ยนไฟล์') : '');
+      if (k.error && can('kpi.settings')) el('aceKpiSourceEdit').classList.remove('d-none');
+      var tg = el('aceKpiSourceToggle');
+      if (tg) tg.addEventListener('click', function() { el('aceKpiSourceEdit').classList.toggle('d-none'); });
+    }, function(e) { el('aceKpiSourceInfo').innerHTML = T('span', 'class="text-danger"', esc(e.message)); });
+  }
+
+  function saveKpiSource() {
+    var btn = el('aceKpiSourceSave'); btn.disabled = true;
+    rpc('aceSetKpiSource', [el('aceKpiSourceInput').value], function(r) {
+      btn.disabled = false; el('aceKpiSourceInput').value = ''; el('aceKpiSourceEdit').classList.add('d-none');
+      toast('เปลี่ยนไฟล์ KPI แล้ว', r.name, 'success');
+      state.sheetListLoaded = false; loadImport();
+    }, function(e) { btn.disabled = false; toast('เปลี่ยนไฟล์ไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  function applySavedMapping(saved) {
+    if (!saved || !saved.mapping) return false;
+    var m = saved.mapping;
+    el('aceLayout').value = m.layout === 'WIDE' ? 'WIDE' : 'LONG';
+    el('aceHeaderRow').value = Math.max(1, Number(m.headerRow) || 1);
+    document.querySelectorAll('#aceMapPanel .ace-col').forEach(function(sel) { sel.value = ''; });
+    renderMappingOptions();
+    var cols = m.columns || {};
+    document.querySelectorAll('#aceMapPanel .ace-col').forEach(function(sel) {
+      var key = sel.getAttribute('data-col');
+      sel.value = cols[key] !== undefined && cols[key] !== null ? String(cols[key]) : '';
+    });
+    if (m.fixedUnit !== undefined) el('aceFixedUnit').value = m.fixedUnit || '';
+    if (m.period) el('aceWidePeriod').value = m.period;
+    if (saved.mode) el('aceMode').value = saved.mode;
+    toggleLayout();
+    return true;
   }
 
   function loadJobs() {
@@ -615,7 +664,7 @@
       state.preview = null;
       state.loaded = {};
       toast(r.idempotent ? 'ไม่มีรายการใหม่' : 'บันทึกแล้ว', r.idempotent ? 'รายการนี้บันทึกไปแล้ว ระบบไม่บันทึกซ้ำ' : 'เพิ่มใหม่ ' + num(r.counts.add) + ' · แทนค่าเดิม ' + num(r.counts.replace) + ' · ซ้ำ ' + num(r.counts.duplicate), 'success');
-      loadJobs();
+      state.sheetListLoaded = false; loadImport();
     }, function(e) { btn.disabled = false; btn.textContent = 'บันทึกยอด'; toast('บันทึกไม่สำเร็จ', e.message, 'error'); });
   }
 
@@ -737,8 +786,16 @@
       var pick = (el('aceSheetPick').value || '').split('|');
       if (!pick[0]) return;
       var btn = el('aceSheetLoad'); btn.disabled = true;
-      rpc('aceReadSourceHead', [pick[0], pick.slice(1).join('|'), 8], function(d) { btn.disabled = false; state.sheetRows = d.rows; showMapping(); }, function(e) { btn.disabled = false; toast('อ่านชีตไม่ได้', e.message, 'error'); });
+      rpc('aceReadSourceHead', [pick[0], pick.slice(1).join('|'), 8], function(d) {
+        btn.disabled = false; state.sheetRows = d.rows; showMapping();
+        var saved = (state.savedMappings || {})[pick[0] + '|' + pick.slice(1).join('|')];
+        if (applySavedMapping(saved)) {
+          var wide = saved.mapping.layout === 'WIDE';
+          toast('ใช้การจับคู่คอลัมน์เดิม', wide ? 'ตรวจเดือนของตารางให้ถูกต้อง แล้วกดตรวจสอบ' : 'กดตรวจสอบ แล้วกดบันทึกได้เลย', 'info');
+        }
+      }, function(e) { btn.disabled = false; toast('อ่านชีตไม่ได้', e.message, 'error'); });
     });
+    el('aceKpiSourceSave').addEventListener('click', saveKpiSource);
     el('aceHeaderRow').addEventListener('change', renderMappingOptions);
     el('aceLayout').addEventListener('change', toggleLayout);
     el('acePreviewBtn').addEventListener('click', preview);

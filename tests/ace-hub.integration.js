@@ -120,6 +120,34 @@ check('QA38', 'Audit log has correlation ids', r.ok && r.data.rows.length > 3 &&
 r = s.aceGetDashboard(sa, { type: 'ORG' }, 'bad', 'COINS');
 check('QA38', 'Bad input → clear error with correlation id, no stack', !r.ok && r.error.code === 'BAD_INPUT' && !!r.meta.correlationId);
 
+// KPI spreadsheet as an import source (link in the Import tab) + remembered column mapping
+const kpiId = s.ACE_HUB_KPI_SOURCE_DEFAULT;
+const kpiBook = env.addBook(kpiId);
+const rdl = kpiBook.insertSheet('Revenue_Daily_Log');
+rdl.data = [['Date', 'Employee ID', 'Stage', 'Team', 'Unit', 'Coins', 'Channel', 'Sessions', 'Minutes'], ['2026-12-02', 'EMP0001', 'Mint', 'T-ACE', 'COINS', '777', '@mint', '1', '60']];
+r = s.aceListImportSources(sa);
+check('SRC', 'KPI file listed first as book KPI', r.ok && r.data.sheets[0].book === 'KPI' && r.data.sheets[0].sheet === 'Revenue_Daily_Log' && r.data.kpiSource.id === kpiId && !r.data.kpiSource.error);
+r = s.aceReadSourceHead(sa, 'KPI', 'Revenue_Daily_Log', 5);
+check('SRC', 'Read head of KPI sheet', r.ok && r.data.rows[0][5] === 'Coins');
+r = s.acePreviewImport(sa, { sourceType: 'SHEET', book: 'KPI', sheetName: 'Revenue_Daily_Log', mapping: mapping, mode: 'replace' });
+const kc = r.ok && s.aceCommitImport(sa, r.data.previewId, 'KEYKPI00001');
+check('SRC', 'Import from KPI sheet commits', !!kc && kc.ok && kc.data.status === 'COMMITTED', kc && JSON.stringify(kc.data && kc.data.counts));
+r = s.aceListImportSources(sa);
+const savedMap = r.ok && r.data.savedMappings['KPI|Revenue_Daily_Log'];
+check('SRC', 'Mapping remembered for the sheet after import', !!savedMap && savedMap.mapping.columns.value === 5 && savedMap.mode === 'replace');
+check('SRC', 'KPI sheet unchanged (read only)', rdl.data.length === 2 && rdl.data[1][5] === '777');
+r = s.aceSetKpiSource(ad, 'https://docs.google.com/spreadsheets/d/' + kpiId + '/edit');
+check('SEC', 'Admin cannot change KPI file', !r.ok && r.error.code === 'FORBIDDEN');
+r = s.aceSetKpiSource(sa, 'https://docs.google.com/spreadsheets/d/NOPE_NOPE_NOPE_NOPE_NOPE_1/edit');
+check('SRC', 'Unreadable KPI file rejected, setting unchanged', !r.ok && s.aceHubKpiSourceId_() === kpiId);
+env.addBook('OTHER_KPI_FILE_0123456789').insertSheet('Sheet1');
+r = s.aceSetKpiSource(sa, 'https://docs.google.com/spreadsheets/d/OTHER_KPI_FILE_0123456789/edit?usp=drivesdk');
+check('SRC', 'Super Admin can point to another KPI file by link', r.ok && s.aceListImportSources(sa).data.sheets[0].sheet === 'Sheet1');
+r = s.aceSetKpiSource(sa, '');
+check('SRC', 'Empty link restores default KPI file', r.ok && s.aceHubKpiSourceId_() === kpiId);
+r = s.aceSetKpiSource(sa, 'not a link');
+check('SRC', 'Non-sheet text rejected', !r.ok && r.error.code === 'BAD_INPUT');
+
 // Rollback
 s.aceDisableHub();
 check('QA39', 'Disable → include empty again; ACE data kept', s.aceHubClientInclude_() === '' && env.db.getSheetByName('ACE_KPI_DAILY').getLastRow() > 50);
