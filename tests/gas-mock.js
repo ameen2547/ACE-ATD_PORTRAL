@@ -84,6 +84,7 @@ function makeEnv(opts) {
   const code = fs.readFileSync(opts.repo + '/Code.gs', 'utf8').replace(/^\uFEFF/, '');
   vm.runInContext(code + '\n;globalThis.__names = 1;', ctx, { filename: 'Code.gs' });
   if (opts.withHub !== false) vm.runInContext(fs.readFileSync(opts.repo + '/AceHub.gs', 'utf8'), ctx, { filename: 'AceHub.gs' });
+  if (opts.withHub !== false && opts.withSchedule !== false && fs.existsSync(opts.repo + '/AceSchedule.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceSchedule.gs', 'utf8'), ctx, { filename: 'AceSchedule.gs' });
   const addBook = id => { books[id] = books[id] || new Spreadsheet(id); return books[id]; };
   return { ctx, db, src, props, cache, Sheet, addBook };
 }

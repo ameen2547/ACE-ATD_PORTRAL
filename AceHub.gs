@@ -57,8 +57,9 @@ var ACE_HUB_HEADERS = {
 
 // Permission keys per existing portal role. Deny by default: a key that is not listed is refused.
 var ACE_HUB_PERMISSIONS = {
-  'Super Admin': ['kpi.view', 'kpi.import', 'kpi.target', 'kpi.settings', 'hub.flags', 'audit.view'],
-  'Admin': ['kpi.view', 'kpi.import', 'kpi.target']
+  'Super Admin': ['kpi.view', 'kpi.import', 'kpi.target', 'kpi.settings', 'hub.flags', 'audit.view',
+    'sched.view', 'sched.edit', 'sched.publish', 'sched.confirm', 'sched.lock', 'sched.settings'],
+  'Admin': ['kpi.view', 'kpi.import', 'kpi.target', 'sched.view', 'sched.edit', 'sched.publish', 'sched.confirm']
 };
 
 // Defaults; a Super Admin can change them on the Settings tab (stored in ACE_HUB_SETTINGS).
@@ -84,20 +85,26 @@ function aceHubReadJsonProp_(key, fallback) {
   } catch (e) { return fallback; }
 }
 
+// One flag per module: kpi (Phase 1), sched (Phase 2 scheduling & queue confirmation),
+// later phases add their own keys. Each is true (all admins), a list of usernames, or false.
+var ACE_HUB_MODULE_KEYS = ['kpi', 'sched', 'hr', 'pay', 'ops', 'ai'];
+
 function aceHubFlags_() {
   var flags = aceHubReadJsonProp_(ACE_HUB_FLAGS_KEY, {});
-  return { kpi: flags.kpi === true ? true : (Array.isArray(flags.kpi) ? flags.kpi.map(String) : false) };
+  var out = {};
+  ACE_HUB_MODULE_KEYS.forEach(function(k) { out[k] = flags[k] === true ? true : (Array.isArray(flags[k]) ? flags[k].map(String) : false); });
+  return out;
 }
 
-// True when the KPI module may be served at all (flag on for everyone or for a pilot list).
-function aceHubFlagAnyOn_() {
-  var f = aceHubFlags_().kpi;
+// True when a module may be served at all (flag on for everyone or for a pilot list).
+function aceHubFlagAnyOn_(key) {
+  var f = aceHubFlags_()[key || 'kpi'];
   return f === true || (Array.isArray(f) && f.length > 0);
 }
 
-// True when the flag is on for this signed-in account.
-function aceHubFlagOnFor_(session) {
-  var f = aceHubFlags_().kpi;
+// True when the module's flag is on for this signed-in account.
+function aceHubFlagOnFor_(session, key) {
+  var f = aceHubFlags_()[key || 'kpi'];
   if (f === true) return true;
   if (!Array.isArray(f) || !session) return false;
   var name = String(session.username || '').trim().toLowerCase();
@@ -151,7 +158,7 @@ function aceHubRun_(clientUser, permission, fn, options) {
   var opts = options || {};
   var session = isAuthorizedUser_(clientUser, 'Admin');
   if (!session) return aceHubErr_('UNAUTHENTICATED', 'กรุณาเข้าสู่ระบบด้วยบัญชีผู้ดูแลอีกครั้ง', cid);
-  if (!opts.ignoreFlag && !aceHubFlagOnFor_(session)) return aceHubErr_('FEATURE_DISABLED', 'ฟีเจอร์ ACE Operations Hub ยังไม่เปิดใช้งานสำหรับบัญชีนี้', cid);
+  if (!opts.ignoreFlag && !aceHubFlagOnFor_(session, opts.flag || 'kpi')) return aceHubErr_('FEATURE_DISABLED', 'ฟีเจอร์ ACE Operations Hub ยังไม่เปิดใช้งานสำหรับบัญชีนี้', cid);
   if (permission && aceHubPermissionsFor_(session).indexOf(permission) < 0) return aceHubErr_('FORBIDDEN', 'บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้', cid);
   try {
     var out = fn(session, cid);
@@ -169,6 +176,36 @@ function aceHubFail_(code, message) { return { __aceError: true, code: code, mes
 
 function aceHubSheet_(name) {
   return ensureSheetWithHeaders_(getDatabase(), name, ACE_HUB_HEADERS[name]);
+}
+
+// Later modules register their sheet headers here so the shared storage helpers work for them.
+function aceHubRegisterHeaders_(headers) {
+  Object.keys(headers || {}).forEach(function(name) { ACE_HUB_HEADERS[name] = headers[name]; });
+}
+
+// Updates fields of the rows whose idField equals id (text cells). Returns the number of rows changed.
+function aceHubUpdateById_(name, idField, id, patch) {
+  var sheet = aceHubSheet_(name);
+  if (sheet.getLastRow() < 2) return 0;
+  var data = sheet.getDataRange().getValues();
+  var head = data[0].map(String);
+  var c = head.indexOf(idField);
+  if (c < 0) return 0;
+  var changed = 0;
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][c]) !== String(id)) continue;
+    Object.keys(patch).forEach(function(k) {
+      var col = head.indexOf(k);
+      if (col < 0) return;
+      var v = patch[k];
+      var cell = sheet.getRange(i + 1, col + 1);
+      cell.setNumberFormat('@');
+      cell.setValue(v === null || v === undefined ? '' : (typeof v === 'number' ? String(v) : safeImportCellText_(String(v))));
+    });
+    changed++;
+  }
+  if (changed) bumpDataVersion_();
+  return changed;
 }
 
 function aceHubReadObjects_(name) {
@@ -1434,14 +1471,16 @@ function aceSaveHubSettings(clientUser, settings) {
 }
 
 // Super Admin can switch the module off for everyone, or limit it to a pilot list of usernames.
-function aceSetHubFlag(clientUser, value) {
+function aceSetHubFlag(clientUser, value, moduleKey) {
   return aceHubRun_(clientUser, 'hub.flags', function(session, cid) {
+    var key = ACE_HUB_MODULE_KEYS.indexOf(String(moduleKey || 'kpi')) >= 0 ? String(moduleKey || 'kpi') : '';
+    if (!key) return aceHubFail_('BAD_INPUT', 'ไม่รู้จักโมดูลนี้');
     var v = value === true ? true : (Array.isArray(value) ? value.map(function(x) { return String(x).trim(); }).filter(Boolean).slice(0, 50) : false);
     var flags = aceHubReadJsonProp_(ACE_HUB_FLAGS_KEY, {});
-    var before = flags.kpi;
-    flags.kpi = v;
+    var before = flags[key];
+    flags[key] = v;
     PropertiesService.getScriptProperties().setProperty(ACE_HUB_FLAGS_KEY, JSON.stringify(flags));
-    aceHubAudit_(session, 'HUB_FLAG_SET', 'FeatureFlag', 'kpi', { before: before, after: v }, cid);
+    aceHubAudit_(session, 'HUB_FLAG_SET', 'FeatureFlag', key, { before: before, after: v }, cid);
     return { flags: aceHubFlags_() };
   }, { ignoreFlag: true });
 }
@@ -1459,12 +1498,12 @@ function aceGetAuditLog(clientUser) {
 // Called by one scriptlet line in Index.html. Returns the module's page code only while the
 // feature flag is on; with the flag off the page is byte-for-byte the old one (QA01).
 function aceHubClientInclude_() {
-  try {
-    if (!aceHubFlagAnyOn_()) return '';
-    return HtmlService.createHtmlOutputFromFile('AceHubUI').getContent();
-  } catch (e) {
-    return '';
-  }
+  var html = '';
+  try { if (aceHubFlagAnyOn_('kpi')) html += HtmlService.createHtmlOutputFromFile('AceHubUI').getContent(); } catch (e) {}
+  // Later phases live in their own files; each adds its page only while its own flag is on,
+  // and a missing file simply adds nothing.
+  try { if (typeof aceSchedClientInclude_ === 'function') html += aceSchedClientInclude_(); } catch (e) {}
+  return html;
 }
 
 /* --------------------- Owner functions (run in the editor) --------------------- */
