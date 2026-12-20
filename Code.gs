@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.13.0';
 const APP_RELEASE_DATE = '2026-12-20';
 const APP_CHANGELOG_ = [
+  { version: '1.13.0', date: '2026-12-20', title: 'แจ้งเตือนรายบุคคลผ่าน LINE OA และหน้าสรุปสำหรับผู้ดูแล (ปิดไว้จนกว่าเจ้าของจะเปิด)',
+    notes: ['พนักงานและผู้ดูแลแต่ละคนเชื่อม LINE ของตัวเองได้จากเมนู "LINE แจ้งเตือน" ด้วยรหัส 6 หลัก แล้วรับแจ้งเตือนส่วนตัว เช่น ผลการลา OT แก้เวลา ตารางคิว สลิป',
+      'ในแชท LINE พิมพ์ เวลา / ลา / OT (พนักงาน) หรือ สรุป / รออนุมัติ (ผู้ดูแล) เพื่อดูข้อมูลของตัวเองได้ทันทีโดยไม่ใช้โควตา',
+      'หน้า "LINE OA" ของผู้ดูแล: ใครเชื่อมแล้ว ข้อความที่ส่ง ได้รับ ไม่สำเร็จ รายคนและรายทีม โควตาของเดือน และส่งข้อความถึงคน ทีม หรือทุกคน'] },
   { version: '1.12.0', date: '2026-12-20', title: 'เตรียมเงินเดือน โบนัส และสลิปเงินเดือน (ปิดไว้จนกว่าเจ้าของจะเปิด)',
     notes: ['เมนูใหม่ "เงินเดือน & สลิป" (ACE Operations Hub Phase 4): สร้างงวด เตรียมยอดจากวันทำงาน OT สาย ขาด คิว MC ที่ยืนยัน KPI และเบิกค่าใช้จ่ายที่อนุมัติ ตามกฎที่ Super Admin ยืนยัน',
       'ขั้นตอน เตรียมยอด → HR ตรวจ → การเงินอนุมัติ → ปิดงวด → เผยแพร่สลิป ปิดงวดแล้วแก้ไม่ได้ แก้หลังเผยแพร่เป็นรายการแก้ไขที่มีประวัติ',
@@ -2257,6 +2261,7 @@ function updateOvertimeStatus(otId, status, currentUser, clientIp) {
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   const id = String(otId || '').trim();
   if (!/^OT-[A-Z0-9-]{4,40}$/.test(id) || !['Pending', 'Approved', 'Rejected'].includes(status)) return { success: false, message: 'รหัส OT หรือสถานะไม่ถูกต้อง' };
+  let lineNotice = null;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
   try {
@@ -2266,6 +2271,10 @@ function updateOvertimeStatus(otId, status, currentUser, clientIp) {
       if (String(rows[i][0]) === id) {
         sheet.getRange(i + 1, 10).setValue(status);
         logSystemAction_('Admin', authUser.name || authUser.username, 'UPDATE_OVERTIME_STATUS', clientIp, id + ' -> ' + status);
+        if (status !== 'Pending' && String(rows[i][9] || '') !== status) {
+          lineNotice = { person: { stgeName: String(rows[i][2] || '').trim(), team: String(rows[i][3] || '').trim() }, title: 'รายการ OT ของคุณ' + (status === 'Approved' ? 'ได้รับอนุมัติ ✅' : 'ไม่ได้รับอนุมัติ'),
+            body: attendanceDateKey_(rows[i][1]) + ' · ' + (parseFloat(rows[i][7]) || 0) + ' ชม.' };
+        }
         return { success: true, message: 'อัปเดตสถานะ OT แล้ว' };
       }
     }
@@ -2274,6 +2283,7 @@ function updateOvertimeStatus(otId, status, currentUser, clientIp) {
     return { success: false, message: 'อัปเดตสถานะไม่สำเร็จ: ' + e.toString() };
   } finally {
     lock.releaseLock();
+    if (lineNotice && typeof aceLineNotifyPerson_ === 'function') aceLineNotifyPerson_(lineNotice.person, 'OT_DECIDED', lineNotice.title, lineNotice.body);
   }
 }
 
@@ -3705,6 +3715,7 @@ function reviewLeaveRequest(leaveId, decision, note, currentUser, clientIp) {
   if (decision !== 'Approved' && decision !== 'Rejected') return { success: false, message: 'ผลการพิจารณาไม่ถูกต้อง' };
   const reviewNote = String(note || '').trim();
   if (reviewNote.length > 500) return { success: false, message: 'หมายเหตุยาวเกิน 500 ตัวอักษร' };
+  let lineNotice = null;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
   try {
@@ -3718,11 +3729,14 @@ function reviewLeaveRequest(leaveId, decision, note, currentUser, clientIp) {
     setSheetCell_(sheet, leave.row, 'ReviewedAt', nowText_());
     setSheetCell_(sheet, leave.row, 'ReviewNote', reviewNote);
     logSystemAction_('Admin', authUser.name, decision === 'Approved' ? 'APPROVE_LEAVE' : 'REJECT_LEAVE', clientIp, leave.leaveId + ' ' + leave.stgeName + ' ' + leave.startDate);
+    lineNotice = { person: leave, title: 'คำขอลาของคุณ' + (decision === 'Approved' ? 'ได้รับอนุมัติ ✅' : 'ไม่ได้รับอนุมัติ'),
+      body: leave.typeLabel + ' ' + leave.startDate + (leave.endDate !== leave.startDate ? ' ถึง ' + leave.endDate : '') + ' (' + leave.days + ' วัน)' + (reviewNote ? '\nหมายเหตุ: ' + reviewNote : '') };
     return { success: true, message: (decision === 'Approved' ? 'อนุมัติ' : 'ไม่อนุมัติ') + 'การลาของ ' + leave.stgeName + ' แล้ว' };
   } catch (e) {
     return { success: false, message: 'ดำเนินการไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
   } finally {
     lock.releaseLock();
+    if (lineNotice && typeof aceLineNotifyPerson_ === 'function') aceLineNotifyPerson_(lineNotice.person, 'LEAVE_DECIDED', lineNotice.title, lineNotice.body);
   }
 }
 
@@ -4257,6 +4271,8 @@ function getNotifySettings_() {
 function isValidEmail_(value) { return /^[^\s@<>(),;:"]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/.test(String(value || '')); }
 
 function sendAdminEmail_(subject, lines) {
+  // Admins who linked their LINE (AceLine.gs) get the same alert there, with or without e-mail.
+  try { if (typeof aceLineAdminAlert_ === 'function') aceLineAdminAlert_(subject, lines); } catch (e) {}
   const settings = getNotifySettings_();
   if (!settings.emails.length) return { success: false, message: 'ยังไม่ได้ตั้งค่าอีเมลผู้รับ' };
   try {
@@ -4635,6 +4651,7 @@ function reviewTimeCorrection(correctionId, decision, note, currentUser, clientI
   if (decision !== 'Approved' && decision !== 'Rejected') return { success: false, message: 'ผลการพิจารณาไม่ถูกต้อง' };
   const reviewNote = String(note || '').trim();
   if (reviewNote.length > 500) return { success: false, message: 'หมายเหตุยาวเกิน 500 ตัวอักษร' };
+  let lineNotice = null;
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
   try {
@@ -4682,11 +4699,14 @@ function reviewTimeCorrection(correctionId, decision, note, currentUser, clientI
     setSheetCell_(sheet, item.row, 'ReviewNote', reviewNote);
     if (logId) setSheetCell_(sheet, item.row, 'LogID', logId);
     logSystemAction_('Admin', authUser.name, decision === 'Approved' ? 'APPROVE_TIME_CORRECTION' : 'REJECT_TIME_CORRECTION', clientIp, item.correctionId + ' ' + item.stgeName + ' ' + item.date + (logId ? ' -> ' + logId : ''));
+    lineNotice = { person: item, title: 'คำขอแก้เวลาของคุณ' + (decision === 'Approved' ? 'ได้รับอนุมัติ ✅' : 'ไม่ได้รับอนุมัติ'),
+      body: 'วันที่ ' + item.date + (item.timeIn ? ' เข้า ' + item.timeIn.slice(0, 5) : '') + (item.timeOut ? ' ออก ' + item.timeOut.slice(0, 5) : '') + (reviewNote ? '\nหมายเหตุ: ' + reviewNote : '') };
     return { success: true, message: (decision === 'Approved' ? 'อนุมัติและแก้เวลาในบันทึกของ ' : 'ไม่อนุมัติคำขอของ ') + item.stgeName + ' วันที่ ' + item.date + ' แล้ว' };
   } catch (e) {
     return { success: false, message: 'ดำเนินการไม่สำเร็จ: ' + e.toString() };
   } finally {
     lock.releaseLock();
+    if (lineNotice && typeof aceLineNotifyPerson_ === 'function') aceLineNotifyPerson_(lineNotice.person, 'CORRECTION_DECIDED', lineNotice.title, lineNotice.body);
   }
 }
 

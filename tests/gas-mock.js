@@ -76,7 +76,8 @@ function makeEnv(opts) {
     HtmlService: { createHtmlOutputFromFile: name => ({ getContent: () => fs.readFileSync(opts.repo + '/' + name + '.html', 'utf8') }) },
     ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) },
     Session: { getScriptTimeZone: () => 'Asia/Bangkok', getActiveUser: () => ({ getEmail: () => '' }), getEffectiveUser: () => ({ getEmail: () => '' }) },
-    MailApp: { sendEmail() {} }, DriveApp: {}, UrlFetchApp: { fetch() { throw new Error('offline'); } }
+    ContentService: { MimeType: { TEXT: 'TEXT', JSON: 'JSON' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) },
+    MailApp: { sendEmail() {}, getRemainingDailyQuota: () => 100 }, DriveApp: {}, UrlFetchApp: { fetch() { throw new Error('offline'); } }
   };
   props.SPREADSHEET_ID = 'DB';
   if (opts.withSource) props.SOURCE_SPREADSHEET_ID = 'SRC';
@@ -87,6 +88,7 @@ function makeEnv(opts) {
   if (opts.withHub !== false && opts.withSchedule !== false && fs.existsSync(opts.repo + '/AceSchedule.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceSchedule.gs', 'utf8'), ctx, { filename: 'AceSchedule.gs' });
   if (opts.withHub !== false && opts.withWork !== false && fs.existsSync(opts.repo + '/AceWork.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceWork.gs', 'utf8'), ctx, { filename: 'AceWork.gs' });
   if (opts.withHub !== false && opts.withPay !== false && fs.existsSync(opts.repo + '/AcePay.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AcePay.gs', 'utf8'), ctx, { filename: 'AcePay.gs' });
+  if (opts.withHub !== false && opts.withLine !== false && fs.existsSync(opts.repo + '/AceLine.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceLine.gs', 'utf8'), ctx, { filename: 'AceLine.gs' });
   const addBook = id => { books[id] = books[id] || new Spreadsheet(id); return books[id]; };
   return { ctx, db, src, props, cache, Sheet, addBook };
 }

@@ -6,7 +6,7 @@
 const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'dist');
-const FILES = ['Code.gs', 'Index.html', 'AceHub.gs', 'AceHubUI.html', 'AceSchedule.gs', 'AceScheduleUI.html', 'AceWork.gs', 'AceWorkUI.html', 'AcePay.gs', 'AcePayUI.html'];
+const FILES = ['Code.gs', 'Index.html', 'AceHub.gs', 'AceHubUI.html', 'AceSchedule.gs', 'AceScheduleUI.html', 'AceWork.gs', 'AceWorkUI.html', 'AcePay.gs', 'AcePayUI.html', 'AceLine.gs'];
 function compact(name, text) {
   const gs = /\.gs$/.test(name);
   const lines = text.replace(/^\uFEFF/, '').split('\n');

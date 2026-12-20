@@ -560,6 +560,8 @@ function aceWorkNotify_(recipients, eventType, title, body, targetRef, idemBase)
         Body: aceWorkCleanText_(body, 300), TargetRef: targetRef || '', Status: 'UNREAD', CreatedAt: nowText_(), ReadAt: '', IdempotencyKey: idem });
     });
     if (rows.length) aceHubAppendRows_(ACE_WORK_SHEETS.NOTIFICATIONS, rows);
+    // The same notice also goes to each recipient's own LINE when AceLine.gs is installed and on.
+    if (rows.length && typeof aceLineFromNotifications_ === 'function') aceLineFromNotifications_(rows);
     return rows.length;
   } catch (e) {
     try { console.warn('ACE notify failed: ' + e); } catch (ignore) {}
