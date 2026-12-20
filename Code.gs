@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.11.1';
 const APP_RELEASE_DATE = '2026-12-20';
 const APP_CHANGELOG_ = [
+  { version: '1.11.1', date: '2026-12-20', title: 'ตารางงาน MC รายเดือนดึงจากชีต ACE Content',
+    notes: ['หน้า "ตารางงานรายเดือน" ของ MC อ่านชื่อ MC รายวันจากแผ่นงานของเดือนนั้น (เช่น DECEMBER 2026) ในไฟล์ ACE Content โดยอัตโนมัติ',
+      'แตะชื่อเพื่อดูว่าแต่ละวันอยู่ทีมไหน วันที่มี MC 2 คนนับให้ทั้งสองคน ชื่อเขียนต่างกัน (MC_naphat / Naphat) รวมเป็นคนเดียว',
+      'ยังเลือกดูจากสแกนนิ้วแบบเดิมได้ ชีตต้นทางอ่านอย่างเดียว ไม่มีการแก้ไข'] },
   { version: '1.11.0', date: '2026-12-20', title: 'คำขอ & อนุมัติหลายขั้น ศูนย์แจ้งเตือน และประกาศบริษัท',
     notes: ['เมนูใหม่ "คำขอ & อนุมัติ" (ACE Operations Hub Phase 3): ขอสลับคิว แจ้งขาดคิว สลับวันทำงาน เบิกค่าใช้จ่าย และคำขอทั่วไป พนักงานยื่นและติดตามสถานะเองได้',
       'อนุมัติหลายขั้นตามเส้นทางที่ Super Admin กำหนด (ตามบทบาทหรือระบุชื่อ แบบคนใดคนหนึ่งหรือทุกคน) มีเวอร์ชันและวันที่มีผล ส่งกลับให้แก้ไขได้ และมอบหมายให้อนุมัติแทนตามช่วงวัน',
@@ -3946,21 +3950,198 @@ function computeMonthlyWorkGrid_(ss, yearMonth, roleFilter, teamFilter) {
     judgeUntil: judgeUntil, lastScanDate: lastScanDate, rows: rows };
 }
 
-function getMonthlyWorkGrid(yearMonth, role, team, currentUser) {
+// source: 'SHEET' = MC schedule from the monthly tab of the ACE Content workbook (default for MC),
+// 'SCAN' = fingerprint scans (default for everyone else, and the only source for VJ / all roles).
+function getMonthlyWorkGrid(yearMonth, role, team, currentUser, source) {
   if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
   const month = String(yearMonth || '').trim();
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือนในรูปแบบ YYYY-MM' };
   const roleText = String(role || 'ALL').trim().toUpperCase().slice(0, 40);
   const teamText = String(team || 'ALL').trim().slice(0, 80);
+  const sourceText = String(source || (roleText === 'MC' ? 'SHEET' : 'SCAN')).trim().toUpperCase();
+  if (roleText === 'MC' && sourceText === 'SHEET') {
+    try {
+      // The workbook is edited outside the portal, so the cache also turns over every 5 minutes.
+      return cachedResult_('workgrid-sheet', [month, teamText, todayKey_(), Math.floor(Date.now() / 300000)], function() {
+        return computeSheetWorkGrid_(getDatabase(), month, teamText);
+      });
+    } catch (e) {
+      return { success: false, message: 'อ่านตารางงานจากชีตไม่สำเร็จ: ' + e.toString() };
+    }
+  }
   try {
     return cachedResult_('workgrid', [month, roleText, teamText, todayKey_()], function() {
       const result = computeMonthlyWorkGrid_(getDatabase(), month, roleText, teamText);
       result.success = true;
+      result.source = 'SCAN';
       return result;
     });
   } catch (e) {
     return { success: false, message: 'สร้างตารางงานไม่สำเร็จ: ' + e.toString() };
   }
+}
+
+/* ---------- Monthly work schedule from the source sheet (ตารางงาน MC จากชีตรายเดือน) ---------- */
+// The ACE Content workbook has one tab per month ("DECEMBER 2026", "November 2026", ...).
+// Each team block lists its VJs (team, shift, name, then one column per day) and one row with
+// no name whose day cells hold the MC who ran that team's live that day ("Cherlyn",
+// "Meen / JyA" for two MCs). This reads that MC row of every team, read-only.
+// Script Property WORKGRID_SOURCE_ID overrides the file (else the KPI source file).
+const WORKGRID_SOURCE_KEY_ = 'WORKGRID_SOURCE_ID';
+const WORKGRID_SOURCE_DEFAULT_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
+const WORKGRID_MONTH_NAMES_ = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+
+function workGridSourceId_() {
+  const props = PropertiesService.getScriptProperties();
+  return String(props.getProperty(WORKGRID_SOURCE_KEY_) || props.getProperty('ACE_HUB_KPI_SOURCE_ID') || WORKGRID_SOURCE_DEFAULT_).trim();
+}
+
+// Tab name for a month: "DECEMBER 2026", also "December 2026", "DEC 2026", "12/2026", "2026-12".
+function workGridMonthSheetMatch_(sheetName, yearMonth) {
+  const name = String(sheetName || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const year = yearMonth.slice(0, 4);
+  const m = Number(yearMonth.slice(5, 7));
+  const full = WORKGRID_MONTH_NAMES_[m - 1];
+  const variants = [full + ' ' + year, full.slice(0, 3) + ' ' + year, (full === 'SEPTEMBER' ? 'SEPT ' + year : ''), m + '/' + year, String(m).padStart(2, '0') + '/' + year, yearMonth];
+  return variants.indexOf(name) >= 0;
+}
+
+// Same person across spellings: "MC_naphat" = "Naphat", "Jya" = "JyA", "Mc Melya" = "Melya".
+function workGridNameKey_(name) {
+  return String(name || '').trim().toLowerCase().replace(/^mc[\s_.\-]+/, '').replace(/[\s_.\-]+/g, '');
+}
+
+function workGridIsDayMark_(text) {
+  const t = String(text || '').trim().toUpperCase();
+  return !t || t === '-' || t === 'OFF' || /HOLIDAY|HOLIDY|LEAVE|หยุด|ลา/.test(t) || /^[\d,.\s%-]+$/.test(t);
+}
+
+// Pure: reads display values of one month tab. Returns the day columns found and the MC
+// assignments [{ day, team, name }]. Layouts differ between months, so the day columns are
+// found from the header row that holds 1, 2, 3 ... and the name column from its header
+// ("Name") or as two columns left of day 1.
+function parseMonthlyScheduleSheet_(values, daysInMonth) {
+  const rows = Array.isArray(values) ? values : [];
+  let dayRow = -1, firstDayCol = -1;
+  for (let r = 0; r < Math.min(rows.length, 8) && dayRow < 0; r++) {
+    const row = rows[r] || [];
+    for (let c = 0; c + 2 < row.length; c++) {
+      if (String(row[c]).trim() === '1' && String(row[c + 1]).trim() === '2' && String(row[c + 2]).trim() === '3') { dayRow = r; firstDayCol = c; break; }
+    }
+  }
+  if (dayRow < 0) return { ok: false, reason: 'NO_DAY_HEADER', assignments: [], dayCols: {} };
+  const dayCols = {};
+  for (let d = 1; d <= daysInMonth; d++) {
+    const c = firstDayCol + d - 1;
+    if (String((rows[dayRow] || [])[c] || '').trim() === String(d)) dayCols[d] = c;
+  }
+  let nameCol = -1;
+  for (let r = 0; r <= dayRow && nameCol < 0; r++) {
+    const row = rows[r] || [];
+    for (let c = 0; c < firstDayCol; c++) if (/^\s*name\s*$/i.test(String(row[c] || ''))) { nameCol = c; break; }
+  }
+  if (nameCol < 0) nameCol = Math.max(0, firstDayCol - 2);
+  const assignments = [];
+  let blockTeam = '';
+  for (let r = dayRow + 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const teamCell = String(row[0] || '').trim();
+    const nameCell = String(row[nameCol] || '').trim();
+    if (/^total$/i.test(nameCell)) { blockTeam = ''; continue; }
+    if (teamCell && !/^total$/i.test(teamCell)) blockTeam = teamCell;
+    if (nameCell) continue; // a VJ row
+    const texts = Object.keys(dayCols).filter(d => !workGridIsDayMark_(row[dayCols[d]]));
+    if (!texts.length) continue;
+    const team = teamCell || blockTeam;
+    texts.forEach(function(d) {
+      String(row[dayCols[d]]).split(/\s*(?:\/|,|&|\+|\n)\s*/).map(s => s.trim()).filter(s => s && !workGridIsDayMark_(s)).forEach(function(n) {
+        assignments.push({ day: Number(d), team: team, name: n });
+      });
+    });
+  }
+  return { ok: true, assignments: assignments, dayCols: dayCols, nameCol: nameCol, firstDayCol: firstDayCol };
+}
+
+function computeSheetWorkGrid_(ss, yearMonth, teamFilter) {
+  const team = String(teamFilter || 'ALL').trim();
+  const teamLower = team.toLowerCase();
+  const monthStart = yearMonth + '-01';
+  const monthEnd = monthLastDay_(yearMonth);
+  const daysInMonth = Number(monthEnd.slice(8, 10));
+  const sourceId = workGridSourceId_();
+  let book;
+  try { book = SpreadsheetApp.openById(sourceId); } catch (e) {
+    return { success: false, message: 'เปิดไฟล์ตารางงานต้นทางไม่ได้ (ตรวจสิทธิ์ของบัญชีที่รันระบบ หรือ Script Property ' + WORKGRID_SOURCE_KEY_ + ')' };
+  }
+  const tab = book.getSheets().filter(s => workGridMonthSheetMatch_(s.getName(), yearMonth))[0];
+  const tabName = WORKGRID_MONTH_NAMES_[Number(yearMonth.slice(5, 7)) - 1] + ' ' + yearMonth.slice(0, 4);
+  if (!tab) return { success: false, notFound: true, message: 'ไม่พบแผ่นงาน "' + tabName + '" ในไฟล์ตารางงาน ACE Content' };
+  const parsed = parseMonthlyScheduleSheet_(tab.getDataRange().getDisplayValues(), daysInMonth);
+  if (!parsed.ok) return { success: false, message: 'อ่านแผ่นงาน "' + tab.getName() + '" ไม่ได้: ไม่พบแถวหัวตารางที่มีวันที่ 1, 2, 3 ...' };
+
+  // Match sheet names to the roster's MCs (one row per MC, like the scan-based grid).
+  const roster = readActiveRoster_(ss, true).filter(p => String(p.role || '').toUpperCase() === 'MC' || String(p.team || '').toUpperCase() === 'MC');
+  const rosterByKey = {};
+  roster.forEach(function(p) { const k = workGridNameKey_(p.stgeName); if (k && !rosterByKey[k]) rosterByKey[k] = []; if (k) rosterByKey[k].push(p); });
+
+  const groups = {}, order = [];
+  let lastDay = 0;
+  parsed.assignments.forEach(function(a) {
+    const key = workGridNameKey_(a.name);
+    if (!key) return;
+    if (!groups[key]) {
+      const members = rosterByKey[key] || [];
+      groups[key] = { key: key, stgeName: members.length ? members[0].stgeName : a.name.replace(/^mc[\s_.\-]+/i, ''), members: members, days: {}, teamCount: {} };
+      order.push(key);
+    }
+    const g = groups[key];
+    if (!g.days[a.day]) g.days[a.day] = [];
+    if (a.team && g.days[a.day].indexOf(a.team) < 0) g.days[a.day].push(a.team);
+    if (!a.team && !g.days[a.day].length) g.days[a.day].push('');
+    if (a.team) g.teamCount[a.team] = (g.teamCount[a.team] || 0) + 1;
+    if (a.day > lastDay) lastDay = a.day;
+  });
+  // MCs on the roster with no assignment this month still get a row (all off).
+  roster.forEach(function(p) {
+    const key = workGridNameKey_(p.stgeName);
+    if (!key || groups[key] || p.resigned) return;
+    groups[key] = { key: key, stgeName: p.stgeName, members: rosterByKey[key] || [p], days: {}, teamCount: {} };
+    order.push(key);
+  });
+
+  const judgeUntil = lastDay ? yearMonth + '-' + String(lastDay).padStart(2, '0') : '';
+  const leaves = readLeaves_(ss).filter(l => l.status === 'Approved' && l.startDate <= monthEnd && l.endDate >= monthStart);
+  const rows = [];
+  order.forEach(function(key) {
+    const g = groups[key];
+    const teams = Object.keys(g.teamCount).sort((a, b) => g.teamCount[b] - g.teamCount[a] || a.localeCompare(b));
+    if (team !== 'ALL' && !teams.some(t => t.toLowerCase() === teamLower)) return;
+    const myLeaves = g.members.length ? leaves.filter(l => g.members.some(m => leaveBelongsTo_(l, m))) : [];
+    const cells = [], dayTeams = [];
+    let worked = 0, off = 0, leave = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const date = yearMonth + '-' + String(d).padStart(2, '0');
+      const onDay = (g.days[d] || []).filter(t => team === 'ALL' || t.toLowerCase() === teamLower);
+      let mark = '';
+      if (onDay.length) { mark = 'W'; worked++; }
+      else if (d <= lastDay) {
+        if (myLeaves.some(l => l.startDate <= date && l.endDate >= date)) { mark = 'L'; leave++; } else mark = 'O';
+        off++;
+      }
+      cells.push(mark);
+      dayTeams.push(onDay.filter(Boolean).join(' + '));
+    }
+    const first = g.members[0] || {};
+    rows.push({ stgeName: g.stgeName, fullName: first.fullName || '', employeeId: g.members.length === 1 ? (first.employeeId || '') : '', role: 'MC',
+      teams: teams, workedDays: worked, offDays: off, leaveDays: leave, resigned: g.members.length ? g.members.every(m => m.resigned) : false,
+      notOnRoster: !g.members.length, days: cells.join(','), dayTeams: dayTeams });
+  });
+  rows.sort((a, b) => b.workedDays - a.workedDays || a.offDays - b.offDays || a.stgeName.localeCompare(b.stgeName));
+  const weekdays = [];
+  for (let d = 1; d <= daysInMonth; d++) weekdays.push(isoWeekday_(yearMonth + '-' + String(d).padStart(2, '0')));
+  return { success: true, source: 'SHEET', sheetName: tab.getName(), sourceUrl: 'https:\/\/docs.google.com/spreadsheets/d/' + sourceId + '/edit#gid=' + tab.getSheetId(),
+    month: yearMonth, role: 'MC', team: team, daysInMonth: daysInMonth, weekdays: weekdays, countedDays: lastDay, judgeUntil: judgeUntil, lastScanDate: '', rows: rows,
+    readAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') };
 }
 
 /* ---------- Working-day calculation with manual overrides ---------- */

@@ -1,0 +1,80 @@
+/* Monthly MC work schedule read from the ACE Content monthly tab (real Code.gs on the in-memory mock).
+   Run: node tests/workgrid-sheet.test.js */
+const { makeEnv, adminSession, employeeSession, Sheet } = require('./gas-mock');
+const { seed } = require('./ace-hub.seed');
+const REPO = process.argv[2] || require('path').resolve(__dirname, '..');
+let pass = 0, fail = 0;
+const out = [];
+function check(id, name, cond, detail) { (cond ? pass++ : fail++); out.push((cond ? 'PASS' : 'FAIL') + '  ' + id + '  ' + name + (detail ? '  [' + detail + ']' : '')); }
+
+const env = makeEnv({ repo: REPO, props: { WORKGRID_SOURCE_ID: 'KPI' } });
+const s = env.ctx;
+seed(env);
+const roster = env.db.getSheetByName('vj mc all').data;
+roster.push(['Full Cherlyn', 'Cherlyn', 'MC', 'MC', '2026-01-01', '', '1', '', '', 'Active', 'Active', 'MC-01'],
+  ['Full Naphat', 'Naphat', 'MC', 'MC', '2026-01-01', '', '1', '', '', 'Active', 'Active', 'MC-02'],
+  ['Full JyA', 'JyA', 'MC', 'MC', '2026-01-01', '', '1', '', '', 'Active', 'Active', 'MC-03']);
+const sa = adminSession(env, 'admin', 'Super Admin');
+const emp = employeeSession(env, 'Mint', 'T-ACE', 'EMP0001');
+
+// December layout: A team, B shift, C days, D leave, E name, F total, G.. day 1..31
+const days = n => Array.from({ length: n }, (_, i) => String(i + 1));
+const dec = [[' 团播账号/Group LIVE Account', 'SHIFT', '', '', '', ''].concat(Array(31).fill('')),
+  ['', '', '', '', '', ''].concat(days(31))];
+const blank = () => Array(31).fill('');
+const vjRow = (team, name) => [team, '23:00-08:00', '16', '1', name, '344,522'].concat(blank().map((x, i) => (i === 5 ? 'HOLIDAY' : i === 7 ? 'OFF' : i < 19 ? String(1000 + i) : '')));
+const mcRow = (team, cells) => { const r = [team, '23:00-08:00', '0', '0', '', '0'].concat(blank()); Object.keys(cells).forEach(d => { r[5 + Number(d)] = cells[d]; }); return r; };
+dec.push(vjRow('A - ACE', 'Kim'), vjRow('A - ACE', 'Bica'),
+  mcRow('A - ACE', { 1: 'Cherlyn', 2: 'Cherlyn', 3: 'Cherlyn', 12: 'JyA', 19: 'Cherlyn' }),
+  ['', '-', '30', '', 'TOTAL', '833,618'].concat(blank().map(() => '75,810')),
+  vjRow('Z-ACE', 'Achi'),
+  mcRow('', { 1: 'MC_naphat', 2: 'Meen / Jya', 3: 'Holiday', 6: '', 12: 'Cherlyn' }),
+  ['', '-', '30', '', 'TOTAL', '1'].concat(blank()));
+const book = env.addBook('KPI');
+book.sheets.push(new Sheet('November 2026', [['x']]), new Sheet('DECEMBER 2026', dec));
+// May layout: A team, B -, C shift, D -, E leave, F Name, G total, H.. days
+const may = [['Team', '', 'SHIFT', '', 'วันลา', 'Name', ''].concat(Array(31).fill('')), ['', '', '', '', '', '', ''].concat(days(31)),
+  ['101 - ACE', '', '', '3', '', 'Mina', '20125'].concat(blank()), ['101 - ACE', '', '', '', '', '', ''].concat(['Naphat', 'Naphat', 'OFF'].concat(Array(28).fill('')))];
+book.sheets.push(new Sheet('MAY 2026', may));
+
+// Pure parser
+const p = s.parseMonthlyScheduleSheet_(dec, 31);
+check('PARSE', 'Day columns found from the 1,2,3 header (day 1 = column G)', p.ok && p.dayCols[1] === 6 && p.dayCols[31] === 36 && p.nameCol === 4);
+check('PARSE', 'Only MC rows read, VJ revenue / OFF / HOLIDAY ignored', p.assignments.every(a => !/^\d|OFF|HOLIDAY/i.test(a.name)) && !p.assignments.some(a => a.name === 'Kim'));
+check('PARSE', 'Two MCs in one cell split ("Meen / Jya")', p.assignments.filter(a => a.day === 2 && a.team === 'Z-ACE').map(a => a.name).join(',') === 'Meen,Jya');
+check('PARSE', 'MC row with empty team cell takes the block team', p.assignments.some(a => a.name === 'MC_naphat' && a.team === 'Z-ACE'));
+const pm = s.parseMonthlyScheduleSheet_(may, 31);
+check('PARSE', 'Older layout (Name header in F, days from H)', pm.ok && pm.nameCol === 5 && pm.dayCols[1] === 7 && pm.assignments.length === 2 && pm.assignments[0].team === '101 - ACE');
+check('PARSE', 'No day header → not ok', !s.parseMonthlyScheduleSheet_([['a', 'b'], ['c', 'd']], 31).ok);
+check('NAME', 'Spellings merge (MC_naphat = Naphat, Jya = JyA)', s.workGridNameKey_('MC_naphat') === s.workGridNameKey_('Naphat') && s.workGridNameKey_('Jya') === s.workGridNameKey_('JyA'));
+check('TAB', 'Tab name variants', s.workGridMonthSheetMatch_('DECEMBER 2026', '2026-12') && s.workGridMonthSheetMatch_('November  2026 ', '2026-11') && s.workGridMonthSheetMatch_('Dec 2026', '2026-12') && !s.workGridMonthSheetMatch_('DECEMBER 2025', '2026-12'));
+
+// RPC
+let r = s.getMonthlyWorkGrid('2026-12', 'MC', 'ALL', sa);
+const row = n => r.rows.find(x => x.stgeName === n);
+check('RPC', 'MC defaults to the sheet source', r.success && r.source === 'SHEET' && r.sheetName === 'DECEMBER 2026', r.message);
+check('RPC', 'Cherlyn: worked days 1,2,3,12(Z),19 → 5, off until last filled day', row('Cherlyn') && row('Cherlyn').workedDays === 5 && row('Cherlyn').offDays === 14, JSON.stringify(row('Cherlyn')));
+check('RPC', 'Days after the last filled day are blank (not off)', row('Cherlyn') && row('Cherlyn').days.split(',')[19] === '' && r.countedDays === 19 && r.judgeUntil === '2026-12-19');
+check('RPC', 'Per-day team shown', row('Cherlyn') && row('Cherlyn').dayTeams[0] === 'A - ACE' && row('Cherlyn').dayTeams[11] === 'Z-ACE');
+check('RPC', 'Roster name used for MC_naphat, JyA merged across both spellings', row('Naphat') && row('Naphat').workedDays === 1 && row('JyA') && row('JyA').workedDays === 2 && !r.rows.some(x => /mc_/i.test(x.stgeName)));
+check('RPC', 'Name not on roster still shown and flagged', row('Meen') && row('Meen').notOnRoster === true);
+check('RPC', 'Roster MC with no assignment gets an all-off row', row('Nok') && row('Nok').workedDays === 0 && row('Nok').offDays === 19);
+r = s.getMonthlyWorkGrid('2026-12', 'MC', 'Z-ACE', sa);
+check('RPC', 'Team filter counts only that team\'s days', r.success && r.rows.find(x => x.stgeName === 'Cherlyn').workedDays === 1 && !r.rows.some(x => x.stgeName === 'Nok'));
+r = s.getMonthlyWorkGrid('2026-12', 'MC', 'ALL', sa, 'SCAN');
+check('RPC', 'Scan source still available for MC', r.success && r.source === 'SCAN');
+r = s.getMonthlyWorkGrid('2026-12', 'VJ', 'ALL', sa);
+check('RPC', 'VJ keeps the scan source (unchanged)', r.success && r.source === 'SCAN' && r.rows.length > 0);
+r = s.getMonthlyWorkGrid('2026-05', 'MC', 'ALL', sa);
+check('RPC', 'May layout works through the RPC', r.success && r.rows.find(x => x.stgeName === 'Naphat').workedDays === 2);
+r = s.getMonthlyWorkGrid('2026-07', 'MC', 'ALL', sa);
+check('RPC', 'Missing month tab → clear message', !r.success && /JULY 2026/.test(r.message));
+r = s.getMonthlyWorkGrid('2026-12', 'MC', 'ALL', emp);
+check('AUTH', 'Employee refused', !r.success);
+const srcBefore = JSON.stringify(book.sheets.map(x => x.data));
+s.getMonthlyWorkGrid('2026-12', 'MC', 'T-ACE', sa);
+check('SAFE', 'Source workbook is read-only', JSON.stringify(book.sheets.map(x => x.data)) === srcBefore);
+
+console.log(out.join('\n'));
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);
