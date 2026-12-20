@@ -953,6 +953,7 @@
       .wg-cal-day.wg-o { color: #9a97aa; }
       .wg-cal-day.wg-l { background: #fff6ea; border-color: #f2d2a6; color: #b35a00; }
       .wg-cal-day.wg-future { background: #fbfbfd; color: #c9c7d4; }
+      .wg-cal-team { display: block; font-size: .58rem; line-height: 1.1; color: #4b4860; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       @media (max-width: 768px) {
         #view-admin-workgrid .card-custom { padding: .85rem !important; }
         #wgTitle { font-size: 1rem; }
@@ -1820,6 +1821,7 @@
             <div class="d-flex flex-wrap gap-2 align-items-end wg-controls">
               <div><label class="form-label small fw-bold mb-0" for="wgMonth">เดือน</label><input type="month" id="wgMonth" class="form-control form-control-sm"></div>
               <div><label class="form-label small fw-bold mb-0" for="wgRole">ตำแหน่ง</label><select id="wgRole" class="form-select form-select-sm"><option value="MC">MC</option><option value="VJ">VJ</option><option value="ALL">ทุกตำแหน่ง</option></select></div>
+              <div id="wgSourceWrap"><label class="form-label small fw-bold mb-0" for="wgSource">ข้อมูลจาก</label><select id="wgSource" class="form-select form-select-sm"><option value="SHEET">ชีตตารางงานรายเดือน</option><option value="SCAN">สแกนนิ้ว</option></select></div>
               <div><label class="form-label small fw-bold mb-0" for="wgTeam">ทีม</label><select id="wgTeam" class="form-select form-select-sm"><option value="ALL">ทุกทีม</option></select></div>
               <div><label class="form-label small fw-bold mb-0" for="wgSearch">ค้นหา</label><input type="search" id="wgSearch" class="form-control form-control-sm" placeholder="ชื่อ / ทีม" style="width:130px"></div>
               <button type="button" class="btn btn-primary btn-sm" id="btnLoadWorkGrid"><i class="fa-solid fa-magnifying-glass me-1"></i>แสดง</button>
@@ -1827,7 +1829,8 @@
               <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPdfWorkGrid"><i class="fa-solid fa-file-pdf me-1"></i>PDF / พิมพ์</button>
             </div>
           </div>
-          <div class="wg-legend small text-muted mb-2"><span class="text-nowrap me-2"><span class="wg-chip wg-w">✓</span> ทำงาน (มีสแกนนิ้ว)</span> <span class="text-nowrap me-2"><span class="wg-chip wg-o">–</span> หยุด</span> <span class="text-nowrap me-2"><span class="wg-chip wg-l">ล</span> ลา (อนุมัติแล้ว)</span> <span class="text-nowrap"><span class="wg-chip">&nbsp;</span> ยังไม่นับ</span></div>
+          <div class="wg-legend small text-muted mb-2"><span class="text-nowrap me-2"><span class="wg-chip wg-w">✓</span> ทำงาน (<span id="wgLegendSource">มีสแกนนิ้ว</span>)</span> <span class="text-nowrap me-2"><span class="wg-chip wg-o">–</span> หยุด</span> <span class="text-nowrap me-2"><span class="wg-chip wg-l">ล</span> ลา (อนุมัติแล้ว)</span> <span class="text-nowrap"><span class="wg-chip">&nbsp;</span> ยังไม่นับ</span></div>
+          <div class="small mb-2 d-none" id="wgSourceNote"></div>
           <div class="small text-muted mb-2 d-md-none"><i class="fa-solid fa-hand-pointer me-1"></i>เลื่อนตารางซ้าย–ขวาเพื่อดูวันอื่น · แตะชื่อเพื่อดูปฏิทินรายคน</div>
           <div class="table-responsive wg-scroll"><table class="wg-table" id="wgTable"><tbody><tr><td class="text-center text-muted p-4">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
         </div>
@@ -8328,12 +8331,19 @@ function handleSavePositions() {
       }
       loadWorkGrid();
     }
+    // MC: from the monthly tab of the ACE Content workbook (default) or from fingerprint scans.
+    function workGridSource_() { return $('#wgRole').val() === 'MC' ? ($('#wgSource').val() || 'SHEET') : 'SCAN'; }
     function loadWorkGrid() {
-      callServer('getMonthlyWorkGrid', [$('#wgMonth').val(), $('#wgRole').val(), $('#wgTeam').val(), currentUser], function(res) {
+      $('#wgSourceWrap').toggleClass('d-none', $('#wgRole').val() !== 'MC');
+      const source = workGridSource_();
+      callServer('getMonthlyWorkGrid', [$('#wgMonth').val(), $('#wgRole').val(), $('#wgTeam').val(), currentUser, source], function(res) {
         workGridCache = res && res.success ? res : null;
-        if (!workGridCache) $('#wgSubtitle').text((res && res.message) || 'โหลดไม่สำเร็จ');
+        if (!workGridCache) {
+          $('#wgSubtitle').text((res && res.message) || 'โหลดไม่สำเร็จ');
+          if (source === 'SHEET') $('#wgSourceNote').removeClass('d-none').html('\x3Ci class="fa-solid fa-circle-info me-1 text-warning">\x3C/i>' + escapeHtml((res && res.message) || 'อ่านชีตไม่สำเร็จ') + ' \x3Cbutton type="button" class="btn btn-link btn-sm p-0 align-baseline" id="wgUseScan">ดูจากสแกนนิ้วแทน\x3C/button>');
+        }
         renderWorkGrid();
-      }, 'กำลังสร้างตารางงาน...');
+      }, source === 'SHEET' ? 'กำลังอ่านตารางงานจากชีต...' : 'กำลังสร้างตารางงาน...');
     }
     function workGridMonthTitle_(month) {
       const p = String(month || '').split('-');
@@ -8360,20 +8370,25 @@ function handleSavePositions() {
         for (let d = 1; d <= res.daysInMonth; d++) {
           const m = marks[d - 1] || '';
           const sun = res.weekdays[d - 1] === 7 ? ' wg-sun' : '';
-          tds += '\x3Ctd class="wg-day ' + (m ? 'wg-' + m.toLowerCase() : 'wg-future') + sun + '">' + (WG_MARKS[m] || '') + '\x3C/td>';
+          const dayTeam = r.dayTeams && r.dayTeams[d - 1] ? r.dayTeams[d - 1] : '';
+          tds += '\x3Ctd class="wg-day ' + (m ? 'wg-' + m.toLowerCase() : 'wg-future') + sun + '"' + (dayTeam ? ' title="' + escapeHtml(d + ' · ' + dayTeam) + '"' : '') + '>' + (WG_MARKS[m] || '') + '\x3C/td>';
         }
-        const title = (r.fullName ? r.fullName + ' · ' : '') + (r.employeeId || '') + (r.resigned ? ' · ลาออกแล้ว' : '') + (r.leaveDays ? ' · ลา ' + r.leaveDays + ' วัน' : '');
-        return '\x3Ctr>\x3Ctd class="wg-name' + (r.resigned ? ' wg-resigned' : '') + '" data-index="' + rowIndex + '" title="' + escapeHtml(title) + '">' + escapeHtml(r.stgeName) + '\x3Cspan class="wg-name-count">ทำ ' + r.workedDays + ' · หยุด ' + r.offDays + '\x3C/span>\x3Cspan class="wg-name-teams">' + escapeHtml(r.teams.join(', ')) + '\x3C/span>\x3C/td>\x3Ctd class="wg-teams">' + (r.teams.length ? r.teams.map(function(t) { return '\x3Cspan class="text-nowrap">' + escapeHtml(t) + '\x3C/span>'; }).join(', ') : '-') + '\x3C/td>\x3Ctd class="wg-num">' + r.workedDays + '\x3C/td>\x3Ctd class="wg-num wg-off">' + r.offDays + '\x3C/td>' + tds + '\x3C/tr>';
+        const title = (r.fullName ? r.fullName + ' · ' : '') + (r.employeeId || '') + (r.resigned ? ' · ลาออกแล้ว' : '') + (r.leaveDays ? ' · ลา ' + r.leaveDays + ' วัน' : '') + (r.notOnRoster ? ' · ชื่อนี้ไม่ตรงกับรายชื่อ MC ในระบบ' : '');
+        return '\x3Ctr>\x3Ctd class="wg-name' + (r.resigned ? ' wg-resigned' : '') + '" data-index="' + rowIndex + '" title="' + escapeHtml(title) + '">' + escapeHtml(r.stgeName) + (r.notOnRoster ? ' \x3Ci class="fa-solid fa-circle-question text-warning small" title="ไม่พบในรายชื่อ MC">\x3C/i>' : '') + '\x3Cspan class="wg-name-count">ทำ ' + r.workedDays + ' · หยุด ' + r.offDays + '\x3C/span>\x3Cspan class="wg-name-teams">' + escapeHtml(r.teams.join(', ')) + '\x3C/span>\x3C/td>\x3Ctd class="wg-teams">' + (r.teams.length ? r.teams.map(function(t) { return '\x3Cspan class="text-nowrap">' + escapeHtml(t) + '\x3C/span>'; }).join(', ') : '-') + '\x3C/td>\x3Ctd class="wg-num">' + r.workedDays + '\x3C/td>\x3Ctd class="wg-num wg-off">' + r.offDays + '\x3C/td>' + tds + '\x3C/tr>';
       }).join('');
       return head + '\x3Ctbody>' + body + '\x3C/tbody>';
     }
     function workGridSubtitle_(res) {
+      if (res.source === 'SHEET') return 'จากชีต ' + res.sheetName + (res.countedDays ? ' · มีข้อมูลถึงวันที่ ' + res.countedDays : ' · ยังไม่มีชื่อ MC ในเดือนนี้') + ' · อ่านเมื่อ ' + (res.readAt || '-') + ' · ✓ = ทำงาน · – = หยุด';
       return (res.countedDays ? 'นับแล้ว ' + res.countedDays + '/' + res.daysInMonth + ' วัน (ข้อมูลสแกนถึง ' + res.judgeUntil + ')' : 'ยังไม่มีข้อมูลสแกนของเดือนนี้') + ' · ✓ = ทำงาน · – = หยุด';
     }
     function renderWorkGrid() {
       const res = workGridCache;
       if (!res) { $('#wgTable').html('\x3Ctbody>\x3Ctr>\x3Ctd class="text-center text-muted p-4">ยังไม่มีข้อมูล\x3C/td>\x3C/tr>\x3C/tbody>'); return; }
       const rows = workGridRows_();
+      $('#wgLegendSource').text(res.source === 'SHEET' ? 'มีชื่อในชีตตารางงาน' : 'มีสแกนนิ้ว');
+      if (res.source === 'SHEET') $('#wgSourceNote').removeClass('d-none').html('\x3Ci class="fa-solid fa-table me-1 text-primary">\x3C/i>ดึงจากแผ่นงาน \x3Cb>' + escapeHtml(res.sheetName) + '\x3C/b> ในไฟล์ ACE Content (แถว MC ของแต่ละทีม) · แตะชื่อเพื่อดูว่าวันไหนอยู่ทีมไหน' + (res.sourceUrl ? ' · \x3Ca href="' + escapeHtml(res.sourceUrl) + '" target="_blank" rel="noopener">เปิดชีต\x3C/a>' : ''));
+      else $('#wgSourceNote').addClass('d-none').empty();
       $('#wgTitle').html('\x3Ci class="fa-solid fa-table-cells text-primary me-2">\x3C/i>ตารางงาน ' + escapeHtml(workGridRoleLabel_(res.role)) + ' · ' + escapeHtml(workGridMonthTitle_(res.month)) + (res.team !== 'ALL' ? ' · ' + escapeHtml(res.team) : ''));
       $('#wgSubtitle').text(workGridSubtitle_(res) + ' · ' + rows.length + ' คน');
       $('#wgTable').html(workGridTableHtml_(res, rows));
@@ -8402,7 +8417,8 @@ function handleSavePositions() {
       for (let i = 1; i < res.weekdays[0]; i++) html += '\x3Cdiv>\x3C/div>';
       for (let d = 1; d <= res.daysInMonth; d++) {
         const m = marks[d - 1] || '';
-        html += '\x3Cdiv class="wg-cal-day ' + (m ? 'wg-' + m.toLowerCase() : 'wg-future') + '" title="' + (labels[m] || 'ยังไม่นับ') + '">\x3Cb>' + d + '\x3C/b>\x3Cspan>' + (WG_MARKS[m] || '') + '\x3C/span>\x3C/div>';
+        const dayTeam = r.dayTeams && r.dayTeams[d - 1] ? r.dayTeams[d - 1] : '';
+        html += '\x3Cdiv class="wg-cal-day ' + (m ? 'wg-' + m.toLowerCase() : 'wg-future') + '" title="' + escapeHtml((labels[m] || 'ยังไม่นับ') + (dayTeam ? ' · ' + dayTeam : '')) + '">\x3Cb>' + d + '\x3C/b>\x3Cspan>' + (WG_MARKS[m] || '') + '\x3C/span>' + (dayTeam ? '\x3Csmall class="wg-cal-team">' + escapeHtml(dayTeam) + '\x3C/small>' : '') + '\x3C/div>';
       }
       html += '\x3C/div>\x3Cdiv class="small text-muted mt-2">' + escapeHtml(workGridSubtitle_(res)) + (r.fullName ? ' · ' + escapeHtml(r.fullName) : '') + '\x3C/div>';
       $('#wgPersonName').text(r.stgeName + ' · ' + workGridMonthTitle_(res.month));
@@ -8420,11 +8436,11 @@ function handleSavePositions() {
       workGridRows_().forEach(function(r) {
         const marks = String(r.days || '').split(',');
         const line = [r.stgeName, r.teams.join(', '), r.workedDays, r.offDays];
-        for (let d = 1; d <= res.daysInMonth; d++) line.push(WG_MARKS[marks[d - 1]] || '');
+        for (let d = 1; d <= res.daysInMonth; d++) line.push(r.dayTeams && r.dayTeams[d - 1] ? r.dayTeams[d - 1] : (WG_MARKS[marks[d - 1]] || ''));
         aoa.push(line);
       });
       const sheet = XLSX.utils.aoa_to_sheet(aoa);
-      sheet['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 7 }, { wch: 6 }].concat(Array(res.daysInMonth).fill({ wch: 4 }));
+      sheet['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 7 }, { wch: 6 }].concat(Array(res.daysInMonth).fill({ wch: res.source === 'SHEET' ? 9 : 4 }));
       const book = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(book, sheet, 'ตารางงาน');
       XLSX.writeFile(book, 'ACE_Work_Schedule_' + res.role + '_' + res.month + '.xlsx');
@@ -8619,7 +8635,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.11.0';
+    const CLIENT_APP_VERSION = '1.11.1';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -9057,7 +9073,8 @@ function handleSavePositions() {
       $('#btnSaveLeaveQuotas').on('click', saveLeaveQuotas);
       $('#btnLoadExceptions').on('click', loadExceptions);
       $('#btnLoadWorkGrid').on('click', loadWorkGrid);
-      $('#wgMonth, #wgRole, #wgTeam').on('change', loadWorkGrid);
+      $('#wgMonth, #wgRole, #wgTeam, #wgSource').on('change', loadWorkGrid);
+      $(document).on('click', '#wgUseScan', function() { $('#wgSource').val('SCAN'); loadWorkGrid(); });
       $('#wgSearch').on('input', renderWorkGrid);
       $(document).on('click', '#wgTable td.wg-name', function() { showWorkGridPerson(Number($(this).data('index'))); });
       $('#btnExportWorkGrid').on('click', exportWorkGridExcel);
