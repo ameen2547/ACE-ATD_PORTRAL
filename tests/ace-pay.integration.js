@@ -28,7 +28,7 @@ s.aceSetupPay(); s.aceSetupPay();
 check('SETUP', 'Setup idempotent, existing sheets untouched', legacy() === before && ['ACE_PAY_PERIODS', 'ACE_PAY_RULES', 'ACE_PAY_LINES', 'ACE_PAYSLIP_REFS'].every(n => env.db.getSheetByName(n)));
 check('SETUP', 'Include has the pay page', s.aceHubClientInclude_().indexOf('view-ace-pay') >= 0);
 { const fs = require('fs'); const orig = s.HtmlService.createHtmlOutputFromFile;
-  check('SETUP', 'Embedded page matches AcePayUI.html (run tools/embed-pay-ui.js)', s.acePayEmbeddedUi_() === fs.readFileSync(REPO + '/AcePayUI.html', 'utf8'));
+  check('SETUP', 'Embedded page matches AcePayUI.html (run tools/embed-pay-ui.js)', s.acePayEmbeddedUi_() === fs.readFileSync(require('path').resolve(__dirname, '..', 'AcePayUI.html'), 'utf8'));
   s.HtmlService.createHtmlOutputFromFile = n => { if (n === 'AcePayUI') throw new Error('No HTML file named AcePayUI'); return orig(n); };
   check('SETUP', 'Page still included without the AcePayUI HTML file', s.acePayClientInclude_().indexOf('view-ace-pay') >= 0);
   s.HtmlService.createHtmlOutputFromFile = orig; }
