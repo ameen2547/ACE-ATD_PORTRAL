@@ -58,7 +58,7 @@ function makeEnv(opts) {
   const ctx = {
     console: { log() {}, error() {}, warn() {} },
     Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Error, Set, Map, Promise, parseInt, parseFloat, isFinite, isNaN, encodeURIComponent, decodeURIComponent,
-    SpreadsheetApp: { openById: id => { if (id === 'DB') return db; if (id === 'SRC') return src; throw new Error('no book ' + id); }, getActiveSpreadsheet: () => db, create: () => db, flush() {} },
+    SpreadsheetApp: { openById: id => { if (books[id]) return books[id]; throw new Error('no book ' + id); }, getActiveSpreadsheet: () => db, create: () => db, flush() {} },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; },
       getProperties: () => Object.assign({}, props), setProperties: o => Object.assign(props, o) }) },
@@ -84,7 +84,8 @@ function makeEnv(opts) {
   const code = fs.readFileSync(opts.repo + '/Code.gs', 'utf8').replace(/^\uFEFF/, '');
   vm.runInContext(code + '\n;globalThis.__names = 1;', ctx, { filename: 'Code.gs' });
   if (opts.withHub !== false) vm.runInContext(fs.readFileSync(opts.repo + '/AceHub.gs', 'utf8'), ctx, { filename: 'AceHub.gs' });
-  return { ctx, db, src, props, cache, Sheet };
+  const addBook = id => { books[id] = books[id] || new Spreadsheet(id); return books[id]; };
+  return { ctx, db, src, props, cache, Sheet, addBook };
 }
 
 function adminSession(env, username, role) {

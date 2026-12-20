@@ -26,6 +26,13 @@ var ACE_HUB_VERSION = '1.0.0';
 var ACE_HUB_CALC_VERSION = 'KPI-CALC-1';
 var ACE_HUB_FLAGS_KEY = 'ACE_HUB_FLAGS';
 var ACE_HUB_SETTINGS_KEY = 'ACE_HUB_SETTINGS';
+// The KPI spreadsheet ("ACE Content 月度总结", written by the ACE LIVE system). It is only read.
+// A Super Admin can point the module at another file from the Import tab (Script Property below).
+var ACE_HUB_KPI_SOURCE_KEY = 'ACE_HUB_KPI_SOURCE_ID';
+var ACE_HUB_KPI_SOURCE_DEFAULT = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
+// Column mapping remembered per source sheet after a successful import, so the next import of
+// the same sheet is: pick the sheet, check, save.
+var ACE_HUB_MAPPINGS_KEY = 'ACE_HUB_SHEET_MAPPINGS';
 var ACE_HUB_TZ = 'Asia/Bangkok';
 var ACE_HUB_UNITS = ['COINS', 'DIAMONDS', 'SCORE', 'THB'];
 var ACE_HUB_UNIT_LABELS = { COINS: 'Coins', DIAMONDS: 'Diamonds', SCORE: 'คะแนน', THB: 'บาท (THB)' };
@@ -1076,21 +1083,87 @@ function aceGetDataQuality(clientUser, period, unit, team, asOf) {
 
 /* --------------------------------- Import ---------------------------------- */
 
-// Lists sheets that can be read (read-only) as an import source: the source spreadsheet
-// (SOURCE_SPREADSHEET_ID, e.g. Revenue_Daily_Log or a monthly sheet) and the portal database.
+// Spreadsheet id of the KPI file: the saved Script Property, else the default file.
+function aceHubKpiSourceId_() {
+  var saved = '';
+  try { saved = String(PropertiesService.getScriptProperties().getProperty(ACE_HUB_KPI_SOURCE_KEY) || '').trim(); } catch (e) {}
+  return saved || ACE_HUB_KPI_SOURCE_DEFAULT;
+}
+
+// Accepts a Google Sheets link or a bare id and returns the id ('' when it is neither).
+function aceHubParseSpreadsheetId_(text) {
+  var t = String(text || '').trim();
+  var m = t.match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{20,}$/.test(t) ? t : '';
+}
+
+// Opens an import book: KPI = the KPI file, SOURCE = the roster source file, DATABASE = this portal.
+function aceHubOpenBook_(book) {
+  var b = String(book || '');
+  if (b === 'KPI') return SpreadsheetApp.openById(aceHubKpiSourceId_());
+  if (b === 'SOURCE') return SOURCE_SPREADSHEET_ID ? SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID) : null;
+  if (b === 'DATABASE') return getDatabase();
+  return null;
+}
+
+function aceHubSavedMappings_() {
+  return aceHubReadJsonProp_(ACE_HUB_MAPPINGS_KEY, {});
+}
+
+function aceHubRememberMapping_(book, sheetName, mapping, mode) {
+  try {
+    var all = aceHubSavedMappings_();
+    var key = String(book) + '|' + String(sheetName);
+    delete all[key];
+    all[key] = { mapping: mapping || {}, mode: mode === 'skip' ? 'skip' : 'replace', savedAt: nowText_() };
+    var keys = Object.keys(all);
+    while (keys.length > 30) { delete all[keys.shift()]; }
+    var text = JSON.stringify(all);
+    while (text.length > 8500 && Object.keys(all).length > 1) { delete all[Object.keys(all)[0]]; text = JSON.stringify(all); }
+    PropertiesService.getScriptProperties().setProperty(ACE_HUB_MAPPINGS_KEY, text);
+  } catch (e) {}
+}
+
+// Lists sheets that can be read (read-only) as an import source: the KPI file (Revenue_Daily_Log,
+// monthly sheets…), the roster source spreadsheet (SOURCE_SPREADSHEET_ID) and the portal database.
+// Also returns the column mapping remembered for each sheet.
 function aceListImportSources(clientUser) {
   return aceHubRun_(clientUser, 'kpi.import', function() {
     var out = [];
+    var seen = {};
     var add = function(ss, label) {
+      if (seen[ss.getId()]) return;
+      seen[ss.getId()] = true;
       ss.getSheets().forEach(function(sh) {
         var name = sh.getName();
         if (/^ACE_/.test(name)) return;
         out.push({ book: label, sheet: name, rows: sh.getLastRow(), cols: sh.getLastColumn() });
       });
     };
+    var kpiId = aceHubKpiSourceId_();
+    var kpi = { id: kpiId, name: '', url: 'https://docs.google.com/spreadsheets/d/' + kpiId + '/edit', error: '', isDefault: kpiId === ACE_HUB_KPI_SOURCE_DEFAULT };
+    try { var kss = SpreadsheetApp.openById(kpiId); kpi.name = kss.getName(); add(kss, 'KPI'); }
+    catch (e) { kpi.error = 'เปิดไฟล์ KPI ไม่ได้ (บัญชีเจ้าของสคริปต์ต้องมีสิทธิ์ดูไฟล์นี้): ' + String(e && e.message || e).slice(0, 160); }
     if (SOURCE_SPREADSHEET_ID) { try { add(SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID), 'SOURCE'); } catch (e) {} }
     add(getDatabase(), 'DATABASE');
-    return { sheets: out };
+    return { sheets: out, kpiSource: kpi, savedMappings: aceHubSavedMappings_() };
+  });
+}
+
+// Super Admin: point the import at another KPI spreadsheet (link or id). The file is only read.
+function aceSetKpiSource(clientUser, linkOrId) {
+  return aceHubRun_(clientUser, 'kpi.settings', function(session, cid) {
+    var raw = String(linkOrId || '').trim();
+    var id = raw ? aceHubParseSpreadsheetId_(raw) : ACE_HUB_KPI_SOURCE_DEFAULT;
+    if (!id) return aceHubFail_('BAD_INPUT', 'ลิงก์ไม่ใช่ไฟล์ Google Sheets');
+    var name;
+    try { name = SpreadsheetApp.openById(id).getName(); }
+    catch (e) { return aceHubFail_('NOT_FOUND', 'เปิดไฟล์นี้ไม่ได้ ตรวจว่าบัญชีเจ้าของสคริปต์มีสิทธิ์ดูไฟล์'); }
+    var before = aceHubKpiSourceId_();
+    PropertiesService.getScriptProperties().setProperty(ACE_HUB_KPI_SOURCE_KEY, id);
+    aceHubAudit_(session, 'KPI_SOURCE_SET', 'Settings', ACE_HUB_KPI_SOURCE_KEY, { before: before, after: id }, cid);
+    return { id: id, name: name };
   });
 }
 
@@ -1110,7 +1183,7 @@ function aceReadSourceHead(clientUser, book, sheetName, rows) {
 function aceHubSourceSheet_(book, sheetName) {
   var name = String(sheetName || '').slice(0, 120);
   if (!name || /^ACE_/.test(name)) return null;
-  var ss = String(book) === 'SOURCE' ? (SOURCE_SPREADSHEET_ID ? SpreadsheetApp.openById(SOURCE_SPREADSHEET_ID) : null) : getDatabase();
+  var ss = aceHubOpenBook_(book);
   return ss ? ss.getSheetByName(name) : null;
 }
 
@@ -1248,6 +1321,7 @@ function aceCommitImport(clientUser, previewId, idempotencyKey) {
         Mapping: JSON.stringify(built.mapping || {}).slice(0, 4000), Status: 'COMMITTED', RowsRead: built.rowsRead, RowsNew: counts.add, RowsReplaced: counts.replace,
         RowsDuplicate: counts.duplicate, RowsSkipped: counts.skipped, RowsError: counts.errors, IdempotencyKey: key, CreatedAt: now, CreatedBy: session.username, Note: '' }]);
       aceHubAudit_(session, 'KPI_IMPORT_COMMIT', 'ImportJob', jobId, { source: built.sourceRef, counts: counts, totals: built.totals }, cid);
+      if (stored.request.sourceType === 'SHEET') aceHubRememberMapping_(stored.request.book, stored.request.sheetName, stored.request.mapping, built.mode);
       logSystemAction_('Admin', session.username, 'ACE_KPI_IMPORT', '', 'นำเข้ายอด KPI ' + built.sourceRef + ' ใหม่ ' + counts.add + ' แทนค่าเดิม ' + counts.replace + ' ซ้ำ ' + counts.duplicate);
       return { jobId: jobId, status: 'COMMITTED', idempotent: false, counts: counts, totals: built.totals };
     } finally {

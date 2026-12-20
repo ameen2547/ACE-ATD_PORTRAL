@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.9.1';
 const APP_RELEASE_DATE = '2026-12-20';
 const APP_CHANGELOG_ = [
+  { version: '1.9.1', date: '2026-12-20', title: 'KPI: กดนำเข้ายอดจากไฟล์ ACE Content 月度总结 ได้โดยตรง',
+    notes: ['แท็บนำเข้ายอดแสดงชีตในไฟล์ KPI (เช่น Revenue_Daily_Log และชีตรายเดือน) ให้เลือกได้ทันที ระบบอ่านอย่างเดียว ไม่แก้ไฟล์',
+      'ชีตที่เคยนำเข้าแล้วจะจำการจับคู่คอลัมน์ไว้ ครั้งต่อไปกดอ่านชีต ตรวจสอบ และบันทึกได้เลย ยอดเดิมไม่ถูกนับซ้ำ',
+      'Super Admin เปลี่ยนไฟล์ KPI ได้ด้วยการวางลิงก์ Google Sheets'] },
   { version: '1.9.0', date: '2026-12-20', title: 'เตรียมโมดูล ACE Operations Hub: KPI & Intelligence (ปิดไว้จนกว่าเจ้าของระบบเปิดใช้)',
     notes: ['หน้าเดิมทุกหน้าทำงานเหมือนเดิม โมดูลใหม่อยู่ในไฟล์แยก AceHub.gs / AceHubUI.html',
       'เมื่อเปิดใช้: ยอดจริงเทียบเป้า ยอดที่ควรได้ คาดการณ์สิ้นเดือน เป้าต่อวัน ความเสี่ยงรายทีม อันดับประสิทธิภาพ สัดส่วนยอด แนวโน้ม และคุณภาพข้อมูล',
