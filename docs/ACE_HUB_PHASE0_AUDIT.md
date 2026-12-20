@@ -101,7 +101,7 @@ Entry points: `doGet` (หน้าเว็บ), trigger handlers, ฟังก
 ## 6. Architecture (Phase 1)
 
 ```
-Index.html ──(1 บรรทัด include เมื่อ Flag เปิด)──► AceHub.html (เมนู KPI & Intelligence)
+Index.html ──(1 บรรทัด include เมื่อ Flag เปิด)──► AceHubUI.html (เมนู KPI & Intelligence)
       │ google.script.run (envelope {ok,data,meta})
       ▼
 AceHub.gs  aceGet*/acePreview*/aceCommit*/aceSave*  ── aceHubRun_: session → flag → permission → correlationId

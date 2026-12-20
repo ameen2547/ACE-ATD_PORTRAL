@@ -1387,7 +1387,7 @@ function aceGetAuditLog(clientUser) {
 function aceHubClientInclude_() {
   try {
     if (!aceHubFlagAnyOn_()) return '';
-    return HtmlService.createHtmlOutputFromFile('AceHub').getContent();
+    return HtmlService.createHtmlOutputFromFile('AceHubUI').getContent();
   } catch (e) {
     return '';
   }
