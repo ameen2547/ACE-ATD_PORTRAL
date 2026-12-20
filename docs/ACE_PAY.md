@@ -13,7 +13,7 @@
 ## ติดตั้ง (copy-paste ใน Apps Script editor ของโปรเจกต์ "Attendance")
 1. แทนที่ `Code.gs`, `Index.html`, `AceHub.gs`
 2. **+ → Script** ชื่อ `AcePay` วาง `AcePay.gs`
-3. **+ → HTML** ชื่อ `AcePayUI` วาง `AcePayUI.html`
+3. (ไม่บังคับ) **+ → HTML** ชื่อ `AcePayUI` วาง `AcePayUI.html` ถ้าเพิ่มไฟล์ไม่ได้ (โปรเจกต์ใหญ่จนเอดิเตอร์บันทึกไฟล์ใหม่ไม่ผ่าน) ข้ามได้ เพราะ `AcePay.gs` มีหน้าเดียวกันฝังอยู่แล้ว (`acePayEmbeddedUi_`) แก้ `AcePayUI.html` แล้วให้รัน `node tools/embed-pay-ui.js` ทุกครั้ง
 4. บันทึก แล้ว Deploy เวอร์ชันใหม่ (ตอนนี้ flag ยังปิด หน้าเว็บเหมือนเดิม)
 5. เปิดใช้: เลือก `aceSetupPay` แล้วกด Run (สร้างชีต ACE_PAY_PERIODS, ACE_PAY_RULES, ACE_PAY_LINES, ACE_PAYSLIP_REFS แล้วเปิดให้ทุกคน)
    ทดลองเฉพาะบางคน: `aceSetupPay(['ชื่อผู้ใช้ Super Admin'])`
