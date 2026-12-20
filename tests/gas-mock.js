@@ -85,6 +85,7 @@ function makeEnv(opts) {
   vm.runInContext(code + '\n;globalThis.__names = 1;', ctx, { filename: 'Code.gs' });
   if (opts.withHub !== false) vm.runInContext(fs.readFileSync(opts.repo + '/AceHub.gs', 'utf8'), ctx, { filename: 'AceHub.gs' });
   if (opts.withHub !== false && opts.withSchedule !== false && fs.existsSync(opts.repo + '/AceSchedule.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceSchedule.gs', 'utf8'), ctx, { filename: 'AceSchedule.gs' });
+  if (opts.withHub !== false && opts.withWork !== false && fs.existsSync(opts.repo + '/AceWork.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceWork.gs', 'utf8'), ctx, { filename: 'AceWork.gs' });
   const addBook = id => { books[id] = books[id] || new Spreadsheet(id); return books[id]; };
   return { ctx, db, src, props, cache, Sheet, addBook };
 }
@@ -95,4 +96,10 @@ function adminSession(env, username, role) {
   return { sessionToken: token, userType: 'Admin', username, name: username, role: role || 'Super Admin' };
 }
 
-module.exports = { makeEnv, adminSession, Sheet };
+function employeeSession(env, stgeName, team, employeeId, role) {
+  const token = crypto.randomUUID() + crypto.randomUUID();
+  env.cache['AUTH_SESSION_' + token] = JSON.stringify({ sessionId: 'e' + stgeName, userType: 'Employee', username: stgeName, name: stgeName, stgeName, employeeId: employeeId || '', team: team || '', role: role || 'VJ', issuedAt: Date.now() });
+  return { sessionToken: token, userType: 'Employee', stgeName, team, employeeId };
+}
+
+module.exports = { makeEnv, adminSession, employeeSession, Sheet };

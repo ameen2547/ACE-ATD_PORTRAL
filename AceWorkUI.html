@@ -1,0 +1,868 @@
+<!-- ACE OPERATIONS HUB V2.1 · Phase 3 page module (requests & approvals, notification center, announcements).
+     Included through aceHubClientInclude_ only while the feature flag ACE_HUB_FLAGS.hr is on.
+     Note for editors: Apps Script strips line comments from served pages with a parser that
+     is confused by tags inside script strings, so the script below uses only block comments,
+     never writes a double slash, and writes tags in strings with \x3C. -->
+<style>
+  #view-ace-work { --wk-ink: var(--lx-ink, #1b1b1a); --wk-line: var(--lx-line-soft, #ebe9f2); --wk-accent: #7254cc; --wk-muted: #77748a; }
+  #view-ace-work .wk-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+  #view-ace-work .wk-head h2 { font-size: 1.35rem; margin: 0; font-weight: 600; }
+  #view-ace-work .wk-sub { color: var(--wk-muted); font-size: .85rem; }
+  #view-ace-work .wk-tabs { display: flex; gap: .35rem; flex-wrap: wrap; border-bottom: 1px solid var(--wk-line); margin-bottom: 1rem; }
+  #view-ace-work .wk-tabs button { border: 0; background: transparent; padding: .55rem .85rem; border-bottom: 2px solid transparent; color: var(--wk-muted); font-weight: 500; }
+  #view-ace-work .wk-tabs button.active { color: var(--wk-ink); border-bottom-color: var(--wk-accent); }
+  #view-ace-work .wk-tabs button:focus-visible, #view-ace-work .wk-item:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+  #view-ace-work .wk-panel { background: #fff; border: 1px solid var(--wk-line); border-radius: 14px; padding: 1rem; margin-bottom: 1rem; }
+  #view-ace-work .wk-panel h3 { font-size: 1rem; font-weight: 600; margin-bottom: .75rem; }
+  #view-ace-work .wk-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }
+  #view-ace-work .wk-toolbar .form-control, #view-ace-work .wk-toolbar .form-select { width: auto; min-width: 9rem; }
+  #view-ace-work .wk-list { display: flex; flex-direction: column; gap: .5rem; }
+  #view-ace-work .wk-item { display: flex; align-items: center; gap: .75rem; background: #fff; border: 1px solid var(--wk-line); border-radius: 12px; padding: .7rem .9rem; cursor: pointer; }
+  #view-ace-work .wk-item:hover { border-color: #cfc8ea; }
+  #view-ace-work .wk-ico { width: 2.1rem; height: 2.1rem; border-radius: 10px; background: #f1edfb; color: var(--wk-accent); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+  #view-ace-work .wk-main { flex: 1 1 auto; min-width: 0; }
+  #view-ace-work .wk-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #view-ace-work .wk-meta { font-size: .78rem; color: var(--wk-muted); }
+  #view-ace-work .wk-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+  #view-ace-work .wk-card { background: #fff; border: 1px solid var(--wk-line); border-radius: 12px; padding: .75rem .9rem; }
+  #view-ace-work .wk-card b { display: block; font-size: 1.35rem; }
+  #view-ace-work .wk-card span { font-size: .78rem; color: var(--wk-muted); }
+  #view-ace-work .wk-form, #aceWkModal .wk-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem .9rem; }
+  #view-ace-work .wk-form label, #aceWkModal .wk-form label { font-size: .78rem; color: var(--wk-muted, #77748a); margin-bottom: .15rem; display: block; }
+  #view-ace-work .wk-form .wk-wide, #aceWkModal .wk-form .wk-wide { grid-column: 1 / -1; }
+  #view-ace-work .wk-note, #aceWkModal .wk-note { font-size: .8rem; color: #77748a; }
+  .wk-badge { display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; background: #efeef3; color: #5d5a6e; }
+  .wk-badge.s-SUBMITTED, .wk-badge.s-IN_REVIEW { background: #e3ebfb; color: #1d3f8f; }
+  .wk-badge.s-APPROVED { background: #e2f4e8; color: #17663a; }
+  .wk-badge.s-REJECTED { background: #fbe3e3; color: #8f1d1d; }
+  .wk-badge.s-RETURNED { background: #fdf3dc; color: #6b5000; }
+  .wk-badge.s-CANCELLED, .wk-badge.s-DRAFT { background: #efeef3; color: #5d5a6e; }
+  .wk-badge.a-PENDING_ACK { background: #fdf3dc; color: #6b5000; }
+  #aceWkModal .wk-kv { display: grid; grid-template-columns: 9rem 1fr; gap: .3rem .75rem; font-size: .88rem; margin-bottom: 1rem; }
+  #aceWkModal .wk-kv dt { color: #77748a; font-weight: 500; }
+  #aceWkModal .wk-kv dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
+  #aceWkModal .wk-steps { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+  #aceWkModal .wk-step { border: 1px solid #ebe9f2; border-radius: 10px; padding: .35rem .6rem; font-size: .8rem; }
+  #aceWkModal .wk-step.done { background: #e2f4e8; border-color: #bfe5cc; }
+  #aceWkModal .wk-step.now { background: #e3ebfb; border-color: #c4d3f3; }
+  #aceWkModal .wk-hist { font-size: .8rem; border-left: 2px solid #ebe9f2; padding-left: .75rem; }
+  #aceWkModal .wk-hist div { margin-bottom: .35rem; }
+  #aceWkModal .wk-steprow { border: 1px solid #ebe9f2; border-radius: 10px; padding: .6rem; margin-bottom: .5rem; }
+  #aceWkModal .wk-users { display: flex; flex-wrap: wrap; gap: .25rem .9rem; font-size: .85rem; }
+  #aceWkBell { position: relative; }
+  #aceWkBell .wk-dot { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: #d0342c; color: #fff; font-size: .68rem; line-height: 18px; padding: 0 4px; font-weight: 700; }
+  #aceWkPanel { position: fixed; top: 60px; right: 12px; width: min(380px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; background: #fff; border: 1px solid #ebe9f2; border-radius: 14px; box-shadow: 0 18px 40px rgba(27, 27, 26, .16); z-index: 2000; padding: .75rem; }
+  #aceWkPanel .wk-pi { padding: .55rem .5rem; border-radius: 10px; cursor: pointer; font-size: .85rem; }
+  #aceWkPanel .wk-pi:hover { background: #f6f5f2; }
+  #aceWkPanel .wk-pi.unread { background: #f4f0fd; }
+  #aceWkPanel .wk-pi small { color: #77748a; display: block; }
+  #aceWkPanel .wk-ph { display: flex; justify-content: space-between; align-items: center; margin-bottom: .4rem; }
+  @media (max-width: 768px) {
+    #view-ace-work .wk-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #view-ace-work .wk-form, #aceWkModal .wk-form { grid-template-columns: 1fr; }
+    #view-ace-work .wk-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    #view-ace-work .wk-tabs button { white-space: nowrap; flex: 0 0 auto; }
+    #view-ace-work .wk-toolbar .form-control, #view-ace-work .wk-toolbar .form-select { min-width: 0; flex: 1 1 45%; }
+    #aceWkModal .wk-kv { grid-template-columns: 1fr; }
+  }
+</style>
+
+<section id="view-ace-work" class="d-none" aria-labelledby="aceWkTitle">
+  <div class="wk-head">
+    <div>
+      <h2 id="aceWkTitle">คำขอ &amp; อนุมัติ</h2>
+      <div class="wk-sub" id="aceWkSub">ACE Operations Hub · ยื่นคำขอ ติดตามสถานะ อนุมัติหลายขั้น ประกาศ และการแจ้งเตือน</div>
+    </div>
+    <button type="button" class="btn btn-sm btn-dark" id="aceWkNew">+ ยื่นคำขอใหม่</button>
+  </div>
+  <div class="wk-tabs" id="aceWkTabs" role="tablist"></div>
+
+  <div data-wk-pane="inbox" class="d-none">
+    <div class="wk-cards" id="aceWkInboxCards"></div>
+    <div class="wk-list" id="aceWkInbox"></div>
+  </div>
+
+  <div data-wk-pane="all" class="d-none">
+    <div class="wk-toolbar">
+      <select class="form-select form-select-sm" id="aceWkFStatus" aria-label="สถานะ"></select>
+      <select class="form-select form-select-sm" id="aceWkFType" aria-label="ประเภท"></select>
+      <input class="form-control form-control-sm" id="aceWkFQ" placeholder="ค้นหาชื่อ / เรื่อง / เลขที่" aria-label="ค้นหา">
+      <button type="button" class="btn btn-sm btn-outline-dark" id="aceWkFGo">ค้นหา</button>
+    </div>
+    <div class="wk-list" id="aceWkAll"></div>
+  </div>
+
+  <div data-wk-pane="mine" class="d-none">
+    <div class="wk-list" id="aceWkMine"></div>
+  </div>
+
+  <div data-wk-pane="notif" class="d-none">
+    <div class="wk-panel"><h3>ประกาศ</h3><div id="aceWkAnnMine"></div></div>
+    <div class="wk-panel">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h3 class="mb-0">การแจ้งเตือน</h3><button type="button" class="btn btn-sm btn-outline-dark" id="aceWkReadAll">อ่านทั้งหมด</button></div>
+      <div id="aceWkNotifList"></div>
+    </div>
+  </div>
+
+  <div data-wk-pane="announce" class="d-none">
+    <div class="wk-panel">
+      <h3>ประกาศใหม่</h3>
+      <div class="wk-form">
+        <div class="wk-wide"><label for="aceWkAnTitle">หัวข้อ</label><input class="form-control form-control-sm" id="aceWkAnTitle" maxlength="140"></div>
+        <div class="wk-wide"><label for="aceWkAnBody">เนื้อหา</label><textarea class="form-control form-control-sm" id="aceWkAnBody" rows="4" maxlength="3000"></textarea></div>
+        <div><label for="aceWkAnAud">ส่งถึง</label><select class="form-select form-select-sm" id="aceWkAnAud"></select></div>
+        <div><label for="aceWkAnExp">แสดงถึงวันที่ (ไม่บังคับ)</label><input type="date" class="form-control form-control-sm" id="aceWkAnExp"></div>
+        <div class="wk-wide"><label class="d-inline-flex align-items-center gap-2"><input type="checkbox" id="aceWkAnAck"> ต้องกด "รับทราบ"</label></div>
+      </div>
+      <div class="mt-3"><button type="button" class="btn btn-sm btn-dark" id="aceWkAnSave">เผยแพร่ประกาศ</button></div>
+    </div>
+    <div class="wk-panel"><h3>ประกาศทั้งหมด</h3><div id="aceWkAnList"></div></div>
+  </div>
+
+  <div data-wk-pane="flows" class="d-none">
+    <div class="wk-note mb-2">เส้นทางอนุมัติของแต่ละประเภทคำขอ เมื่อแก้ไขจะเป็นเวอร์ชันใหม่ที่มีผลตามวันที่กำหนด คำขอที่ส่งไปแล้วยังเดินตามเส้นทางเดิม</div>
+    <div class="wk-list" id="aceWkFlows"></div>
+  </div>
+
+  <div data-wk-pane="deleg" class="d-none">
+    <div class="wk-panel">
+      <h3>มอบหมายให้อนุมัติแทน</h3>
+      <div class="wk-form">
+        <div id="aceWkDgFromWrap"><label for="aceWkDgFrom">ผู้มอบ</label><select class="form-select form-select-sm" id="aceWkDgFrom"></select></div>
+        <div><label for="aceWkDgTo">ผู้รับมอบ</label><select class="form-select form-select-sm" id="aceWkDgTo"></select></div>
+        <div><label for="aceWkDgStart">ตั้งแต่</label><input type="date" class="form-control form-control-sm" id="aceWkDgStart"></div>
+        <div><label for="aceWkDgEnd">ถึง</label><input type="date" class="form-control form-control-sm" id="aceWkDgEnd"></div>
+        <div class="wk-wide"><label for="aceWkDgReason">เหตุผล</label><input class="form-control form-control-sm" id="aceWkDgReason" maxlength="200"></div>
+      </div>
+      <div class="mt-3"><button type="button" class="btn btn-sm btn-dark" id="aceWkDgSave">บันทึกการมอบหมาย</button></div>
+    </div>
+    <div class="wk-panel"><h3>รายการมอบหมาย</h3><div id="aceWkDgList"></div></div>
+  </div>
+
+  <div data-wk-pane="settings" class="d-none">
+    <div class="wk-panel">
+      <h3>กฎการอนุมัติ</h3>
+      <div id="aceWkSetForm"></div>
+      <div class="mt-3"><button type="button" class="btn btn-sm btn-dark" id="aceWkSetSave">บันทึก</button></div>
+    </div>
+    <div class="wk-panel">
+      <h3>เปิด/ปิดระบบคำขอ &amp; แจ้งเตือน</h3>
+      <div class="wk-form">
+        <div><label for="aceWkFlagMode">เปิดให้</label><select class="form-select form-select-sm" id="aceWkFlagMode"><option value="all">ผู้ดูแลและพนักงานทุกคน</option><option value="pilot">เฉพาะชื่อที่ระบุ (ทดลอง)</option><option value="off">ปิด</option></select></div>
+        <div><label for="aceWkFlagUsers">ชื่อผู้ใช้ / Stage Name ที่ทดลอง (คั่นด้วย ,)</label><input class="form-control form-control-sm" id="aceWkFlagUsers"></div>
+      </div>
+      <div class="mt-3"><button type="button" class="btn btn-sm btn-outline-danger" id="aceWkFlagSave">บันทึกการเปิดใช้งาน</button></div>
+    </div>
+  </div>
+</section>
+
+<div class="modal fade" id="aceWkModal" tabindex="-1" aria-labelledby="aceWkModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="aceWkModalTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
+      <div class="modal-body" id="aceWkModalBody"></div>
+      <div class="modal-footer" id="aceWkModalFoot"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function aceWorkModule() {
+  'use strict';
+  if (window.aceWorkLoaded) return;
+  window.aceWorkLoaded = true;
+
+  var st = { boot: null, tab: '', notif: null, pollTimer: 0, panelOpen: false, form: null, flows: null };
+  var ICON = { QUEUE_SWAP: 'fa-right-left', QUEUE_ABSENCE: 'fa-user-xmark', WORKDAY_SWAP: 'fa-calendar-week', EXPENSE: 'fa-receipt', GENERAL: 'fa-envelope-open-text', WARNING_LETTER: 'fa-triangle-exclamation', APPEAL: 'fa-scale-balanced' };
+  var ACK = { PENDING_ACK: 'รอพนักงานรับทราบ', ACKNOWLEDGED: 'พนักงานรับทราบแล้ว', APPEALED: 'อยู่ระหว่างอุทธรณ์', WITHDRAWN_ON_APPEAL: 'ถอนตามผลอุทธรณ์', APPEAL_REJECTED: 'อุทธรณ์ไม่ผ่าน' };
+  var ACTION = { SUBMIT: 'ส่งคำขอ', RESUBMIT: 'ส่งใหม่หลังแก้ไข', CREATE_DRAFT: 'บันทึกร่าง', APPROVE: 'อนุมัติ', REJECT: 'ไม่อนุมัติ', RETURN: 'ส่งกลับให้แก้ไข', CANCEL: 'ยกเลิก', ACKNOWLEDGE: 'รับทราบ', APPEAL: 'ยื่นอุทธรณ์' };
+
+  function T(tag, attrs, inner) { return '\x3C' + tag + (attrs ? ' ' + attrs : '') + '>' + (inner == null ? '' : inner) + '\x3C/' + tag + '>'; }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&\x3C>"']/g, function(c) { return { '&': '&amp;', '\x3C': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function el(id) { return document.getElementById(id); }
+  function val(id) { var n = el(id); return n ? String(n.value || '').trim() : ''; }
+  function toast(title, msg, type) { if (typeof showModalAlert === 'function') showModalAlert(title, msg, type || 'info'); }
+  function isAdmin() { return !!(st.boot && st.boot.me.type === 'ADMIN'); }
+  function can(p) { return !!(st.boot && st.boot.me.perms.indexOf(p) >= 0); }
+  function uid() { return 'K' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function money(n) { return Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function sbadge(s, label) { return T('span', 'class="wk-badge s-' + esc(s) + '"', esc(label || (st.boot ? st.boot.statusLabels[s] : s) || s)); }
+  function empty(text) { return T('div', 'class="text-center text-muted py-4"', esc(text)); }
+
+  function rpc(method, args, onOk, onErr) {
+    var runner = google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.ok) { onOk(res.data, res.meta); return; }
+        var e = res && res.error ? res.error : { code: 'UNKNOWN', message: 'ไม่ได้รับข้อมูลจากเซิร์ฟเวอร์' };
+        if (onErr) onErr(e); else toast('ทำรายการไม่สำเร็จ', e.message + (res && res.meta && res.meta.correlationId ? ' (รหัส ' + res.meta.correlationId + ')' : ''), 'error');
+      })
+      .withFailureHandler(function(err) {
+        var e = { code: 'NETWORK', message: (err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' };
+        if (onErr) onErr(e); else toast('ระบบขัดข้อง', e.message, 'error');
+      });
+    runner[method].apply(runner, [currentUser].concat(args || []));
+  }
+
+  /* ---------- Modal ---------- */
+  function modal(title, body, foot) {
+    el('aceWkModalTitle').textContent = title;
+    el('aceWkModalBody').innerHTML = body;
+    el('aceWkModalFoot').innerHTML = foot || T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal"', 'ปิด');
+    var m = bootstrap.Modal.getOrCreateInstance(el('aceWkModal'));
+    m.show();
+    return m;
+  }
+  function closeModal() { var m = bootstrap.Modal.getInstance(el('aceWkModal')); if (m) m.hide(); }
+  function busy(btn, on) { if (!btn) return; btn.disabled = !!on; }
+
+  /* ---------- Navigation & bell (no change to existing tabs) ---------- */
+  function navLinkHtml(label) { return T('i', 'class="fa-solid fa-inbox"', '') + ' ' + T('span', '', esc(label)) + ' ' + T('span', 'class="badge bg-danger ms-1 d-none" id="aceWkNavBadge"', '0'); }
+  function installNav() {
+    if (el('aceWkNavLink')) return;
+    var view = el('view-ace-work');
+    var login = el('view-login');
+    var host = login ? login.parentNode : el('main-content');
+    if (!view || !host) return;
+    host.appendChild(view);
+    var modalNode = el('aceWkModal');
+    if (modalNode && modalNode.parentNode !== document.body) document.body.appendChild(modalNode);
+    var link = document.createElement('a');
+    link.className = 'nav-link';
+    link.id = 'aceWkNavLink';
+    link.setAttribute('role', 'button');
+    link.setAttribute('tabindex', '0');
+    if (isAdmin()) {
+      var nav = el('navAdmin');
+      if (!nav) return;
+      var title = el('aceNavTitle') || el('aceSchNavTitle');
+      if (!title) {
+        title = document.createElement('div');
+        title.className = 'nav-section-title';
+        title.id = 'aceWkNavTitle';
+        title.textContent = 'ACE Operations Hub';
+        nav.insertBefore(title, nav.firstChild);
+      }
+      link.innerHTML = navLinkHtml('คำขอ & อนุมัติ');
+      var after = el('aceSchNavLink') || el('aceNavLink') || title;
+      nav.insertBefore(link, after.nextSibling);
+    } else {
+      var navE = el('navEmployee');
+      if (!navE) return;
+      link.innerHTML = navLinkHtml('คำขอ & ประกาศ');
+      navE.appendChild(link);
+    }
+    var open = function() {
+      document.querySelectorAll('.nav-link[data-tab], .mobile-nav-item').forEach(function(n) { n.classList.remove('active'); });
+      if (window.innerWidth <= 768) { $('#sidebar').removeClass('active'); $('#sidebarOverlay').removeClass('active'); $('body').removeClass('sidebar-open'); }
+      openPage();
+    };
+    link.addEventListener('click', open);
+    link.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    if (!window.aceWorkShowViewWrapped) {
+      window.aceWorkShowViewWrapped = true;
+      var originalShowView = window.showView;
+      window.showView = function() {
+        var v = el('view-ace-work'); if (v) v.classList.add('d-none');
+        var l = el('aceWkNavLink'); if (l) l.classList.remove('active');
+        return originalShowView.apply(this, arguments);
+      };
+    }
+    installBell();
+  }
+
+  function installBell() {
+    if (el('aceWkBell')) return;
+    var lang = el('dropdownLang');
+    var holder = lang ? lang.closest('.dropdown') : null;
+    if (!holder || !holder.parentNode) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'aceWkBell';
+    btn.className = 'btn btn-sm btn-outline-secondary';
+    btn.setAttribute('aria-label', 'การแจ้งเตือน');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = T('i', 'class="fa-solid fa-bell"', '') + T('span', 'class="wk-dot d-none" id="aceWkBellDot"', '0');
+    holder.parentNode.insertBefore(btn, holder);
+    var panel = document.createElement('div');
+    panel.id = 'aceWkPanel';
+    panel.className = 'd-none';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'การแจ้งเตือน');
+    document.body.appendChild(panel);
+    btn.addEventListener('click', function(e) { e.stopPropagation(); togglePanel(); });
+    document.addEventListener('click', function(e) { if (st.panelOpen && !panel.contains(e.target)) togglePanel(false); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && st.panelOpen) { togglePanel(false); btn.focus(); } });
+    panel.addEventListener('click', onPanelClick);
+  }
+
+  function removeUi() {
+    ['aceWkNavLink', 'aceWkNavTitle', 'aceWkBell', 'aceWkPanel'].forEach(function(id) { var n = el(id); if (n) n.parentNode.removeChild(n); });
+    if (st.pollTimer) { window.clearInterval(st.pollTimer); st.pollTimer = 0; }
+  }
+
+  function togglePanel(force) {
+    var panel = el('aceWkPanel');
+    if (!panel) return;
+    st.panelOpen = force === undefined ? !st.panelOpen : !!force;
+    panel.classList.toggle('d-none', !st.panelOpen);
+    var b = el('aceWkBell'); if (b) b.setAttribute('aria-expanded', String(st.panelOpen));
+    if (st.panelOpen) { renderPanel(); loadNotifications(); }
+  }
+
+  /* ---------- Notifications ---------- */
+  function loadNotifications(done) {
+    if (!currentUser || !st.boot) return;
+    rpc('aceWorkMyNotifications', [], function(d) {
+      st.notif = d;
+      renderBadge();
+      if (st.panelOpen) renderPanel();
+      if (st.tab === 'notif') renderNotifTab();
+      if (done) done();
+    }, function() {});
+  }
+
+  function renderBadge() {
+    var d = st.notif || {};
+    var n = (d.unread || 0) + (isAdmin() ? (d.inboxCount || 0) : 0);
+    var dot = el('aceWkBellDot');
+    if (dot) { dot.textContent = n > 99 ? '99+' : String(n); dot.classList.toggle('d-none', !n); }
+    var nb = el('aceWkNavBadge');
+    var navN = isAdmin() ? (d.inboxCount || 0) : (d.unread || 0);
+    if (nb) { nb.textContent = String(navN); nb.classList.toggle('d-none', !navN); }
+  }
+
+  function legacyLine(lg) {
+    if (!lg) return '';
+    var parts = [];
+    if (lg.leave) parts.push(T('a', 'href="javascript:void(0)" data-wk-go="admin-leave"', 'ใบลา ' + lg.leave));
+    if (lg.correction) parts.push(T('a', 'href="javascript:void(0)" data-wk-go="admin-leave"', 'แก้เวลา ' + lg.correction));
+    if (lg.ot) parts.push(T('a', 'href="javascript:void(0)" data-wk-go="admin-overtime"', 'OT ' + lg.ot));
+    return parts.length ? T('div', 'class="wk-note mb-2"', 'รออนุมัติในระบบเดิม: ' + parts.join(' · ')) : '';
+  }
+
+  function renderPanel() {
+    var panel = el('aceWkPanel');
+    if (!panel) return;
+    var d = st.notif;
+    if (!d) { panel.innerHTML = empty('กำลังโหลด…'); return; }
+    var html = T('div', 'class="wk-ph"', T('strong', '', 'การแจ้งเตือน') + T('button', 'type="button" class="btn btn-sm btn-link p-0" data-wk-act="readall"', 'อ่านทั้งหมด'));
+    if (isAdmin()) {
+      if (d.inboxCount) html += T('div', 'class="wk-pi unread" data-wk-act="inbox"', T('strong', '', 'รออนุมัติ ' + d.inboxCount + ' รายการ') + T('small', '', 'เปิดกล่องรออนุมัติ'));
+      html += legacyLine(d.legacy);
+    }
+    (d.announcements || []).filter(function(a) { return !a.ackedAt; }).forEach(function(a) {
+      html += T('div', 'class="wk-pi unread" data-wk-ann="' + esc(a.announcementId) + '"', T('strong', '', '📢 ' + esc(a.title)) + T('small', '', esc(a.publishedBy + ' · ' + a.publishedAt)));
+    });
+    var items = d.items || [];
+    if (!items.length && !(d.announcements || []).some(function(a) { return !a.ackedAt; })) html += empty('ยังไม่มีการแจ้งเตือน');
+    items.slice(0, 25).forEach(function(n) {
+      html += T('div', 'class="wk-pi' + (n.unread ? ' unread' : '') + '" data-wk-n="' + esc(n.id) + '" data-wk-target="' + esc(n.target) + '"', T('strong', '', esc(n.title)) + T('small', '', esc(n.body)) + T('small', '', esc(n.at)));
+    });
+    html += T('div', 'class="text-center mt-2"', T('button', 'type="button" class="btn btn-sm btn-outline-dark" data-wk-act="all"', 'เปิดหน้าคำขอ & แจ้งเตือน'));
+    panel.innerHTML = html;
+  }
+
+  function onPanelClick(e) {
+    var t = e.target.closest('[data-wk-act],[data-wk-n],[data-wk-ann],[data-wk-go]');
+    if (!t) return;
+    e.stopPropagation();
+    var act = t.getAttribute('data-wk-act');
+    var go = t.getAttribute('data-wk-go');
+    if (go) { togglePanel(false); goLegacy(go); return; }
+    if (act === 'readall') { markRead('ALL'); return; }
+    if (act === 'inbox') { togglePanel(false); openPage('inbox'); return; }
+    if (act === 'all') { togglePanel(false); openPage('notif'); return; }
+    var ann = t.getAttribute('data-wk-ann');
+    if (ann) { togglePanel(false); showAnnouncement(ann); return; }
+    var id = t.getAttribute('data-wk-n');
+    var target = t.getAttribute('data-wk-target') || '';
+    markRead([id]);
+    togglePanel(false);
+    if (target.indexOf('REQ:') === 0) openRequest(target.slice(4));
+    else if (target === 'SCHED' && el('aceSchNavLink') && isAdmin()) el('aceSchNavLink').click();
+    else if (target === 'DELEGATION') openPage('deleg');
+  }
+
+  function goLegacy(tab) { var n = document.querySelector('#sidebar .nav-link[data-tab="' + tab + '"]'); if (n) n.click(); }
+
+  function markRead(ids) {
+    rpc('aceWorkMarkNotificationsRead', [ids], function() { loadNotifications(); }, function() {});
+  }
+
+  function showAnnouncement(id) {
+    var a = ((st.notif && st.notif.announcements) || []).filter(function(x) { return x.announcementId === id; })[0];
+    if (!a) return;
+    var body = T('div', 'class="wk-note mb-2"', esc(a.publishedBy + ' · ' + a.publishedAt)) + T('div', 'style="white-space:pre-wrap"', esc(a.body));
+    var foot = a.ackedAt ? T('span', 'class="wk-note me-auto"', 'รับทราบแล้ว ' + esc(a.ackedAt)) + T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal"', 'ปิด')
+      : T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal"', 'ปิด') + T('button', 'type="button" class="btn btn-sm btn-dark" id="aceWkAnnAck"', a.requireAck ? 'รับทราบ' : 'อ่านแล้ว');
+    modal('📢 ' + a.title, body, foot);
+    var b = el('aceWkAnnAck');
+    if (b) b.addEventListener('click', function() {
+      busy(b, true);
+      rpc('aceWorkAckAnnouncement', [id], function() { closeModal(); loadNotifications(); }, function(e) { busy(b, false); toast('ไม่สำเร็จ', e.message, 'error'); });
+    });
+  }
+
+  /* ---------- Page ---------- */
+  function tabsFor() {
+    if (!isAdmin()) return [['mine', 'คำขอของฉัน'], ['notif', 'ประกาศ & แจ้งเตือน']];
+    var t = [['inbox', 'รออนุมัติ'], ['all', 'คำขอทั้งหมด'], ['mine', 'คำขอที่ฉันสร้าง'], ['notif', 'แจ้งเตือน']];
+    if (can('notif.announce')) t.push(['announce', 'ประกาศ']);
+    t.push(['flows', 'เส้นทางอนุมัติ']);
+    if (can('req.delegate')) t.push(['deleg', 'มอบหมายแทน']);
+    if (can('work.settings')) t.push(['settings', 'ตั้งค่า']);
+    return t;
+  }
+
+  function openPage(tab) {
+    window.showView('view-login');
+    el('view-login').classList.add('d-none');
+    el('view-ace-work').classList.remove('d-none');
+    el('aceWkNavLink').classList.add('active');
+    window.aceCurrentTab = 'ace-work';
+    window.scrollTo({ top: 0 });
+    setTab(tab || st.tab || (isAdmin() ? 'inbox' : 'mine'));
+  }
+
+  function setTab(tab) {
+    st.tab = tab;
+    document.querySelectorAll('#aceWkTabs button').forEach(function(b) { var on = b.getAttribute('data-wk-tab') === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+    document.querySelectorAll('#view-ace-work [data-wk-pane]').forEach(function(p) { p.classList.toggle('d-none', p.getAttribute('data-wk-pane') !== tab); });
+    loadTab(tab);
+  }
+
+  function loadTab(tab) {
+    if (tab === 'inbox') loadList('INBOX', 'aceWkInbox');
+    else if (tab === 'all') loadList('ALL', 'aceWkAll');
+    else if (tab === 'mine') loadList('MINE', 'aceWkMine');
+    else if (tab === 'notif') { renderNotifTab(); loadNotifications(); }
+    else if (tab === 'announce') loadAnnouncements();
+    else if (tab === 'flows') loadFlows();
+    else if (tab === 'deleg') loadDelegations();
+    else if (tab === 'settings') renderSettings();
+  }
+
+  function itemHtml(r) {
+    var step = (r.status === 'SUBMITTED' || r.status === 'IN_REVIEW') && r.steps.length > 1 ? ' · ขั้น ' + (r.currentStep + 1) + '/' + r.steps.length : '';
+    var who = r.mine ? (r.subjectName && r.type === 'WARNING_LETTER' ? 'ถึง ' + r.subjectName : 'ฉัน') : r.requesterName + (r.team ? ' · ' + r.team : '');
+    var right = sbadge(r.status, r.statusLabel) + (r.ackStatus ? ' ' + T('span', 'class="wk-badge a-' + esc(r.ackStatus) + '"', esc(ACK[r.ackStatus] || r.ackStatus)) : '') + (r.canAct ? ' ' + T('span', 'class="wk-badge s-RETURNED"', 'รอคุณ') : '') + (r.canAck ? ' ' + T('span', 'class="wk-badge s-RETURNED"', 'รอรับทราบ') : '');
+    return T('div', 'class="wk-item" tabindex="0" role="button" data-wk-req="' + esc(r.requestId) + '"',
+      T('div', 'class="wk-ico"', T('i', 'class="fa-solid ' + esc(ICON[r.type] || 'fa-file') + '"', '')) +
+      T('div', 'class="wk-main"', T('div', 'class="wk-title"', esc(r.title)) + T('div', 'class="wk-meta"', esc(r.typeLabel + ' · ' + r.requestId + ' · ' + who + ' · ' + (r.updatedAt || r.createdAt) + step))) +
+      T('div', 'class="text-end"', right));
+  }
+
+  function loadList(box, target) {
+    var node = el(target);
+    node.innerHTML = empty('กำลังโหลด…');
+    var f = { box: box };
+    if (box === 'ALL') { f.status = val('aceWkFStatus') || 'ALL'; f.type = val('aceWkFType') || 'ALL'; f.q = val('aceWkFQ'); }
+    rpc('aceWorkListRequests', [f], function(d) {
+      if (box === 'INBOX') renderInboxCards(d);
+      node.innerHTML = d.items.length ? d.items.map(itemHtml).join('') + (d.total > d.items.length ? T('div', 'class="wk-note"', 'แสดง ' + d.items.length + ' จาก ' + d.total + ' รายการ') : '')
+        : empty(box === 'INBOX' ? 'ไม่มีคำขอที่รอคุณอนุมัติ' : box === 'MINE' ? 'ยังไม่มีคำขอ กด "+ ยื่นคำขอใหม่"' : 'ไม่พบคำขอ');
+      if (st.notif && typeof d.inboxCount === 'number') { st.notif.inboxCount = d.inboxCount; renderBadge(); }
+    }, function(e) { node.innerHTML = empty(e.message); });
+  }
+
+  function renderInboxCards(d) {
+    var lg = d.legacy || {};
+    var card = function(n, label, go) { return T('div', 'class="wk-card"' + (go ? ' role="button" tabindex="0" data-wk-go="' + go + '" style="cursor:pointer"' : ''), T('b', '', esc(n)) + T('span', '', esc(label))); };
+    el('aceWkInboxCards').innerHTML = card(d.inboxCount || 0, 'คำขอใหม่รอคุณอนุมัติ') + card(lg.leave || 0, 'ใบลารออนุมัติ (ระบบเดิม)', 'admin-leave') +
+      card(lg.correction || 0, 'ขอแก้เวลา (ระบบเดิม)', 'admin-leave') + card(lg.ot || 0, 'OT รออนุมัติ (ระบบเดิม)', 'admin-overtime');
+  }
+
+  /* ---------- Request detail ---------- */
+  function fieldRows(r) {
+    var p = r.payload || {};
+    var rows = [];
+    var add = function(k, v) { if (v !== undefined && v !== null && String(v) !== '') rows.push([k, v]); };
+    if (r.type === 'QUEUE_SWAP') { add('วันที่ของคิว', p.date); add('คิว', p.queueText); add('สลับกับ', p.withName); add('วันที่รับแทน', p.withDate); add('เหตุผล', p.reason); }
+    else if (r.type === 'QUEUE_ABSENCE') { add('วันที่', p.date); add('คิว', p.queueText); add('เหตุผล', p.reason); }
+    else if (r.type === 'WORKDAY_SWAP') { add('วันทำงานเดิม', p.fromDate); add('มาทำแทนวันที่', p.toDate); add('สลับกับ', p.withName); add('เหตุผล', p.reason); }
+    else if (r.type === 'EXPENSE') { add('จำนวนเงิน', money(p.amount) + ' บาท'); add('หมวด', p.category); add('วันที่จ่าย', p.date); add('รายละเอียด', p.description); }
+    else if (r.type === 'GENERAL') { add('หัวข้อ', p.subject); add('รายละเอียด', p.detail); }
+    else if (r.type === 'WARNING_LETTER') { add('พนักงาน', r.subjectName); add('ระดับ', (st.boot.warningLevels || {})[p.level] || p.level); add('วันที่เกิดเหตุ', p.incidentDate); add('ข้อเท็จจริง', p.detail); add('อ้างอิงระเบียบ', p.policyRef); add('สิ่งที่คาดหวัง', p.expectation); }
+    else if (r.type === 'APPEAL') { add('อุทธรณ์เอกสาร', p.warningId); add('เหตุผล', p.reason); }
+    var html = rows.map(function(x) { return T('dt', '', esc(x[0])) + T('dd', '', esc(x[1])); }).join('');
+    if (r.type === 'EXPENSE' && /^https:\x2F\x2F/.test(String(p.receiptUrl || ''))) html += T('dt', '', 'ใบเสร็จ') + T('dd', '', T('a', 'href="' + esc(p.receiptUrl) + '" target="_blank" rel="noopener noreferrer"', 'เปิดลิงก์ใบเสร็จ'));
+    return T('dl', 'class="wk-kv"', T('dt', '', r.type === 'WARNING_LETTER' ? 'ออกโดย' : 'ผู้ขอ') + T('dd', '', esc(r.requesterName + (r.team && r.requesterType !== 'ADMIN' ? ' · ' + r.team : ''))) + T('dt', '', 'ยื่นเมื่อ') + T('dd', '', esc(r.submittedAt || r.createdAt)) + html);
+  }
+
+  function stepsHtml(r) {
+    return T('div', 'class="wk-steps"', r.steps.map(function(s, i) {
+      var ap = (r.stepApprovals && r.stepApprovals[i]) || [];
+      var done = r.status === 'APPROVED' || i < r.currentStep;
+      var now = !done && i === r.currentStep && (r.status === 'SUBMITTED' || r.status === 'IN_REVIEW');
+      var who = s.approverType === 'ROLE' ? s.approvers[0] : s.approvers.join(s.mode === 'ALL' ? ' + ' : ' / ');
+      var by = ap.length ? ' · ✓ ' + ap.map(function(a) { return a.by + (a.delegated ? ' (แทน ' + a.as + ')' : ''); }).join(', ') : '';
+      return T('div', 'class="wk-step' + (done ? ' done' : now ? ' now' : '') + '"', esc((i + 1) + '. ' + s.name + ' · ' + who + by));
+    }).join(''));
+  }
+
+  function historyHtml(list) {
+    if (!list || !list.length) return '';
+    return T('div', 'class="fw-semibold mb-1"', 'ประวัติ') + T('div', 'class="wk-hist"', list.map(function(h) {
+      return T('div', '', T('strong', '', esc(ACTION[h.action] || h.action)) + ' · ' + esc(h.actorName + (h.onBehalfOf ? ' (แทน ' + h.onBehalfOf + ')' : '')) + ' · ' + esc(h.at) + (h.reason ? T('div', 'class="text-muted"', esc(h.reason)) : ''));
+    }).join(''));
+  }
+
+  function openRequest(id) {
+    rpc('aceWorkGetRequest', [id], function(r) {
+      var body = T('div', 'class="mb-2"', sbadge(r.status, r.statusLabel) + (r.ackStatus ? ' ' + T('span', 'class="wk-badge a-' + esc(r.ackStatus) + '"', esc(ACK[r.ackStatus] || r.ackStatus)) : '') + ' ' + T('span', 'class="wk-note"', esc(r.typeLabel + ' · ' + r.requestId + (r.workflowVersion ? ' · เส้นทาง v' + r.workflowVersion : ''))));
+      body += fieldRows(r) + stepsHtml(r);
+      if (r.pendingApprovers && r.pendingApprovers.length && (r.status === 'SUBMITTED' || r.status === 'IN_REVIEW')) body += T('div', 'class="wk-note mb-2"', 'รอ: ' + esc(r.pendingApprovers.join(', ')));
+      if (r.type === 'WARNING_LETTER' && r.aboutMe) body += T('div', 'class="alert alert-light border small"', 'เอกสารนี้บันทึกโดยฝ่ายบุคคลและผ่านการอนุมัติแล้ว กด "รับทราบ" เพื่อยืนยันว่าได้อ่านแล้ว หรือ "ยื่นอุทธรณ์" หากไม่เห็นด้วย การรับทราบไม่ได้แปลว่ายอมรับว่าผิด');
+      if (r.type === 'QUEUE_SWAP' || r.type === 'QUEUE_ABSENCE') { if (isAdmin() && r.status === 'APPROVED') body += T('div', 'class="wk-note mb-2"', 'อนุมัติแล้ว ระบบไม่เปลี่ยนตารางคิวให้อัตโนมัติ กรุณาเปลี่ยนตัวในหน้า "ตารางคิว MC"'); }
+      body += historyHtml(r.history);
+      if (r.canAct || r.canAck) body += T('div', 'class="mt-3"', T('label', 'for="aceWkReason" class="form-label small"', r.canAct ? 'เหตุผล / หมายเหตุ (จำเป็นเมื่อไม่อนุมัติหรือส่งกลับ)' : 'เหตุผลการอุทธรณ์ (จำเป็นเมื่ออุทธรณ์)') + T('textarea', 'class="form-control form-control-sm" id="aceWkReason" rows="2" maxlength="500"', ''));
+      var foot = '';
+      if (r.canCancel) foot += T('button', 'type="button" class="btn btn-sm btn-outline-secondary me-auto" data-wk-do="cancel"', 'ยกเลิกคำขอ');
+      if (r.canEdit) foot += T('button', 'type="button" class="btn btn-sm btn-outline-dark" data-wk-do="edit"', r.status === 'DRAFT' ? 'แก้ไข / ส่ง' : 'แก้ไขแล้วส่งใหม่');
+      if (r.canAct) foot += T('button', 'type="button" class="btn btn-sm btn-outline-danger" data-wk-do="REJECT"', 'ไม่อนุมัติ') + T('button', 'type="button" class="btn btn-sm btn-outline-dark" data-wk-do="RETURN"', 'ส่งกลับแก้ไข') + T('button', 'type="button" class="btn btn-sm btn-dark" data-wk-do="APPROVE"', 'อนุมัติ');
+      if (r.canAck) foot += T('button', 'type="button" class="btn btn-sm btn-outline-dark" data-wk-do="appeal"', 'ยื่นอุทธรณ์') + T('button', 'type="button" class="btn btn-sm btn-dark" data-wk-do="ack"', 'รับทราบ');
+      foot += T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal"', 'ปิด');
+      modal(r.title, body, foot);
+      var appealKey = uid();
+      el('aceWkModalFoot').onclick = function(e) {
+        var b = e.target.closest('[data-wk-do]');
+        if (!b) return;
+        var what = b.getAttribute('data-wk-do');
+        var reason = val('aceWkReason');
+        var after = function() { closeModal(); refreshAfterChange(); };
+        var fail = function(err) { busy(b, false); toast('ไม่สำเร็จ', err.message, 'error'); if (err.code === 'STALE_VERSION') { closeModal(); refreshAfterChange(); } };
+        busy(b, true);
+        if (what === 'APPROVE' || what === 'REJECT' || what === 'RETURN') rpc('aceWorkDecideRequest', [r.requestId, what, reason, r.version], function(d) { after(); toast('บันทึกแล้ว', 'สถานะ: ' + d.request.statusLabel, 'success'); }, fail);
+        else if (what === 'cancel') rpc('aceWorkCancelRequest', [r.requestId, reason, r.version], function() { after(); }, fail);
+        else if (what === 'edit') { busy(b, false); closeModal(); window.setTimeout(function() { openForm(r.type, r); }, 350); }
+        else if (what === 'ack') rpc('aceWorkAckWarning', [r.requestId, r.version], function() { after(); toast('รับทราบแล้ว', 'บันทึกการรับทราบเรียบร้อย', 'success'); }, fail);
+        else if (what === 'appeal') rpc('aceWorkAppealWarning', [r.requestId, reason, r.version, appealKey], function() { after(); toast('ส่งอุทธรณ์แล้ว', 'ผู้มีอำนาจจะพิจารณาและแจ้งผลกลับ', 'success'); }, fail);
+      };
+    });
+  }
+
+  function refreshAfterChange() { loadTab(st.tab); loadNotifications(); }
+
+  /* ---------- New / edit request form ---------- */
+  function peopleOptions(selected, withBlank) {
+    var groups = {};
+    (st.boot.people || []).forEach(function(p) { (groups[p.team] = groups[p.team] || []).push(p); });
+    return (withBlank ? T('option', 'value=""', withBlank) : '') + Object.keys(groups).sort().map(function(team) {
+      return T('optgroup', 'label="' + esc(team) + '"', groups[team].map(function(p) { return T('option', 'value="' + esc(p.key) + '"' + (p.key === selected ? ' selected' : ''), esc(p.stgeName + ' · ' + team)); }).join(''));
+    }).join('');
+  }
+  function queueOptions(selected) {
+    var q = st.boot.myQueues || [];
+    if (!q.length) return '';
+    return T('div', 'class="wk-wide"', T('label', 'for="aceWkQ"', 'เลือกจากคิวของฉัน (ไม่บังคับ)') + T('select', 'class="form-select form-select-sm" id="aceWkQ"', T('option', 'value=""', '— ไม่เลือก —') + q.map(function(x) { return T('option', 'value="' + esc(x.queueId) + '" data-date="' + esc(x.date) + '" data-text="' + esc(x.text) + '"' + (x.queueId === selected ? ' selected' : ''), esc(x.text)); }).join('')));
+  }
+  function inp(id, label, type, value, extra, wide) {
+    return T('div', wide ? 'class="wk-wide"' : '', T('label', 'for="' + id + '"', esc(label)) + '\x3Cinput type="' + (type || 'text') + '" class="form-control form-control-sm" id="' + id + '" value="' + esc(value == null ? '' : value) + '" ' + (extra || '') + '>');
+  }
+  function area(id, label, value, max) { return T('div', 'class="wk-wide"', T('label', 'for="' + id + '"', esc(label)) + T('textarea', 'class="form-control form-control-sm" id="' + id + '" rows="3" maxlength="' + (max || 500) + '"', esc(value || ''))); }
+  function sel(id, label, options, wide) { return T('div', wide ? 'class="wk-wide"' : '', T('label', 'for="' + id + '"', esc(label)) + T('select', 'class="form-select form-select-sm" id="' + id + '"', options)); }
+
+  function formFields(type, p) {
+    p = p || {};
+    if (type === 'QUEUE_SWAP') return queueOptions(p.queueId) + inp('aceWkDate', 'วันที่ของคิวที่ต้องการสลับ', 'date', p.date) + sel('aceWkWith', 'สลับกับ', peopleOptions(p.withKey, '— เลือกคน —')) + inp('aceWkWithDate', 'วันที่ของคิวที่จะรับแทน (ถ้ามี)', 'date', p.withDate) + area('aceWkWhy', 'เหตุผล', p.reason);
+    if (type === 'QUEUE_ABSENCE') return queueOptions(p.queueId) + inp('aceWkDate', 'วันที่ของคิว', 'date', p.date) + area('aceWkWhy', 'เหตุผล', p.reason);
+    if (type === 'WORKDAY_SWAP') return inp('aceWkFrom', 'วันทำงานเดิม', 'date', p.fromDate) + inp('aceWkTo', 'มาทำแทนวันที่', 'date', p.toDate) + sel('aceWkWith', 'สลับกับเพื่อนร่วมงาน (ถ้ามี)', peopleOptions(p.withKey, '— ไม่มี —'), true) + area('aceWkWhy', 'เหตุผล', p.reason);
+    if (type === 'EXPENSE') return inp('aceWkAmount', 'จำนวนเงิน (บาท)', 'number', p.amount, 'min="0.01" step="0.01" inputmode="decimal"') + sel('aceWkCat', 'หมวด', st.boot.expenseCategories.map(function(c) { return T('option', 'value="' + esc(c) + '"' + (c === p.category ? ' selected' : ''), esc(c)); }).join('')) + inp('aceWkDate', 'วันที่จ่าย', 'date', p.date || today()) + area('aceWkDesc', 'รายละเอียด', p.description) + inp('aceWkUrl', 'ลิงก์ใบเสร็จ เช่น Google Drive (ไม่บังคับ)', 'url', p.receiptUrl, 'placeholder="https:&#47;&#47;"', true);
+    if (type === 'GENERAL') return inp('aceWkSubj', 'หัวข้อ', 'text', p.subject, 'maxlength="120"', true) + area('aceWkDetail', 'รายละเอียด', p.detail, 1500);
+    if (type === 'WARNING_LETTER') {
+      var lv = st.boot.warningLevels || {};
+      return sel('aceWkSubject', 'พนักงาน', peopleOptions(p.subjectKey || st.form.subjectKey, '— เลือกพนักงาน —')) + sel('aceWkLevel', 'ระดับ', Object.keys(lv).map(function(k) { return T('option', 'value="' + k + '"' + (k === p.level ? ' selected' : ''), esc(lv[k])); }).join('')) +
+        inp('aceWkInc', 'วันที่เกิดเหตุ', 'date', p.incidentDate) + inp('aceWkPolicy', 'อ้างอิงระเบียบ (ไม่บังคับ)', 'text', p.policyRef, 'maxlength="200"') + area('aceWkDetail', 'ข้อเท็จจริงของเหตุการณ์', p.detail, 2000) + area('aceWkExpect', 'สิ่งที่คาดหวังต่อจากนี้ (ไม่บังคับ)', p.expectation) +
+        T('div', 'class="wk-wide wk-note"', 'ระบบไม่หักเงินหรือลงโทษอัตโนมัติ เอกสารต้องผ่านการอนุมัติตามเส้นทางก่อน พนักงานจึงจะเห็นและกดรับทราบหรืออุทธรณ์ได้');
+    }
+    return '';
+  }
+
+  function readPayload(type) {
+    if (type === 'QUEUE_SWAP' || type === 'QUEUE_ABSENCE') {
+      var q = el('aceWkQ'); var opt = q && q.value ? q.options[q.selectedIndex] : null;
+      var o = { date: val('aceWkDate'), queueId: opt ? opt.value : '', queueText: opt ? opt.getAttribute('data-text') : '', reason: val('aceWkWhy') };
+      if (type === 'QUEUE_SWAP') { o.withKey = val('aceWkWith'); o.withDate = val('aceWkWithDate'); }
+      return o;
+    }
+    if (type === 'WORKDAY_SWAP') return { fromDate: val('aceWkFrom'), toDate: val('aceWkTo'), withKey: val('aceWkWith'), reason: val('aceWkWhy') };
+    if (type === 'EXPENSE') return { amount: val('aceWkAmount'), category: val('aceWkCat'), date: val('aceWkDate'), description: val('aceWkDesc'), receiptUrl: val('aceWkUrl') };
+    if (type === 'GENERAL') return { subject: val('aceWkSubj'), detail: val('aceWkDetail') };
+    if (type === 'WARNING_LETTER') return { subjectKey: val('aceWkSubject'), level: val('aceWkLevel'), incidentDate: val('aceWkInc'), policyRef: val('aceWkPolicy'), detail: val('aceWkDetail'), expectation: val('aceWkExpect') };
+    return {};
+  }
+
+  function openForm(type, existing) {
+    var types = st.boot.types || [];
+    if (!types.length) { toast('ยังยื่นคำขอไม่ได้', 'บัญชีนี้ไม่มีประเภทคำขอที่ใช้ได้', 'info'); return; }
+    st.form = { type: type || types[0].code, existing: existing || null, key: uid(), subjectKey: '' };
+    var typeSel = existing ? '' : T('div', 'class="mb-3"', T('label', 'for="aceWkType" class="form-label small"', 'ประเภทคำขอ') + T('select', 'class="form-select" id="aceWkType"', types.map(function(t) { return T('option', 'value="' + t.code + '"' + (t.code === st.form.type ? ' selected' : ''), esc(t.label)); }).join('')));
+    var body = typeSel + T('div', 'class="wk-form" id="aceWkFields"', formFields(st.form.type, existing ? existing.payload : null)) + T('div', 'class="wk-note mt-2" id="aceWkFlowNote"', '');
+    var foot = T('button', 'type="button" class="btn btn-sm btn-outline-secondary me-auto" data-bs-dismiss="modal"', 'ปิด') + T('button', 'type="button" class="btn btn-sm btn-outline-dark" id="aceWkDraft"', 'บันทึกร่าง') + T('button', 'type="button" class="btn btn-sm btn-dark" id="aceWkSend"', existing && existing.status === 'RETURNED' ? 'ส่งใหม่' : 'ส่งคำขอ');
+    modal(existing ? 'แก้ไข: ' + existing.title : 'ยื่นคำขอใหม่', body, foot);
+    var typeNode = el('aceWkType');
+    if (typeNode) typeNode.addEventListener('change', function() { st.form.type = typeNode.value; el('aceWkFields').innerHTML = formFields(st.form.type, null); bindFormExtras(); });
+    bindFormExtras();
+    el('aceWkDraft').addEventListener('click', function() { submitForm(true, this); });
+    el('aceWkSend').addEventListener('click', function() { submitForm(false, this); });
+  }
+
+  function bindFormExtras() {
+    var q = el('aceWkQ');
+    if (q) q.addEventListener('change', function() { var o = q.options[q.selectedIndex]; if (o && o.getAttribute('data-date') && el('aceWkDate')) el('aceWkDate').value = o.getAttribute('data-date'); });
+  }
+
+  function submitForm(draft, btn) {
+    var f = st.form;
+    var input = { type: f.type, payload: readPayload(f.type), draft: draft, idempotencyKey: f.key };
+    if (f.existing) { input.requestId = f.existing.requestId; input.version = f.existing.version; }
+    busy(btn, true);
+    rpc('aceWorkSubmitRequest', [input], function(d) {
+      closeModal();
+      toast(draft ? 'บันทึกร่างแล้ว' : 'ส่งคำขอแล้ว', d.request.title + ' · ' + d.request.requestId + (draft ? '' : ' · รอผู้อนุมัติ'), 'success');
+      if (!el('view-ace-work').classList.contains('d-none')) setTab(isAdmin() && st.tab !== 'mine' ? st.tab : 'mine'); else loadNotifications();
+    }, function(e) { busy(btn, false); toast('ส่งไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  /* ---------- Notification tab ---------- */
+  function renderNotifTab() {
+    var d = st.notif;
+    if (!d) { el('aceWkAnnMine').innerHTML = empty('กำลังโหลด…'); el('aceWkNotifList').innerHTML = ''; return; }
+    var ann = d.announcements || [];
+    el('aceWkAnnMine').innerHTML = ann.length ? T('div', 'class="wk-list"', ann.map(function(a) {
+      return T('div', 'class="wk-item" tabindex="0" role="button" data-wk-ann="' + esc(a.announcementId) + '"', T('div', 'class="wk-ico"', T('i', 'class="fa-solid fa-bullhorn"', '')) +
+        T('div', 'class="wk-main"', T('div', 'class="wk-title"', esc(a.title)) + T('div', 'class="wk-meta"', esc(a.publishedBy + ' · ' + a.publishedAt))) +
+        T('div', '', a.ackedAt ? T('span', 'class="wk-badge s-APPROVED"', 'รับทราบแล้ว') : T('span', 'class="wk-badge s-RETURNED"', a.requireAck ? 'รอรับทราบ' : 'ใหม่')));
+    }).join('')) : empty('ยังไม่มีประกาศ');
+    var items = d.items || [];
+    el('aceWkNotifList').innerHTML = (isAdmin() ? legacyLine(d.legacy) : '') + (items.length ? T('div', 'class="wk-list"', items.map(function(n) {
+      return T('div', 'class="wk-item" tabindex="0" role="button" data-wk-n="' + esc(n.id) + '" data-wk-target="' + esc(n.target) + '"', T('div', 'class="wk-ico"', T('i', 'class="fa-solid ' + (n.unread ? 'fa-bell' : 'fa-check') + '"', '')) +
+        T('div', 'class="wk-main"', T('div', 'class="wk-title"', esc(n.title)) + T('div', 'class="wk-meta"', esc(n.body + ' · ' + n.at))) + (n.unread ? T('span', 'class="wk-badge s-SUBMITTED"', 'ใหม่') : ''));
+    }).join('')) : empty('ยังไม่มีการแจ้งเตือน'));
+  }
+
+  /* ---------- Announcements (admin) ---------- */
+  function loadAnnouncements() {
+    var aud = el('aceWkAnAud');
+    if (!aud.options.length) aud.innerHTML = T('option', 'value="ALL"', 'ทุกคน') + T('option', 'value="EMPLOYEES"', 'พนักงานทุกคน') + T('option', 'value="ADMINS"', 'ผู้ดูแลเท่านั้น') + (st.boot.teams || []).map(function(t) { return T('option', 'value="TEAM:' + esc(t) + '"', 'ทีม ' + esc(t)); }).join('');
+    el('aceWkAnList').innerHTML = empty('กำลังโหลด…');
+    rpc('aceWorkListAnnouncements', [], function(d) {
+      el('aceWkAnList').innerHTML = d.items.length ? T('div', 'class="wk-list"', d.items.map(function(a) {
+        var aud = a.audience === 'ALL' ? 'ทุกคน' : a.audience === 'EMPLOYEES' ? 'พนักงาน' : a.audience === 'ADMINS' ? 'ผู้ดูแล' : a.audience.replace('TEAM:', 'ทีม ');
+        return T('div', 'class="wk-item" style="cursor:default"', T('div', 'class="wk-ico"', T('i', 'class="fa-solid fa-bullhorn"', '')) +
+          T('div', 'class="wk-main"', T('div', 'class="wk-title"', esc(a.title)) + T('div', 'class="wk-meta"', esc(aud + ' · ' + a.publishedBy + ' · ' + a.publishedAt + (a.expiresAt ? ' · ถึง ' + a.expiresAt : '') + ' · รับทราบ ' + a.ackCount + ' คน'))) +
+          T('div', 'class="d-flex gap-1"', sbadge(a.status === 'PUBLISHED' ? 'APPROVED' : 'CANCELLED', a.status === 'PUBLISHED' ? 'เผยแพร่' : 'เก็บแล้ว') +
+            T('button', 'type="button" class="btn btn-sm btn-outline-dark" data-wk-acks="' + esc(a.announcementId) + '"', 'ผู้รับทราบ') +
+            (a.status === 'PUBLISHED' ? T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-wk-arch="' + esc(a.announcementId) + '"', 'เก็บ') : '')));
+      }).join('')) : empty('ยังไม่มีประกาศ');
+      st.annList = d.items;
+    }, function(e) { el('aceWkAnList').innerHTML = empty(e.message); });
+  }
+
+  function saveAnnouncement() {
+    var b = el('aceWkAnSave');
+    busy(b, true);
+    rpc('aceWorkSaveAnnouncement', [{ title: val('aceWkAnTitle'), body: val('aceWkAnBody'), audience: val('aceWkAnAud'), expiresAt: val('aceWkAnExp'), requireAck: el('aceWkAnAck').checked }], function() {
+      busy(b, false);
+      ['aceWkAnTitle', 'aceWkAnBody', 'aceWkAnExp'].forEach(function(id) { el(id).value = ''; });
+      el('aceWkAnAck').checked = false;
+      toast('เผยแพร่แล้ว', 'ผู้รับจะเห็นประกาศที่กระดิ่งแจ้งเตือน', 'success');
+      loadAnnouncements();
+      loadNotifications();
+    }, function(e) { busy(b, false); toast('ไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  /* ---------- Workflows ---------- */
+  function stepText(s) { return s.name + ' · ' + (s.approverType === 'ROLE' ? s.approvers[0] : s.approvers.join(s.mode === 'ALL' ? ' + ' : ' / ') + (s.mode === 'ALL' ? ' (ทุกคน)' : ' (คนใดคนหนึ่ง)')); }
+  function loadFlows() {
+    var node = el('aceWkFlows');
+    node.innerHTML = empty('กำลังโหลด…');
+    rpc('aceWorkListWorkflows', [], function(d) {
+      st.flows = d;
+      node.innerHTML = d.types.map(function(t) {
+        return T('div', 'class="wk-panel mb-0"', T('div', 'class="d-flex justify-content-between align-items-start gap-2"',
+          T('div', '', T('div', 'class="fw-semibold"', esc(t.label)) + T('div', 'class="wk-meta"', esc(t.active.version ? 'เวอร์ชัน ' + t.active.version : 'ค่าเริ่มต้นของระบบ')) +
+            T('ol', 'class="small mb-0 mt-1"', t.active.steps.map(function(s) { return T('li', '', esc(stepText(s))); }).join(''))) +
+          (d.canEdit ? T('button', 'type="button" class="btn btn-sm btn-outline-dark" data-wk-flow="' + t.type + '"', 'แก้เส้นทาง') : '')) +
+          (t.history.length ? T('div', 'class="wk-note mt-1"', 'ประวัติ: ' + esc(t.history.map(function(h) { return 'v' + h.version + ' มีผล ' + h.effectiveFrom + ' โดย ' + h.createdBy; }).join(' · '))) : ''));
+      }).join('');
+    }, function(e) { node.innerHTML = empty(e.message); });
+  }
+
+  function stepRowHtml(s, i) {
+    s = s || { name: '', approverType: 'ROLE', approvers: ['Admin'], mode: 'ANY' };
+    var users = (st.boot.admins || []).map(function(a) {
+      return T('label', '', '\x3Cinput type="checkbox" value="' + esc(a.username) + '"' + (s.approverType === 'USER' && s.approvers.indexOf(a.username) >= 0 ? ' checked' : '') + '> ' + esc(a.name + ' (' + a.username + ')'));
+    }).join('');
+    return T('div', 'class="wk-steprow" data-wk-step="' + i + '"', T('div', 'class="wk-form"',
+      inp('aceWkSn' + i, 'ชื่อขั้น ' + (i + 1), 'text', s.name, 'maxlength="80" data-f="name"') +
+      sel('aceWkSt' + i, 'ผู้อนุมัติแบบ', T('option', 'value="ROLE"' + (s.approverType === 'ROLE' ? ' selected' : ''), 'ตามบทบาท') + T('option', 'value="USER"' + (s.approverType === 'USER' ? ' selected' : ''), 'ระบุชื่อ')) +
+      sel('aceWkSr' + i, 'บทบาท', T('option', 'value="Admin"' + (s.approvers[0] === 'Admin' ? ' selected' : ''), 'Admin (รวม Super Admin)') + T('option', 'value="Super Admin"' + (s.approvers[0] === 'Super Admin' ? ' selected' : ''), 'Super Admin')) +
+      sel('aceWkSm' + i, 'ถ้าระบุหลายชื่อ', T('option', 'value="ANY"' + (s.mode !== 'ALL' ? ' selected' : ''), 'คนใดคนหนึ่งอนุมัติ') + T('option', 'value="ALL"' + (s.mode === 'ALL' ? ' selected' : ''), 'ทุกคนต้องอนุมัติ (คู่ขนาน)')) +
+      T('div', 'class="wk-wide"', T('label', '', 'ผู้อนุมัติ (เมื่อเลือก "ระบุชื่อ")') + T('div', 'class="wk-users" id="aceWkSu' + i + '"', users))) +
+      T('div', 'class="text-end mt-1"', T('button', 'type="button" class="btn btn-sm btn-link text-danger p-0" data-wk-rmstep="' + i + '"', 'ลบขั้นนี้')));
+  }
+
+  function openFlowEditor(type) {
+    var t = st.flows.types.filter(function(x) { return x.type === type; })[0];
+    var steps = JSON.parse(JSON.stringify(t.active.steps));
+    var sync = function(i) {
+      var user = val('aceWkSt' + i) === 'USER';
+      [['aceWkSr' + i, !user], ['aceWkSm' + i, user], ['aceWkSu' + i, user]].forEach(function(x) { var n = el(x[0]); if (n) n.parentNode.classList.toggle('d-none', !x[1]); });
+    };
+    var render = function() {
+      el('aceWkStepRows').innerHTML = steps.map(stepRowHtml).join('');
+      steps.forEach(function(s, i) { sync(i); el('aceWkSt' + i).addEventListener('change', function() { sync(i); }); });
+    };
+    var collect = function() {
+      return steps.map(function(s, i) {
+        var type2 = val('aceWkSt' + i);
+        var users = Array.prototype.slice.call(document.querySelectorAll('#aceWkSu' + i + ' input:checked')).map(function(c) { return c.value; });
+        return { name: val('aceWkSn' + i), approverType: type2, approvers: type2 === 'ROLE' ? [val('aceWkSr' + i)] : users, mode: val('aceWkSm' + i) };
+      });
+    };
+    var body = T('div', 'class="wk-note mb-2"', 'คำขอจะผ่านทีละขั้นตามลำดับ (สูงสุด 5 ขั้น) ผู้ขอจะอนุมัติคำขอของตัวเองไม่ได้') + T('div', 'id="aceWkStepRows"', '') +
+      T('button', 'type="button" class="btn btn-sm btn-outline-dark mb-3" id="aceWkAddStep"', '+ เพิ่มขั้น') +
+      T('div', 'class="wk-form"', inp('aceWkEff', 'มีผลตั้งแต่', 'date', today()) + inp('aceWkFlowNote2', 'หมายเหตุ', 'text', '', 'maxlength="200"'));
+    modal('เส้นทางอนุมัติ: ' + t.label, body, T('button', 'type="button" class="btn btn-sm btn-outline-secondary me-auto" data-bs-dismiss="modal"', 'ปิด') + T('button', 'type="button" class="btn btn-sm btn-dark" id="aceWkFlowSave"', 'บันทึกเป็นเวอร์ชันใหม่'));
+    render();
+    el('aceWkAddStep').addEventListener('click', function() { steps = collect(); if (steps.length >= 5) return; steps.push({ name: '', approverType: 'ROLE', approvers: ['Admin'], mode: 'ANY' }); render(); });
+    el('aceWkStepRows').addEventListener('click', function(e) { var i = e.target.getAttribute && e.target.getAttribute('data-wk-rmstep'); if (i === null || i === undefined) return; steps = collect(); if (steps.length <= 1) return; steps.splice(Number(i), 1); render(); });
+    el('aceWkFlowSave').addEventListener('click', function() {
+      var b = this;
+      busy(b, true);
+      rpc('aceWorkSaveWorkflow', [{ type: type, steps: collect(), effectiveFrom: val('aceWkEff'), note: val('aceWkFlowNote2') }], function(d) { closeModal(); toast('บันทึกแล้ว', 'เส้นทางเวอร์ชัน ' + d.version, 'success'); loadFlows(); }, function(e) { busy(b, false); toast('ไม่สำเร็จ', e.message, 'error'); });
+    });
+  }
+
+  /* ---------- Delegation ---------- */
+  function loadDelegations() {
+    var admins = st.boot.admins || [];
+    var opts = admins.map(function(a) { return T('option', 'value="' + esc(a.username) + '"', esc(a.name + ' (' + a.username + ' · ' + a.role + ')')); }).join('');
+    if (!el('aceWkDgTo').options.length) {
+      el('aceWkDgTo').innerHTML = opts;
+      el('aceWkDgFrom').innerHTML = opts;
+      el('aceWkDgStart').value = today();
+    }
+    el('aceWkDgFromWrap').classList.toggle('d-none', !can('req.delegate.any'));
+    el('aceWkDgList').innerHTML = empty('กำลังโหลด…');
+    rpc('aceWorkListDelegations', [], function(d) {
+      el('aceWkDgList').innerHTML = d.items.length ? T('div', 'class="wk-list"', d.items.map(function(x) {
+        return T('div', 'class="wk-item" style="cursor:default"', T('div', 'class="wk-ico"', T('i', 'class="fa-solid fa-user-clock"', '')) +
+          T('div', 'class="wk-main"', T('div', 'class="wk-title"', esc(x.fromUser + ' → ' + x.toUser)) + T('div', 'class="wk-meta"', esc(x.startDate + ' ถึง ' + x.endDate + (x.reason ? ' · ' + x.reason : '') + ' · โดย ' + x.createdBy))) +
+          T('div', 'class="d-flex gap-1"', x.status === 'ACTIVE' ? (x.activeNow ? sbadge('APPROVED', 'มีผลวันนี้') : sbadge('SUBMITTED', 'รอถึงวัน')) + T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-wk-enddg="' + esc(x.delegationId) + '"', 'สิ้นสุด') : sbadge('CANCELLED', 'สิ้นสุดแล้ว')));
+      }).join('')) : empty('ยังไม่มีการมอบหมาย');
+    }, function(e) { el('aceWkDgList').innerHTML = empty(e.message); });
+  }
+
+  function saveDelegation() {
+    var b = el('aceWkDgSave');
+    busy(b, true);
+    var input = { toUser: val('aceWkDgTo'), startDate: val('aceWkDgStart'), endDate: val('aceWkDgEnd'), reason: val('aceWkDgReason') };
+    if (can('req.delegate.any')) input.fromUser = val('aceWkDgFrom');
+    rpc('aceWorkSaveDelegation', [input], function() { busy(b, false); el('aceWkDgReason').value = ''; toast('บันทึกแล้ว', 'ผู้รับมอบจะอนุมัติแทนได้ในช่วงวันที่กำหนด', 'success'); loadDelegations(); }, function(e) { busy(b, false); toast('ไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  /* ---------- Settings ---------- */
+  function renderSettings() {
+    var s = st.boot.settings || {};
+    var row = function(k, label) { return T('div', 'class="form-check mb-2"', '\x3Cinput class="form-check-input" type="checkbox" id="aceWkSet_' + k + '"' + (s[k] ? ' checked' : '') + '>' + T('label', 'class="form-check-label" for="aceWkSet_' + k + '"', esc(label))); };
+    el('aceWkSetForm').innerHTML = row('distinctApprovers', 'คนเดียวอนุมัติได้เพียงขั้นเดียวของคำขอเดียวกัน (แนะนำ)') + row('emailOnSubmit', 'ส่งอีเมลถึงผู้รับแจ้งเตือนเดิมเมื่อมีคำขอใหม่ (ใช้อีเมลที่ตั้งไว้ในหน้า "สำรองข้อมูล & แจ้งเตือน")') +
+      row('employeeCanSeeCoworkers', 'ให้พนักงานเลือกเพื่อนร่วมงานได้ (สำหรับสลับคิว / สลับวัน)');
+    var f = st.boot.flag;
+    el('aceWkFlagMode').value = f === true ? 'all' : Array.isArray(f) && f.length ? 'pilot' : 'off';
+    el('aceWkFlagUsers').value = Array.isArray(f) ? f.join(', ') : '';
+  }
+
+  function saveSettings() {
+    var b = el('aceWkSetSave');
+    var input = {};
+    ['distinctApprovers', 'emailOnSubmit', 'employeeCanSeeCoworkers'].forEach(function(k) { input[k] = el('aceWkSet_' + k).checked; });
+    busy(b, true);
+    rpc('aceWorkSaveSettings', [input], function(d) { busy(b, false); st.boot.settings = d.settings; toast('บันทึกแล้ว', 'ตั้งค่าการอนุมัติเรียบร้อย', 'success'); }, function(e) { busy(b, false); toast('ไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  function saveFlag() {
+    var mode = val('aceWkFlagMode');
+    var value = mode === 'all' ? true : mode === 'pilot' ? val('aceWkFlagUsers').split(',').map(function(x) { return x.trim(); }).filter(Boolean) : false;
+    var go = function() { rpc('aceWorkSetFlag', [value], function(d) { st.boot.flag = d.flag; toast('บันทึกแล้ว', 'มีผลเมื่อผู้ใช้รีเฟรชหน้า', 'success'); }); };
+    if (value === false && typeof showModalConfirm === 'function') showModalConfirm('ปิดระบบคำขอ & แจ้งเตือน?', 'เมนูและกระดิ่งจะหายไปหลังรีเฟรช ข้อมูลในชีตยังอยู่ครบ เปิดกลับได้ด้วยคำสั่ง aceSetupWork', go); else go();
+  }
+
+  /* ---------- Wiring ---------- */
+  function bind() {
+    el('aceWkTabs').addEventListener('click', function(e) { var b = e.target.closest('button[data-wk-tab]'); if (b) setTab(b.getAttribute('data-wk-tab')); });
+    el('aceWkNew').addEventListener('click', function() { openForm(); });
+    var openFrom = function(e) {
+      var t = e.target.closest('[data-wk-req],[data-wk-ann],[data-wk-n],[data-wk-go],[data-wk-flow],[data-wk-enddg],[data-wk-arch],[data-wk-acks]');
+      if (!t) return;
+      if (t.getAttribute('data-wk-req')) openRequest(t.getAttribute('data-wk-req'));
+      else if (t.getAttribute('data-wk-ann')) showAnnouncement(t.getAttribute('data-wk-ann'));
+      else if (t.getAttribute('data-wk-go')) goLegacy(t.getAttribute('data-wk-go'));
+      else if (t.getAttribute('data-wk-flow')) openFlowEditor(t.getAttribute('data-wk-flow'));
+      else if (t.getAttribute('data-wk-enddg')) rpc('aceWorkEndDelegation', [t.getAttribute('data-wk-enddg')], function() { loadDelegations(); });
+      else if (t.getAttribute('data-wk-arch')) rpc('aceWorkArchiveAnnouncement', [t.getAttribute('data-wk-arch')], function() { loadAnnouncements(); loadNotifications(); });
+      else if (t.getAttribute('data-wk-acks')) {
+        var a = (st.annList || []).filter(function(x) { return x.announcementId === t.getAttribute('data-wk-acks'); })[0];
+        if (a) modal('ผู้รับทราบ: ' + a.title, a.acks.length ? T('ul', 'class="small"', a.acks.map(function(k) { return T('li', '', esc(k.name + ' · ' + k.at)); }).join('')) : empty('ยังไม่มีผู้รับทราบ'));
+      }
+      else if (t.getAttribute('data-wk-n')) {
+        var target = t.getAttribute('data-wk-target') || '';
+        markRead([t.getAttribute('data-wk-n')]);
+        if (target.indexOf('REQ:') === 0) openRequest(target.slice(4));
+      }
+    };
+    el('view-ace-work').addEventListener('click', openFrom);
+    el('view-ace-work').addEventListener('keydown', function(e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute('role') === 'button') { e.preventDefault(); openFrom(e); } });
+    el('aceWkReadAll').addEventListener('click', function() { markRead('ALL'); });
+    el('aceWkFGo').addEventListener('click', function() { loadList('ALL', 'aceWkAll'); });
+    el('aceWkFQ').addEventListener('keydown', function(e) { if (e.key === 'Enter') loadList('ALL', 'aceWkAll'); });
+    el('aceWkAnSave').addEventListener('click', saveAnnouncement);
+    el('aceWkDgSave').addEventListener('click', saveDelegation);
+    el('aceWkSetSave').addEventListener('click', saveSettings);
+    el('aceWkFlagSave').addEventListener('click', saveFlag);
+  }
+
+  function setup() {
+    var b = st.boot;
+    el('aceWkTabs').innerHTML = tabsFor().map(function(t) { return T('button', 'type="button" role="tab" data-wk-tab="' + t[0] + '"', esc(t[1])); }).join('');
+    el('aceWkTitle').textContent = isAdmin() ? 'คำขอ & อนุมัติ' : 'คำขอ & ประกาศ';
+    el('aceWkSub').textContent = isAdmin() ? 'ACE Operations Hub · อนุมัติหลายขั้น มอบหมายแทน ประกาศ และศูนย์แจ้งเตือน' : 'ยื่นคำขอ ติดตามสถานะ และอ่านประกาศจากบริษัท (ใบลาและ OT ยังใช้เมนูเดิม)';
+    el('aceWkFStatus').innerHTML = T('option', 'value="ALL"', 'ทุกสถานะ') + Object.keys(b.statusLabels).map(function(k) { return T('option', 'value="' + k + '"', esc(b.statusLabels[k])); }).join('');
+    el('aceWkFType').innerHTML = T('option', 'value="ALL"', 'ทุกประเภท') + Object.keys(b.typeLabels).map(function(k) { return T('option', 'value="' + k + '"', esc(b.typeLabels[k])); }).join('');
+    el('aceWkNew').classList.toggle('d-none', !(b.types || []).length);
+  }
+
+  function boot() {
+    if (!currentUser || !currentUser.sessionToken) { removeUi(); return; }
+    rpc('aceWorkBootstrap', [], function(d) {
+      st.boot = d;
+      st.tab = '';
+      removeUi();
+      installNav();
+      setup();
+      loadNotifications();
+      st.pollTimer = window.setInterval(function() {
+        if (!currentUser || !currentUser.sessionToken) { removeUi(); return; }
+        if (document.visibilityState === 'visible') loadNotifications();
+      }, 90000);
+    }, function() { removeUi(); });
+  }
+
+  function start() {
+    bind();
+    var original = window.setupUserProfileUI;
+    if (typeof original === 'function') {
+      window.setupUserProfileUI = function() {
+        var out = original.apply(this, arguments);
+        try { window.setTimeout(boot, 800); } catch (e) {}
+        return out;
+      };
+    }
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.sessionToken) window.setTimeout(boot, 1200);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
