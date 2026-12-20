@@ -10,7 +10,7 @@
 1. **สำรองก่อน**: เมนู "สำรองข้อมูล & แจ้งเตือน" → "สำรองตอนนี้" และ File → Make a copy ของโปรเจกต์ (หรือจด version ปัจจุบันใน Manage deployments)
 2. แทนที่ `Code.gs` และ `Index.html` ด้วยไฟล์ใหม่ (เปลี่ยนแค่เลขเวอร์ชัน 1.9.0 + 1 บรรทัด include)
 3. กด **+ → Script** ตั้งชื่อ `AceHub` วางเนื้อหา `AceHub.gs`
-4. กด **+ → HTML** ตั้งชื่อ `AceHub` วางเนื้อหา `AceHub.html`
+4. กด **+ → HTML** ตั้งชื่อ `AceHubUI` (ห้ามใช้ชื่อซ้ำกับไฟล์ Script — Apps Script ไม่ยอมให้ชื่อซ้ำกัน) วางเนื้อหา `AceHubUI.html`
 5. Ctrl+S → Deploy → Manage deployments → ✏️ → New version → Deploy
    ตอนนี้ยังไม่มีอะไรเปลี่ยนบนหน้าเว็บ (Flag ปิด)
 6. เปิดใช้: ในเมนูเลือกฟังก์ชัน `aceSetupHub` → Run
@@ -24,7 +24,7 @@
 - เร็วที่สุด: รัน `aceDisableHub` ใน editor หรือ หน้า ตั้งค่า → การเปิดใช้งาน → ปิด → รีเฟรช
   เมนูหายทันที ข้อมูลในชีต `ACE_*` อยู่ครบ
 - ถอยเวอร์ชัน: Manage deployments → เลือก version ก่อนหน้า (เช่น 23/24) → Deploy
-- ลบโมดูลทั้งหมด: ลบไฟล์ `AceHub` ทั้งสองไฟล์ — Index.html ยังทำงานได้เพราะ include ตรวจ `typeof aceHubClientInclude_` ก่อน
+- ลบโมดูลทั้งหมด: ลบไฟล์ `AceHub` และ `AceHubUI` — Index.html ยังทำงานได้เพราะ include ตรวจ `typeof aceHubClientInclude_` ก่อน
 - ชีต `ACE_*` ลบได้ด้วยมือถ้าต้องการ (ไม่มีโค้ดเดิมอ้างถึง)
 
 ## วิธีใช้
