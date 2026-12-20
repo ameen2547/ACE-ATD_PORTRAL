@@ -1,8 +1,8 @@
 {
   "name": "ace-content-portal",
-  "productName": "ACE Content Portal",
-  "version": "1.1.0",
-  "description": "ACE Content Portal desktop app (opens the Apps Script web app in its own window)",
+  "productName": "ACE WORK ATTENDANCE",
+  "version": "1.2.0",
+  "description": "ACE WORK ATTENDANCE desktop app (opens the Apps Script web app in its own window)",
   "main": "main.js",
   "private": true,
   "author": "ACE",
@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "com.ace.contentportal",
-    "productName": "ACE Content Portal",
+    "productName": "ACE WORK ATTENDANCE",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -32,20 +32,20 @@
     ],
     "win": {
       "icon": "build/icon.png",
-      "artifactName": "ACE-Content-Portal-Setup.${ext}"
+      "artifactName": "ACE-Work-Attendance-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "ACE Content Portal"
+      "shortcutName": "ACE WORK ATTENDANCE"
     },
     "mac": {
       "icon": "build/icon.png",
       "category": "public.app-category.business",
       "identity": null,
-      "artifactName": "ACE-Content-Portal.${ext}"
+      "artifactName": "ACE-Work-Attendance.${ext}"
     },
     "publish": [
       {

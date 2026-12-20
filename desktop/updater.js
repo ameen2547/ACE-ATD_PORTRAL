@@ -7,7 +7,7 @@ const { app, dialog, shell, net, BrowserWindow } = require('electron');
 
 const REPO = 'ameen2547/ACE-ATD_PORTRAL';
 const FEED_URL = 'https://github.com/' + REPO + '/releases/latest/download';
-const MAC_DMG_URL = FEED_URL + '/ACE-Content-Portal.dmg';
+const MAC_DMG_URL = FEED_URL + '/ACE-Work-Attendance.dmg';
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 
 let autoUpdater = null;
@@ -34,7 +34,7 @@ function promptRestart(version) {
   showBox({
     type: 'info', buttons: ['รีสตาร์ทและอัปเดตเลย', 'ภายหลัง'], defaultId: 0, cancelId: 1,
     title: 'อัปเดตพร้อมติดตั้ง',
-    message: 'ดาวน์โหลด ACE Content Portal เวอร์ชัน ' + version + ' เรียบร้อยแล้ว',
+    message: 'ดาวน์โหลด ACE WORK ATTENDANCE เวอร์ชัน ' + version + ' เรียบร้อยแล้ว',
     detail: 'กดรีสตาร์ทเพื่อติดตั้งตอนนี้ (ใช้เวลาไม่กี่วินาที) หรือเลือกภายหลัง ระบบจะติดตั้งให้เองตอนปิดโปรแกรม'
   }).then(({ response }) => { if (response === 0) setImmediate(() => autoUpdater.quitAndInstall(false, true)); });
 }
@@ -72,7 +72,7 @@ function setupWindowsUpdater() {
 async function checkMac() {
   setStatus('กำลังตรวจหาอัปเดต...');
   try {
-    const res = await net.fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ACE-Content-Portal' } });
+    const res = await net.fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ACE-Work-Attendance' } });
     if (!res.ok) throw new Error('GitHub ' + res.status);
     const rel = await res.json();
     const latest = String(rel.tag_name || '').replace(/^[^\d]*/, '');
@@ -85,7 +85,7 @@ async function checkMac() {
     setStatus('มีเวอร์ชันใหม่ ' + latest);
     const { response } = await showBox({
       type: 'info', buttons: ['ดาวน์โหลดเวอร์ชันใหม่', 'ภายหลัง'], defaultId: 0, cancelId: 1,
-      title: 'มีเวอร์ชันใหม่', message: 'ACE Content Portal เวอร์ชัน ' + latest + ' พร้อมแล้ว (ตอนนี้ใช้ ' + app.getVersion() + ')',
+      title: 'มีเวอร์ชันใหม่', message: 'ACE WORK ATTENDANCE เวอร์ชัน ' + latest + ' พร้อมแล้ว (ตอนนี้ใช้ ' + app.getVersion() + ')',
       detail: 'ดาวน์โหลดไฟล์ .dmg แล้วลากแอปไปวางทับใน Applications ข้อมูลการเข้าสู่ระบบยังอยู่ครบ'
     });
     if (response === 0) shell.openExternal(dmg ? dmg.browser_download_url : MAC_DMG_URL);

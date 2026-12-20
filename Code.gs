@@ -1,6 +1,6 @@
 ﻿/**
  * ============================================================================
- * ACE - Work Attendance | Fingerprint Attendance Web App System
+ * ACE WORK ATTENDANCE | Fingerprint Attendance Web App System
  * Backend Script: Code.gs
  * ============================================================================
  */
@@ -35,6 +35,11 @@ const APP_CHANGELOG_ = [
       'เรียงคนที่ทำงานมากสุดขึ้นก่อน พร้อมจำนวนวันทำงาน / วันหยุด และ "นับแล้วกี่วัน"',
       'ใช้บนมือถือได้: ปุ่ม "ตารางงาน" ในแถบล่าง ตารางเลื่อนซ้าย–ขวาโดยชื่อค้างไว้ แตะชื่อเพื่อดูปฏิทินรายคน',
       'ส่งออก Excel และ PDF / พิมพ์ (แนวนอน A4)'] },
+  { version: '1.7.4', date: '2026-12-14', title: 'รายงาน PDF ในหน้าสถานะระบบ',
+    notes: ['ปุ่ม "รายงาน PDF" ในหน้าสถานะระบบ & อัปเดต: สรุปภาพรวม สิ่งที่ต้องดำเนินการ ผลตรวจทุกส่วน สถานะการอัปเดต และข้อมูลอัปเดตล่าสุด',
+      'หัวรายงานและช่องลงชื่อรับทราบแบบเดียวกับรายงานอื่น'] },
+  { version: '1.7.3', date: '2026-12-14', title: 'เปลี่ยนชื่อระบบเป็น ACE WORK ATTENDANCE',
+    notes: ['ชื่อใหม่ในหน้าเว็บ หน้าเข้าสู่ระบบ รายงาน PDF อีเมลแจ้งเตือน และแอปคอมพิวเตอร์ (เวอร์ชัน 1.2.0)'] },
   { version: '1.7.2', date: '2026-12-14', title: 'ลิงก์ดาวน์โหลดแอปคอมพิวเตอร์รุ่นล่าสุดอยู่ในระบบ',
     notes: ['หน้าเข้าสู่ระบบมีลิงก์ดาวน์โหลดแอป Windows / Mac รุ่นล่าสุด (จาก GitHub Releases)',
       'เมนู "ดาวน์โหลดแอป PC / Mac" แสดงเลขเวอร์ชันล่าสุดและลิงก์ดูทุกเวอร์ชัน',
@@ -316,7 +321,7 @@ function doGet(e) {
   recordAppVersion_();
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
-    .setTitle('ACE - Work Attendance | ระบบบันทึกและสรุปเวลาเข้า-ออกงาน')
+    .setTitle('ACE WORK ATTENDANCE | ระบบบันทึกและสรุปเวลาเข้า-ออกงาน')
     .setFaviconUrl('https://raw.githubusercontent.com/ameen2547/ACE-ATD_PORTRAL/main/assets/logo-192.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
 }
@@ -328,8 +333,8 @@ function getDesktopInstallInfo() {
   return {
     appUrl: 'https://script.google.com/macros/s/AKfycbxZHguoGmCs0B1Ddxo1YZN_KIlRfSabaKkQ3CfrTwkjuh6Fmr-JHel9rQZlE9LxszpA7g/exec',
     downloadUrl: /^https:\/\//.test(download) ? download : '',
-    macUrl: desktopLinkProp_('DESKTOP_MAC_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal.dmg'),
-    winUrl: desktopLinkProp_('DESKTOP_WIN_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal-Setup.exe'),
+    macUrl: desktopLinkProp_('DESKTOP_MAC_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Work-Attendance.dmg'),
+    winUrl: desktopLinkProp_('DESKTOP_WIN_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Work-Attendance-Setup.exe'),
     releasesUrl: 'https:\/\/github.com/ameen2547/ACE-ATD_PORTRAL/releases',
     version: latestDesktopVersion_()
   };
@@ -359,7 +364,7 @@ function getAppUpdateInfo() {
   try {
     const cached = CacheService.getScriptCache().get('ACE_LATEST_RELEASE_V1');
     const latest = cached ? JSON.parse(cached) : fetchLatestRelease_(false);
-    if (latest && latest.ok && latest.desktopVersion) desktop = { version: latest.desktopVersion, winUrl: desktopLinkProp_('DESKTOP_WIN_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal-Setup.exe'), macUrl: desktopLinkProp_('DESKTOP_MAC_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Content-Portal.dmg') };
+    if (latest && latest.ok && latest.desktopVersion) desktop = { version: latest.desktopVersion, winUrl: desktopLinkProp_('DESKTOP_WIN_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Work-Attendance-Setup.exe'), macUrl: desktopLinkProp_('DESKTOP_MAC_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Work-Attendance.dmg') };
   } catch (e) {}
   return { version: APP_VERSION, date: APP_RELEASE_DATE, changelog: APP_CHANGELOG_.slice(0, 5), desktop: desktop };
 }
@@ -1062,11 +1067,11 @@ function createNewSpreadsheetDatabase_() {
     const rosterSync = syncEmployeeRosterFromSource_();
     if (!rosterSync.success) throw new Error(rosterSync.message || 'ซิงค์ข้อมูลพนักงาน/ทีม/ตำแหน่งเริ่มต้นไม่สำเร็จ');
 
-    logSystemAction_Direct_(newSs, 'System', 'Setup', 'INITIAL_SETUP', '127.0.0.1', 'สร้างฐานข้อมูล ACE - Work Attendance สำเร็จ');
+    logSystemAction_Direct_(newSs, 'System', 'Setup', 'INITIAL_SETUP', '127.0.0.1', 'สร้างฐานข้อมูล ACE WORK ATTENDANCE สำเร็จ');
 
     return {
       success: true,
-      message: 'สร้างฐานข้อมูล ACE - Work Attendance สำเร็จ พร้อมข้อมูลพนักงาน ทีม และตำแหน่ง ' + rosterSync.count + ' รายการ',
+      message: 'สร้างฐานข้อมูล ACE WORK ATTENDANCE สำเร็จ พร้อมข้อมูลพนักงาน ทีม และตำแหน่ง ' + rosterSync.count + ' รายการ',
       url: newSs.getUrl(),
       id: newSsId,
       initialAdminCredentials: { username: 'admin', password: initialAdminPassword }
@@ -4055,7 +4060,7 @@ function sendAdminEmail_(subject, lines) {
   if (!settings.emails.length) return { success: false, message: 'ยังไม่ได้ตั้งค่าอีเมลผู้รับ' };
   try {
     if (MailApp.getRemainingDailyQuota() < 1) return { success: false, message: 'โควตาอีเมลของวันนี้หมดแล้ว' };
-    MailApp.sendEmail({ to: settings.emails.join(','), subject: '[ACE Attendance] ' + subject, body: lines.join('\n') + '\n\n-- ส่งอัตโนมัติจากระบบ ACE Work Attendance', name: 'ACE Work Attendance' });
+    MailApp.sendEmail({ to: settings.emails.join(','), subject: '[ACE WORK ATTENDANCE] ' + subject, body: lines.join('\n') + '\n\n-- ส่งอัตโนมัติจากระบบ ACE Work Attendance', name: 'ACE Work Attendance' });
     return { success: true };
   } catch (e) {
     console.warn('E-mail failed: ' + e);
