@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.11.1';
+const APP_VERSION = '1.12.0';
 const APP_RELEASE_DATE = '2026-12-20';
 const APP_CHANGELOG_ = [
+  { version: '1.12.0', date: '2026-12-20', title: 'เตรียมเงินเดือน โบนัส และสลิปเงินเดือน (ปิดไว้จนกว่าเจ้าของจะเปิด)',
+    notes: ['เมนูใหม่ "เงินเดือน & สลิป" (ACE Operations Hub Phase 4): สร้างงวด เตรียมยอดจากวันทำงาน OT สาย ขาด คิว MC ที่ยืนยัน KPI และเบิกค่าใช้จ่ายที่อนุมัติ ตามกฎที่ Super Admin ยืนยัน',
+      'ขั้นตอน เตรียมยอด → HR ตรวจ → การเงินอนุมัติ → ปิดงวด → เผยแพร่สลิป ปิดงวดแล้วแก้ไม่ได้ แก้หลังเผยแพร่เป็นรายการแก้ไขที่มีประวัติ',
+      'พนักงานเห็นเฉพาะสลิปของตนเอง พิมพ์หรือบันทึก PDF ได้ ระบบไม่โอนเงินและไม่ตั้งอัตราเอง'] },
   { version: '1.11.1', date: '2026-12-20', title: 'ตารางงาน MC รายเดือนดึงจากชีต ACE Content',
     notes: ['หน้า "ตารางงานรายเดือน" ของ MC อ่านชื่อ MC รายวันจากแผ่นงานของเดือนนั้น (เช่น DECEMBER 2026) ในไฟล์ ACE Content โดยอัตโนมัติ',
       'แตะชื่อเพื่อดูว่าแต่ละวันอยู่ทีมไหน วันที่มี MC 2 คนนับให้ทั้งสองคน ชื่อเขียนต่างกัน (MC_naphat / Naphat) รวมเป็นคนเดียว',
