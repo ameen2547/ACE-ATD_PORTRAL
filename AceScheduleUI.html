@@ -1,0 +1,785 @@
+<!-- ACE OPERATIONS HUB V2.1 · Phase 2 page module (MC scheduling, live queue, queue confirmation).
+     Included through aceHubClientInclude_ only while the feature flag ACE_HUB_FLAGS.sched is on.
+     Note for editors: Apps Script strips line comments from served pages with a parser that
+     is confused by tags inside script strings, so the script below uses only block comments,
+     never writes a double slash, and writes tags in strings with \x3C. -->
+<style>
+  #view-ace-sched { --sc-ink: var(--lx-ink, #1b1b1a); --sc-line: var(--lx-line-soft, #ebe9f2); --sc-accent: #7254cc; --sc-muted: #77748a; }
+  #view-ace-sched .sc-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+  #view-ace-sched .sc-head h2 { font-size: 1.35rem; margin: 0; font-weight: 600; }
+  #view-ace-sched .sc-sub { color: var(--sc-muted); font-size: .85rem; }
+  #view-ace-sched .sc-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }
+  #view-ace-sched .sc-toolbar .form-control, #view-ace-sched .sc-toolbar .form-select { width: auto; min-width: 8rem; }
+  #view-ace-sched .sc-tabs { display: flex; gap: .35rem; flex-wrap: wrap; border-bottom: 1px solid var(--sc-line); margin-bottom: 1rem; }
+  #view-ace-sched .sc-tabs button { border: 0; background: transparent; padding: .55rem .85rem; border-bottom: 2px solid transparent; color: var(--sc-muted); font-weight: 500; }
+  #view-ace-sched .sc-tabs button.active { color: var(--sc-ink); border-bottom-color: var(--sc-accent); }
+  #view-ace-sched .sc-tabs button:focus-visible, #view-ace-sched .sc-chip:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 2px; }
+  #view-ace-sched .sc-panel { background: #fff; border: 1px solid var(--sc-line); border-radius: 14px; padding: 1rem; margin-bottom: 1rem; }
+  #view-ace-sched .sc-panel h3 { font-size: 1rem; font-weight: 600; margin-bottom: .75rem; }
+  #view-ace-sched .sc-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #view-ace-sched table.sc-grid { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: .8rem; }
+  #view-ace-sched table.sc-grid th { position: sticky; top: 0; background: #faf9fd; font-weight: 500; color: var(--sc-muted); padding: .4rem .5rem; border-bottom: 1px solid var(--sc-line); white-space: nowrap; text-align: left; z-index: 1; }
+  #view-ace-sched table.sc-grid th.today { color: var(--sc-accent); }
+  #view-ace-sched table.sc-grid td { border-bottom: 1px solid var(--sc-line); border-right: 1px solid #f3f2f7; vertical-align: top; padding: .3rem; min-width: 150px; height: 64px; }
+  #view-ace-sched table.sc-grid td.room { position: sticky; left: 0; background: #fff; min-width: 120px; font-weight: 600; z-index: 1; }
+  #view-ace-sched table.sc-grid td.drop-on { background: #f1edfc; }
+  #view-ace-sched .sc-chip { display: block; width: 100%; text-align: left; border: 1px solid var(--sc-line); border-left: 4px solid #b9b4cc; border-radius: 9px; padding: .3rem .45rem; margin-bottom: .3rem; background: #fff; cursor: pointer; font-size: .78rem; line-height: 1.3; }
+  #view-ace-sched .sc-chip .t { font-weight: 600; font-variant-numeric: tabular-nums; }
+  #view-ace-sched .sc-chip .p { color: #34313f; }
+  #view-ace-sched .sc-chip .w { color: #a3133b; }
+  #view-ace-sched .sc-chip.s-DRAFT { border-left-color: #b9b4cc; background: #fbfbfd; border-style: dashed solid dashed solid; }
+  #view-ace-sched .sc-chip.s-PUBLISHED { border-left-color: #2f5fd0; }
+  #view-ace-sched .sc-chip.s-WORKED { border-left-color: #7a5a00; }
+  #view-ace-sched .sc-chip.s-REVIEW { border-left-color: #d0342c; }
+  #view-ace-sched .sc-chip.s-CONFIRMED { border-left-color: #22a06b; }
+  #view-ace-sched .sc-chip.s-LOCKED { border-left-color: #1b1b1a; background: #f6f5f2; }
+  #view-ace-sched .sc-badge { display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; background: #efeef3; color: #5d5a6e; }
+  #view-ace-sched .b-DRAFT { background: #efeef3; color: #5d5a6e; }
+  #view-ace-sched .b-PUBLISHED, #view-ace-sched .b-READY { background: #e3ebfb; color: #1d3f8f; }
+  #view-ace-sched .b-WORKED, #view-ace-sched .b-FUTURE { background: #fdf3dc; color: #7a5a00; }
+  #view-ace-sched .b-REVIEW, #view-ace-sched .b-NEEDS_REASON { background: #fbe0e6; color: #a3133b; }
+  #view-ace-sched .b-CONFIRMED, #view-ace-sched .b-EXCEPTION_OK { background: #e6f4ec; color: #1f6b43; }
+  #view-ace-sched .b-LOCKED { background: #1b1b1a; color: #fff; }
+  #aceSchModal table.sc-table, #view-ace-sched table.sc-table { width: 100%; font-size: .84rem; border-collapse: collapse; }
+  #aceSchModal table.sc-table th, #view-ace-sched table.sc-table th { font-weight: 500; color: var(--sc-muted); text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--sc-line); white-space: nowrap; }
+  #aceSchModal table.sc-table td, #view-ace-sched table.sc-table td { padding: .45rem .5rem; border-bottom: 1px solid var(--sc-line); vertical-align: top; }
+  #view-ace-sched .sc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+  #view-ace-sched .sc-card { background: #fff; border: 1px solid var(--sc-line); border-radius: 14px; padding: .75rem .9rem; }
+  #view-ace-sched .sc-card .k { font-size: .76rem; color: var(--sc-muted); }
+  #view-ace-sched .sc-card .v { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #view-ace-sched .sc-note { font-size: .8rem; color: var(--sc-muted); }
+  #view-ace-sched .sc-banner { border-radius: 12px; padding: .6rem .85rem; font-size: .85rem; margin-bottom: 1rem; background: #fdf3dc; color: #6b5000; }
+  #view-ace-sched .sc-banner.info { background: #eeebfa; color: #45348a; }
+  #view-ace-sched .sc-banner.err { background: #fbe0e6; color: #8a1030; }
+  #view-ace-sched .sc-form, #aceSchModal .sc-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; }
+  #view-ace-sched .sc-form label, #aceSchModal label { font-size: .78rem; color: var(--sc-muted, #77748a); display: block; margin-bottom: .15rem; }
+  #view-ace-sched .sc-legend span { margin-right: .6rem; }
+  #aceSchModal .sc-conf { font-size: .82rem; border-radius: 10px; padding: .5rem .7rem; margin-top: .5rem; }
+  #aceSchModal .sc-conf.ok { background: #e6f4ec; color: #1f6b43; }
+  #aceSchModal .sc-conf.err { background: #fbe0e6; color: #8a1030; }
+  #aceSchModal .sc-conf.warn { background: #fdf3dc; color: #6b5000; }
+  #aceSchModal .sc-person { display: flex; gap: .4rem; margin-bottom: .4rem; }
+  #aceSchModal .sc-person select:first-child { flex: 1 1 auto; }
+  #aceSchModal .sc-person select:nth-child(2) { flex: 0 0 8.5rem; }
+  #aceSchModal .sc-hist { font-size: .78rem; color: #77748a; }
+  @media (max-width: 768px) {
+    #view-ace-sched .sc-toolbar .form-control, #view-ace-sched .sc-toolbar .form-select { min-width: 0; flex: 1 1 45%; }
+    #view-ace-sched .sc-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    #view-ace-sched .sc-tabs button { white-space: nowrap; flex: 0 0 auto; }
+    #view-ace-sched table.sc-grid td { min-width: 130px; }
+    #view-ace-sched .sc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+
+<section id="view-ace-sched" class="d-none" aria-labelledby="aceSchTitle">
+  <div class="sc-head">
+    <div>
+      <h2 id="aceSchTitle">ตารางคิว MC</h2>
+      <div class="sc-sub">ACE Operations Hub · จัดคิวตามห้อง ตรวจคิวชน เสนอการจัดคิว ยืนยันคิว และปิดงวด</div>
+    </div>
+  </div>
+  <div class="sc-tabs" id="aceSchTabs" role="tablist">
+    <button type="button" class="active" data-sc-tab="cal" role="tab">ตารางคิว</button>
+    <button type="button" data-sc-tab="auto" role="tab">เสนอการจัดคิว</button>
+    <button type="button" data-sc-tab="confirm" role="tab">ยืนยันคิว &amp; ปิดงวด</button>
+    <button type="button" data-sc-tab="rooms" role="tab">ห้อง</button>
+    <button type="button" data-sc-tab="settings" role="tab">ตั้งค่า</button>
+  </div>
+
+  <div data-sc-pane="cal">
+    <div class="sc-toolbar">
+      <select class="form-select form-select-sm" id="aceSchMode" aria-label="มุมมอง"><option value="day">รายวัน</option><option value="week" selected>รายสัปดาห์</option><option value="month">รายเดือน</option><option value="custom">กำหนดช่วงเอง</option></select>
+      <input type="date" class="form-control form-control-sm" id="aceSchDate" aria-label="วันที่">
+      <input type="date" class="form-control form-control-sm d-none" id="aceSchTo" aria-label="ถึงวันที่">
+      <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchPrev" aria-label="ก่อนหน้า">‹</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchNext" aria-label="ถัดไป">›</button>
+      <select class="form-select form-select-sm" id="aceSchTeam" aria-label="ทีม"></select>
+      <select class="form-select form-select-sm" id="aceSchRoom" aria-label="ห้อง"></select>
+      <button type="button" class="btn btn-sm btn-dark" id="aceSchAdd">+ เพิ่มคิว</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchPublish">เผยแพร่ฉบับร่างในช่วงนี้</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchCopy">คัดลอก / ทำซ้ำ</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchExport">Export CSV</button>
+    </div>
+    <div class="sc-note sc-legend mb-2"><span class="sc-badge b-DRAFT">ฉบับร่าง</span><span class="sc-badge b-PUBLISHED">เผยแพร่แล้ว</span><span class="sc-badge b-WORKED">ทำงานแล้ว รอยืนยัน</span><span class="sc-badge b-REVIEW">ต้องตรวจ</span><span class="sc-badge b-CONFIRMED">ยืนยันแล้ว</span><span class="sc-badge b-LOCKED">ปิดงวด</span> · ลากคิวไปวัน/ห้องอื่นได้ ระบบจะตรวจคิวชนก่อนบันทึก</div>
+    <div class="sc-panel p-0"><div class="sc-scroll" id="aceSchGrid"></div></div>
+  </div>
+
+  <div data-sc-pane="auto" class="d-none">
+    <div class="sc-panel">
+      <h3>เสนอ MC ให้คิวที่ยังว่าง</h3>
+      <div class="sc-toolbar">
+        <input type="date" class="form-control form-control-sm" id="aceSchAutoFrom" aria-label="ตั้งแต่">
+        <input type="date" class="form-control form-control-sm" id="aceSchAutoTo" aria-label="ถึง">
+        <select class="form-select form-select-sm" id="aceSchAutoTeam" aria-label="ทีม"></select>
+        <button type="button" class="btn btn-sm btn-dark" id="aceSchAutoRun">เสนอการจัดคิว</button>
+      </div>
+      <div class="sc-note">ระบบผ่านกฎบังคับก่อนทุกครั้ง (ไม่ลา ไม่หยุด ไม่ชนคิว เวลาพักพอ ชั่วโมงไม่เกิน) แล้วเลือกคนที่ภาระงานน้อย อยู่ทีมเดียวกัน และเคยทำห้องนั้น ข้อเสนอยังไม่ถูกบันทึกจนกว่าจะกดใช้</div>
+    </div>
+    <div id="aceSchAutoOut"></div>
+  </div>
+
+  <div data-sc-pane="confirm" class="d-none">
+    <div class="sc-toolbar">
+      <input type="month" class="form-control form-control-sm" id="aceSchCfMonth" aria-label="เดือน">
+      <select class="form-select form-select-sm" id="aceSchCfTeam" aria-label="ทีม"></select>
+      <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchCfLoad">โหลด</button>
+      <button type="button" class="btn btn-sm btn-dark" id="aceSchCfReady">ยืนยันทุกรายการที่ข้อมูลครบ</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchCfSel">ยืนยันรายการที่เลือก</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" id="aceSchLock">ปิดงวด</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="aceSchReopen">เปิดงวด</button>
+    </div>
+    <div id="aceSchCfOut"></div>
+  </div>
+
+  <div data-sc-pane="rooms" class="d-none">
+    <div class="sc-panel">
+      <h3 id="aceSchRoomFormTitle">เพิ่มห้อง</h3>
+      <div class="sc-form">
+        <div><label for="aceSchRmName">ชื่อห้อง</label><input class="form-control form-control-sm" id="aceSchRmName" maxlength="60"></div>
+        <div><label for="aceSchRmTeam">ทีมที่ใช้ห้อง</label><select class="form-select form-select-sm" id="aceSchRmTeam"></select></div>
+        <div><label for="aceSchRmCap">ความจุ (คิวพร้อมกัน)</label><input type="number" min="1" max="50" class="form-control form-control-sm" id="aceSchRmCap" value="1"></div>
+        <div><label for="aceSchRmStart">เวลาเริ่มปกติ</label><input type="time" class="form-control form-control-sm" id="aceSchRmStart"></div>
+        <div><label for="aceSchRmEnd">เวลาสิ้นสุดปกติ</label><input type="time" class="form-control form-control-sm" id="aceSchRmEnd"></div>
+        <div><label for="aceSchRmStatus">สถานะ</label><select class="form-select form-select-sm" id="aceSchRmStatus"><option value="ACTIVE">เปิดใช้</option><option value="INACTIVE">ปิด (ห้ามลงคิว)</option></select></div>
+        <div><label for="aceSchRmNote">หมายเหตุ</label><input class="form-control form-control-sm" id="aceSchRmNote" maxlength="200"></div>
+      </div>
+      <div class="mt-3 d-flex gap-2"><button type="button" class="btn btn-sm btn-dark" id="aceSchRmSave">บันทึกห้อง</button><button type="button" class="btn btn-sm btn-outline-secondary" id="aceSchRmReset">ล้างฟอร์ม</button></div>
+    </div>
+    <div class="sc-panel"><h3>ห้องทั้งหมด</h3><div class="sc-scroll" id="aceSchRooms"></div></div>
+  </div>
+
+  <div data-sc-pane="settings" class="d-none">
+    <div class="sc-panel">
+      <h3>กฎการจัดคิวและการยืนยัน</h3>
+      <div class="sc-form" id="aceSchSetForm"></div>
+      <div class="mt-3"><button type="button" class="btn btn-sm btn-dark" id="aceSchSetSave">บันทึก</button></div>
+    </div>
+    <div class="sc-panel" id="aceSchFlagPanel">
+      <h3>เปิด/ปิดหน้าตารางคิว</h3>
+      <div class="sc-form">
+        <div><label for="aceSchFlagMode">เปิดให้</label><select class="form-select form-select-sm" id="aceSchFlagMode"><option value="all">ผู้ดูแลทุกคน</option><option value="pilot">เฉพาะบัญชีที่ระบุ (ทดลอง)</option><option value="off">ปิด</option></select></div>
+        <div><label for="aceSchFlagUsers">ชื่อผู้ใช้ที่ทดลอง (คั่นด้วย ,)</label><input class="form-control form-control-sm" id="aceSchFlagUsers"></div>
+      </div>
+      <div class="mt-3"><button type="button" class="btn btn-sm btn-outline-danger" id="aceSchFlagSave">บันทึกการเปิดใช้งาน</button></div>
+    </div>
+  </div>
+</section>
+
+<div class="modal fade" id="aceSchModal" tabindex="-1" aria-labelledby="aceSchModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="aceSchModalTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
+      <div class="modal-body" id="aceSchModalBody"></div>
+      <div class="modal-footer" id="aceSchModalFoot"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function aceScheduleModule() {
+  'use strict';
+  if (window.aceSchedLoaded) return;
+  window.aceSchedLoaded = true;
+
+  var st = { boot: null, tab: 'cal', data: null, drag: null, cf: null, proposal: null, previewTimer: 0 };
+  var DISP = { DRAFT: 'ฉบับร่าง', PUBLISHED: 'เผยแพร่แล้ว', WORKED: 'ทำงานแล้ว รอยืนยัน', REVIEW: 'ต้องตรวจ', CONFIRMED: 'ยืนยันแล้ว', LOCKED: 'ปิดงวด', CANCELLED: 'ยกเลิก' };
+  var CST = { READY: 'พร้อมยืนยัน', NEEDS_REASON: 'ข้อมูลไม่ครบ ต้องระบุเหตุผล', CONFIRMED: 'ยืนยันแล้ว', EXCEPTION_OK: 'ยืนยัน (มีข้อยกเว้น)', FUTURE: 'ยังไม่ถึงวัน' };
+  var EV = { OK: '✓', MISSING: 'ไม่มี', NOT_IMPORTED: 'ยังไม่นำเข้า' };
+  var DOW = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+
+  function T(tag, attrs, inner) { return '\x3C' + tag + (attrs ? ' ' + attrs : '') + '>' + (inner == null ? '' : inner) + '\x3C/' + tag + '>'; }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&\x3C>"']/g, function(c) { return { '&': '&amp;', '\x3C': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function el(id) { return document.getElementById(id); }
+  function can(p) { return !!(st.boot && st.boot.permissions && st.boot.permissions.indexOf(p) >= 0); }
+  function toast(title, msg, type) { if (typeof showModalAlert === 'function') showModalAlert(title, msg, type || 'info'); }
+  function badge(code, map) { return T('span', 'class="sc-badge b-' + esc(code) + '"', esc((map || DISP)[code] || code)); }
+  function table(head, rows) {
+    var th = head.map(function(h) { return T('th', '', esc(h)); }).join('');
+    var body = rows.length ? rows.map(function(r) { return T('tr', '', r.map(function(c) { return T('td', '', c); }).join('')); }).join('')
+      : T('tr', '', T('td', 'colspan="' + head.length + '" class="text-center text-muted py-3"', 'ไม่มีข้อมูล'));
+    return T('table', 'class="sc-table"', T('thead', '', T('tr', '', th)) + T('tbody', '', body));
+  }
+  function addDays(key, n) { var p = key.split('-'); var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.toISOString().slice(0, 10); }
+  function dow(key) { var p = key.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay(); }
+  function monthEnd(key) { var p = key.split('-'); return new Date(Date.UTC(+p[0], +p[1], 0)).toISOString().slice(0, 10); }
+  function hm(stamp) { return String(stamp || '').slice(11, 16); }
+
+  function rpc(method, args, onOk, onErr) {
+    var runner = google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.ok) { onOk(res.data, res.meta); return; }
+        var e = res && res.error ? res.error : { code: 'UNKNOWN', message: 'ไม่ได้รับข้อมูลจากเซิร์ฟเวอร์' };
+        if (onErr) onErr(e); else toast('ทำรายการไม่สำเร็จ', e.message + (res && res.meta && res.meta.correlationId ? ' (รหัส ' + res.meta.correlationId + ')' : ''), 'error');
+      })
+      .withFailureHandler(function(err) {
+        var e = { code: 'NETWORK', message: (err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' };
+        if (onErr) onErr(e); else toast('ระบบขัดข้อง', e.message, 'error');
+      });
+    runner[method].apply(runner, [currentUser].concat(args || []));
+  }
+
+  /* ---------- Modal ---------- */
+  function modal(title, body, foot) {
+    el('aceSchModalTitle').textContent = title;
+    el('aceSchModalBody').innerHTML = body;
+    el('aceSchModalFoot').innerHTML = foot || T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal"', 'ปิด');
+    var m = bootstrap.Modal.getOrCreateInstance(el('aceSchModal'));
+    m.show();
+    return m;
+  }
+  function closeModal() { var m = bootstrap.Modal.getInstance(el('aceSchModal')); if (m) m.hide(); }
+
+  /* ---------- Navigation (no change to existing tabs) ---------- */
+  function installNav() {
+    if (el('aceSchNavLink')) return;
+    var nav = el('navAdmin');
+    var view = el('view-ace-sched');
+    var login = el('view-login');
+    var host = login ? login.parentNode : el('main-content');
+    if (!nav || !view || !host) return;
+    host.appendChild(view);
+    var modalNode = el('aceSchModal');
+    if (modalNode && modalNode.parentNode !== document.body) document.body.appendChild(modalNode);
+    var title = el('aceNavTitle');
+    if (!title) {
+      title = document.createElement('div');
+      title.className = 'nav-section-title';
+      title.id = 'aceSchNavTitle';
+      title.textContent = 'ACE Operations Hub';
+      nav.insertBefore(title, nav.firstChild);
+    }
+    var link = document.createElement('a');
+    link.className = 'nav-link';
+    link.id = 'aceSchNavLink';
+    link.setAttribute('role', 'button');
+    link.setAttribute('tabindex', '0');
+    link.innerHTML = T('i', 'class="fa-solid fa-calendar-days"', '') + ' ' + T('span', '', 'ตารางคิว MC');
+    var after = el('aceNavLink') || title;
+    nav.insertBefore(link, after.nextSibling);
+    var open = function() {
+      document.querySelectorAll('.nav-link[data-tab], .mobile-nav-item').forEach(function(n) { n.classList.remove('active'); });
+      if (window.innerWidth <= 768) { $('#sidebar').removeClass('active'); $('#sidebarOverlay').removeClass('active'); $('body').removeClass('sidebar-open'); }
+      openPage();
+    };
+    link.addEventListener('click', open);
+    link.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    var originalShowView = window.showView;
+    window.showView = function() {
+      view.classList.add('d-none');
+      link.classList.remove('active');
+      return originalShowView.apply(this, arguments);
+    };
+  }
+  function removeNav() { ['aceSchNavLink', 'aceSchNavTitle'].forEach(function(id) { var n = el(id); if (n) n.parentNode.removeChild(n); }); }
+
+  function openPage() {
+    window.showView('view-login');
+    el('view-login').classList.add('d-none');
+    el('view-ace-sched').classList.remove('d-none');
+    el('aceSchNavLink').classList.add('active');
+    window.aceCurrentTab = 'ace-sched';
+    window.scrollTo({ top: 0 });
+    loadTab(st.tab);
+  }
+
+  function boot() {
+    if (!currentUser || currentUser.userType !== 'Admin') { removeNav(); return; }
+    rpc('aceSchedBootstrap', [], function(d) {
+      st.boot = d;
+      installNav();
+      setup();
+    }, function() { removeNav(); });
+  }
+
+  function teamOptions(withAll) {
+    return (withAll ? T('option', 'value="ALL"', 'ทุกทีม') : T('option', 'value=""', '— ไม่ระบุ —')) + st.boot.teams.map(function(t) { return T('option', 'value="' + esc(t) + '"', esc(t)); }).join('');
+  }
+  function roomOptions(withAll, selected) {
+    return (withAll ? T('option', 'value="ALL"', 'ทุกห้อง') : '') + st.boot.rooms.filter(function(r) { return withAll || r.status === 'ACTIVE' || r.roomId === selected; }).map(function(r) {
+      return T('option', 'value="' + esc(r.roomId) + '"' + (r.roomId === selected ? ' selected' : ''), esc(r.name + (r.team ? ' · ' + r.team : '') + (r.status !== 'ACTIVE' ? ' (ปิด)' : '')));
+    }).join('');
+  }
+
+  function setup() {
+    var today = st.boot.today;
+    if (!el('aceSchDate').value) el('aceSchDate').value = today;
+    el('aceSchTeam').innerHTML = teamOptions(true);
+    el('aceSchAutoTeam').innerHTML = teamOptions(true);
+    el('aceSchCfTeam').innerHTML = teamOptions(true);
+    el('aceSchRmTeam').innerHTML = teamOptions(false);
+    el('aceSchRoom').innerHTML = roomOptions(true);
+    if (!el('aceSchAutoFrom').value) { el('aceSchAutoFrom').value = today; el('aceSchAutoTo').value = addDays(today, 6); }
+    if (!el('aceSchCfMonth').value) el('aceSchCfMonth').value = today.slice(0, 7);
+    var show = function(id, ok) { var n = el(id); if (n) n.classList.toggle('d-none', !ok); };
+    ['aceSchAdd', 'aceSchCopy'].forEach(function(id) { show(id, can('sched.edit')); });
+    show('aceSchPublish', can('sched.publish'));
+    ['aceSchCfReady', 'aceSchCfSel'].forEach(function(id) { show(id, can('sched.confirm')); });
+    ['aceSchLock', 'aceSchReopen'].forEach(function(id) { show(id, can('sched.lock')); });
+    show('aceSchFlagPanel', can('hub.flags'));
+    document.querySelector('#aceSchTabs [data-sc-tab="settings"]').classList.toggle('d-none', !can('sched.settings'));
+  }
+
+  function loadTab(tab) {
+    st.tab = tab;
+    document.querySelectorAll('#aceSchTabs button').forEach(function(b) { b.classList.toggle('active', b.getAttribute('data-sc-tab') === tab); });
+    document.querySelectorAll('#view-ace-sched [data-sc-pane]').forEach(function(p) { p.classList.toggle('d-none', p.getAttribute('data-sc-pane') !== tab); });
+    if (tab === 'cal') loadCal();
+    else if (tab === 'confirm') loadConfirm();
+    else if (tab === 'rooms') renderRooms();
+    else if (tab === 'settings') loadSettings();
+  }
+
+  /* ---------- Calendar ---------- */
+  function range() {
+    var mode = el('aceSchMode').value;
+    var d = el('aceSchDate').value || st.boot.today;
+    if (mode === 'day') return { from: d, to: d };
+    if (mode === 'month') return { from: d.slice(0, 8) + '01', to: monthEnd(d) };
+    if (mode === 'custom') { var to = el('aceSchTo').value || addDays(d, 6); return { from: d, to: to < d ? d : to }; }
+    var start = addDays(d, -((dow(d) + 6) % 7));
+    return { from: start, to: addDays(start, 6) };
+  }
+
+  function loadCal() {
+    var r = range();
+    el('aceSchTo').classList.toggle('d-none', el('aceSchMode').value !== 'custom');
+    el('aceSchGrid').innerHTML = T('div', 'class="p-3 sc-note"', 'กำลังโหลด…');
+    rpc('aceGetSchedule', [r.from, r.to, el('aceSchTeam').value, el('aceSchRoom').value], function(d) { st.data = d; renderGrid(d); },
+      function(e) { el('aceSchGrid').innerHTML = T('div', 'class="sc-banner err m-3"', esc(e.message)); });
+  }
+
+  function chip(q) {
+    var people = q.assignments.map(function(a) { return esc(a.stgeName) + (a.type === 'SPARE' ? ' (สำรอง)' : a.type === 'REPLACEMENT' ? ' (แทน)' : ''); }).join(', ');
+    var warn = '';
+    if (q.open > 0) warn += T('div', 'class="w"', 'ขาด MC ' + q.open + ' คน');
+    if (q.warnings.length) warn += T('div', 'class="w"', esc(q.warnings[0].person + ': ' + q.warnings[0].message) + (q.warnings.length > 1 ? ' +' + (q.warnings.length - 1) : ''));
+    var drag = can('sched.edit') && !q.locked ? ' draggable="true"' : '';
+    return T('button', 'type="button" class="sc-chip s-' + esc(q.displayStatus) + '" data-q="' + esc(q.queueId) + '"' + drag + ' title="' + esc(DISP[q.displayStatus] || '') + '"',
+      T('div', 't', esc(hm(q.startAt) + '–' + hm(q.endAt)) + (q.endAt.slice(0, 10) > q.businessDate ? ' +1' : '') + ' ' + badge(q.displayStatus)) + T('div', 'class="p"', people || T('span', 'class="text-muted"', 'ยังไม่มี MC')) + warn);
+  }
+
+  function renderGrid(d) {
+    var dates = [];
+    for (var k = d.from; k <= d.to; k = addDays(k, 1)) dates.push(k);
+    var roomF = el('aceSchRoom').value, teamF = el('aceSchTeam').value;
+    var rooms = st.boot.rooms.filter(function(r) { return (roomF === 'ALL' || r.roomId === roomF) && (teamF === 'ALL' || !r.team || r.team.toLowerCase() === teamF.toLowerCase() || d.queues.some(function(q) { return q.roomId === r.roomId; })); });
+    d.queues.forEach(function(q) { if (!rooms.some(function(r) { return r.roomId === q.roomId; })) rooms.push({ roomId: q.roomId, name: q.roomName || q.roomId, team: q.team }); });
+    if (!rooms.length) { el('aceSchGrid').innerHTML = T('div', 'class="sc-banner info m-3"', 'ยังไม่มีห้อง ไปที่แท็บ "ห้อง" เพื่อเพิ่มห้องก่อน แล้วกด + เพิ่มคิว'); return; }
+    var head = T('th', '', 'ห้อง') + dates.map(function(k) { return T('th', k === st.boot.today ? 'class="today"' : '', DOW[dow(k)] + ' ' + k.slice(8) + '/' + k.slice(5, 7)); }).join('');
+    var body = rooms.map(function(r) {
+      return T('tr', '', T('td', 'class="room"', esc(r.name) + (r.team ? T('div', 'class="sc-note"', esc(r.team)) : '')) + dates.map(function(k) {
+        var qs = d.queues.filter(function(q) { return q.roomId === r.roomId && q.businessDate === k; });
+        return T('td', 'data-room="' + esc(r.roomId) + '" data-date="' + k + '"', qs.map(chip).join(''));
+      }).join(''));
+    }).join('');
+    el('aceSchGrid').innerHTML = T('table', 'class="sc-grid"', T('thead', '', T('tr', '', head)) + T('tbody', '', body));
+  }
+
+  function queueById(id) { return (st.data && st.data.queues || []).filter(function(q) { return q.queueId === id; })[0]; }
+
+  function mcOptions(selected) {
+    return T('option', 'value=""', '— เลือก MC —') + st.boot.mcs.map(function(m) { return T('option', 'value="' + esc(m.personId) + '"' + (m.personId === selected ? ' selected' : ''), esc(m.stgeName + (m.teams.length ? ' · ' + m.teams.join(', ') : ''))); }).join('');
+  }
+  function personRow(pid, type) {
+    var types = [['FIXED', 'MC ประจำ'], ['SPARE', 'MC สำรอง']];
+    if (type === 'REPLACEMENT') types.push(['REPLACEMENT', 'MC แทน']);
+    return T('div', 'class="sc-person"', T('select', 'class="form-select form-select-sm sc-pid" aria-label="MC"', mcOptions(pid)) +
+      T('select', 'class="form-select form-select-sm sc-ptype" aria-label="ประเภท"', types.map(function(t) { return T('option', 'value="' + t[0] + '"' + (t[0] === (type || 'FIXED') ? ' selected' : ''), t[1]); }).join('')) +
+      T('button', 'type="button" class="btn btn-sm btn-outline-secondary sc-prm" aria-label="นำออก"', '×'));
+  }
+
+  function openQueue(q, preset) {
+    var p = preset || {};
+    var isNew = !q;
+    var room = st.boot.rooms.filter(function(r) { return r.roomId === (q ? q.roomId : p.roomId); })[0] || st.boot.rooms.filter(function(r) { return r.status === 'ACTIVE'; })[0] || {};
+    var date = q ? q.businessDate : (p.date || el('aceSchDate').value || st.boot.today);
+    var start = q ? hm(q.startAt) : (room.defaultStart || '19:00');
+    var end = q ? hm(q.endAt) : (room.defaultEnd || '23:00');
+    var nextDay = q ? q.startAt.slice(0, 10) > q.businessDate : false;
+    var editable = isNew ? can('sched.edit') : (can('sched.edit') && !q.locked);
+    var people = q ? q.assignments.map(function(a) { return personRow(a.personId, a.type); }).join('') : personRow('', 'FIXED');
+    var hist = q && q.history.length ? T('div', 'class="mt-3"', T('div', 'class="fw-semibold mb-1"', 'ประวัติการเปลี่ยนคน') + q.history.map(function(h) {
+      return T('div', 'class="sc-hist"', esc(h.updatedAt + ' · ' + h.stgeName + ' · ' + (h.status === 'REPLACED' ? 'ถูกแทน' : 'นำออก') + (h.reason ? ' · ' + h.reason : '') + ' · ' + h.updatedBy));
+    }).join('')) : '';
+    var body = (q && q.locked ? T('div', 'class="sc-banner"', 'งวดนี้ปิดแล้ว แก้ไขไม่ได้ ต้องเปิดงวดก่อน') : '') +
+      T('div', 'class="sc-form"',
+        T('div', '', T('label', 'for="aceSqDate"', 'วันทำงาน (Business date)') + '\x3Cinput type="date" class="form-control form-control-sm" id="aceSqDate" value="' + esc(date) + '">') +
+        T('div', '', T('label', 'for="aceSqRoom"', 'ห้อง') + T('select', 'class="form-select form-select-sm" id="aceSqRoom"', roomOptions(false, room.roomId))) +
+        T('div', '', T('label', 'for="aceSqStart"', 'เริ่ม') + '\x3Cinput type="time" class="form-control form-control-sm" id="aceSqStart" value="' + esc(start) + '">') +
+        T('div', '', T('label', 'for="aceSqEnd"', 'สิ้นสุด (น้อยกว่าเวลาเริ่ม = ข้ามเที่ยงคืน)') + '\x3Cinput type="time" class="form-control form-control-sm" id="aceSqEnd" value="' + esc(end) + '">') +
+        T('div', '', T('label', 'for="aceSqNeeded"', 'จำนวน MC ที่ต้องการ') + '\x3Cinput type="number" min="1" max="10" class="form-control form-control-sm" id="aceSqNeeded" value="' + esc(q ? q.needed : (st.boot.settings.defaultNeeded || 1)) + '">') +
+        T('div', 'class="d-flex align-items-end"', T('label', 'class="form-check mb-1"', '\x3Cinput type="checkbox" class="form-check-input" id="aceSqNext"' + (nextDay ? ' checked' : '') + '> ' + T('span', 'class="form-check-label"', 'เริ่มหลังเที่ยงคืน (นับเป็นวันทำงานเดิม)')))) +
+      T('div', 'class="mt-3"', T('label', '', 'MC ในคิว') + T('div', 'id="aceSqPeople"', people) + (editable ? T('button', 'type="button" class="btn btn-sm btn-outline-dark mt-1" id="aceSqAddP"', '+ เพิ่ม MC') : '')) +
+      T('div', 'class="mt-2"', T('label', 'for="aceSqNote"', 'หมายเหตุ') + '\x3Cinput class="form-control form-control-sm" id="aceSqNote" maxlength="300" value="' + esc(q ? q.note : '') + '">') +
+      T('div', 'id="aceSqConf"', '') + hist;
+    var foot = '';
+    if (q && can('sched.edit') && !q.locked && q.assignments.length) foot += T('button', 'type="button" class="btn btn-sm btn-outline-dark me-auto" id="aceSqReplace"', 'เปลี่ยนตัว MC');
+    if (q && can('sched.publish') && !q.locked) foot += T('button', 'type="button" class="btn btn-sm btn-outline-dark" id="aceSqPub"', q.status === 'PUBLISHED' ? 'กลับเป็นฉบับร่าง' : 'เผยแพร่คิวนี้');
+    if (q && can('sched.edit') && !q.locked) foot += T('button', 'type="button" class="btn btn-sm btn-outline-danger" id="aceSqCancel"', 'ยกเลิกคิว');
+    foot += T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal"', 'ปิด');
+    if (editable) foot += T('button', 'type="button" class="btn btn-sm btn-dark" id="aceSqSave"', 'บันทึก');
+    modal(isNew ? 'เพิ่มคิว' : 'คิว ' + (q.roomName || '') + ' · ' + q.businessDate, body, foot);
+    if (!editable) el('aceSchModalBody').querySelectorAll('input, select, .sc-prm').forEach(function(n) { n.disabled = true; });
+    var root = el('aceSchModalBody');
+    root.addEventListener('change', function() { schedulePreview(q); });
+    root.addEventListener('click', function(e) {
+      if (e.target.classList.contains('sc-prm')) { e.target.parentNode.parentNode.removeChild(e.target.parentNode); schedulePreview(q); }
+    });
+    var addP = el('aceSqAddP');
+    if (addP) addP.addEventListener('click', function() { el('aceSqPeople').insertAdjacentHTML('beforeend', personRow('', 'FIXED')); });
+    var save = el('aceSqSave');
+    if (save) save.addEventListener('click', function() { saveQueue(q); });
+    var rep = el('aceSqReplace');
+    if (rep) rep.addEventListener('click', function() { openReplace(q); });
+    var pub = el('aceSqPub');
+    if (pub) pub.addEventListener('click', function() { setStatus([{ queueId: q.queueId, version: q.version }], q.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED'); });
+    var cancel = el('aceSqCancel');
+    if (cancel) cancel.addEventListener('click', function() { setStatus([{ queueId: q.queueId, version: q.version }], 'CANCELLED'); });
+    schedulePreview(q);
+  }
+
+  function formQueue(q) {
+    var people = [];
+    el('aceSqPeople').querySelectorAll('.sc-person').forEach(function(row) {
+      var pid = row.querySelector('.sc-pid').value;
+      if (pid) people.push({ personId: pid, type: row.querySelector('.sc-ptype').value });
+    });
+    return { queueId: q ? q.queueId : '', version: q ? q.version : 0, businessDate: el('aceSqDate').value, roomId: el('aceSqRoom').value, start: el('aceSqStart').value, end: el('aceSqEnd').value,
+      startNextDay: el('aceSqNext').checked, needed: Number(el('aceSqNeeded').value) || 1, note: el('aceSqNote').value, team: '', people: people, personIds: people.map(function(p) { return p.personId; }) };
+  }
+
+  function renderConflicts(res) {
+    var lines = [];
+    res.queueConflicts.forEach(function(c) { lines.push({ sev: c.severity, text: c.message }); });
+    res.people.forEach(function(p) { p.conflicts.forEach(function(c) { lines.push({ sev: c.severity, text: p.stgeName + ': ' + c.message }); }); });
+    var head = res.queue.startAt + ' → ' + res.queue.endAt;
+    if (!lines.length) return T('div', 'class="sc-conf ok"', 'ไม่พบคิวชน ' + esc(head));
+    var err = lines.filter(function(l) { return l.sev === 'ERROR'; });
+    return T('div', 'class="sc-conf ' + (err.length ? 'err' : 'warn') + '"', T('div', 'class="fw-semibold"', err.length ? 'บันทึกไม่ได้: พบคิวชนหรือผิดกฎ' : 'บันทึกได้ แต่มีข้อควรระวัง') +
+      lines.map(function(l) { return T('div', '', (l.sev === 'ERROR' ? '✕ ' : '! ') + esc(l.text)); }).join(''));
+  }
+
+  function schedulePreview(q) {
+    window.clearTimeout(st.previewTimer);
+    st.previewTimer = window.setTimeout(function() {
+      if (!el('aceSqDate')) return;
+      var f = formQueue(q);
+      if (!f.roomId || !f.businessDate || !f.start || !f.end) return;
+      rpc('acePreviewAssignment', [f], function(res) { if (el('aceSqConf')) el('aceSqConf').innerHTML = renderConflicts(res); }, function(e) { if (el('aceSqConf')) el('aceSqConf').innerHTML = T('div', 'class="sc-conf err"', esc(e.message)); });
+    }, 350);
+  }
+
+  function saveQueue(q) {
+    var f = formQueue(q);
+    var btn = el('aceSqSave'); btn.disabled = true;
+    rpc('aceSaveQueue', [f], function() { btn.disabled = false; closeModal(); loadCal(); },
+      function(e) { btn.disabled = false; el('aceSqConf').innerHTML = T('div', 'class="sc-conf err"', esc(e.message)); });
+  }
+
+  function setStatus(items, status) {
+    rpc('aceSetQueueStatus', [items, status], function(r) {
+      closeModal();
+      if (r.skipped.length) toast('บางรายการทำไม่ได้', r.skipped.map(function(s) { return s.reason; }).join(', '), 'warning');
+      loadCal();
+    });
+  }
+
+  function openReplace(q) {
+    var asg = q.assignments;
+    var body = T('div', 'class="sc-form"',
+      T('div', '', T('label', 'for="aceRpOld"', 'MC ที่จะถูกแทน') + T('select', 'class="form-select form-select-sm" id="aceRpOld"', asg.map(function(a) { return T('option', 'value="' + esc(a.assignmentId) + '"', esc(a.stgeName)); }).join(''))) +
+      T('div', '', T('label', 'for="aceRpReason"', 'เหตุผล (บังคับ)') + '\x3Cinput class="form-control form-control-sm" id="aceRpReason" maxlength="300">')) +
+      T('div', 'class="mt-3 fw-semibold"', 'เลือก MC ที่มาแทน') + T('div', 'id="aceRpList"', T('div', 'class="sc-note"', 'กำลังหาคนที่ว่าง…'));
+    modal('เปลี่ยนตัว MC · ' + q.roomName + ' ' + q.businessDate + ' ' + hm(q.startAt) + '–' + hm(q.endAt), body);
+    rpc('aceGetReplacementOptions', [q.queueId], function(d) {
+      el('aceRpList').innerHTML = table(['MC', 'ทีม', 'คิววันนั้น', 'สถานะ', ''], d.options.filter(function(o) { return !asg.some(function(a) { return a.personId === o.personId; }); }).slice(0, 40).map(function(o) {
+        var why = o.conflicts.map(function(c) { return c.message; }).join(' · ');
+        return [esc(o.stgeName), esc(o.teams.join(', ')) + (o.teamMatch ? '' : T('div', 'class="sc-note"', 'ข้ามทีม')), Math.round(o.minutesThatDay / 6) / 10 + ' ชม.',
+          o.available ? T('span', 'class="sc-badge b-CONFIRMED"', 'ว่าง') + (why ? T('div', 'class="sc-note"', esc(why)) : '') : T('span', 'class="sc-badge b-REVIEW"', 'ไม่ว่าง') + T('div', 'class="sc-note"', esc(why || 'ข้ามทีมไม่ได้')),
+          o.available ? T('button', 'type="button" class="btn btn-sm btn-dark" data-rp="' + esc(o.personId) + '"', 'ให้คนนี้แทน') : ''];
+      }));
+      el('aceRpList').addEventListener('click', function(e) {
+        var pid = e.target.getAttribute && e.target.getAttribute('data-rp');
+        if (!pid) return;
+        var reason = el('aceRpReason').value.trim();
+        if (!reason) { el('aceRpReason').focus(); el('aceRpReason').classList.add('is-invalid'); return; }
+        e.target.disabled = true;
+        rpc('aceReplaceAssignment', [el('aceRpOld').value, pid, reason], function() { closeModal(); loadCal(); }, function(err) { e.target.disabled = false; toast('เปลี่ยนตัวไม่ได้', err.message, 'error'); });
+      });
+    });
+  }
+
+  /* ---------- Drag & drop: move a queue to another day / room ---------- */
+  function bindDrag() {
+    var grid = el('aceSchGrid');
+    grid.addEventListener('dragstart', function(e) { var c = e.target.closest && e.target.closest('.sc-chip'); if (!c) return; st.drag = c.getAttribute('data-q'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', st.drag); } catch (x) {} });
+    grid.addEventListener('dragover', function(e) { var td = e.target.closest && e.target.closest('td[data-date]'); if (!td || !st.drag) return; e.preventDefault(); td.classList.add('drop-on'); });
+    grid.addEventListener('dragleave', function(e) { var td = e.target.closest && e.target.closest('td[data-date]'); if (td) td.classList.remove('drop-on'); });
+    grid.addEventListener('drop', function(e) {
+      var td = e.target.closest && e.target.closest('td[data-date]');
+      if (!td || !st.drag) return;
+      e.preventDefault(); td.classList.remove('drop-on');
+      var q = queueById(st.drag); st.drag = null;
+      if (!q) return;
+      var date = td.getAttribute('data-date'), roomId = td.getAttribute('data-room');
+      if (date === q.businessDate && roomId === q.roomId) return;
+      var f = { queueId: q.queueId, version: q.version, businessDate: date, roomId: roomId, start: hm(q.startAt), end: hm(q.endAt), startNextDay: q.startAt.slice(0, 10) > q.businessDate,
+        needed: q.needed, note: q.note, team: '', keepStatus: true, people: q.assignments.map(function(a) { return { personId: a.personId, type: a.type }; }), personIds: q.assignments.map(function(a) { return a.personId; }) };
+      var room = st.boot.rooms.filter(function(r) { return r.roomId === roomId; })[0] || {};
+      modal('ย้ายคิว', T('div', '', esc((q.roomName || '') + ' ' + q.businessDate + ' ' + hm(q.startAt) + '–' + hm(q.endAt)) + ' → ' + T('b', '', esc((room.name || roomId) + ' ' + date))) + T('div', 'id="aceMvConf"', T('div', 'class="sc-note mt-2"', 'กำลังตรวจคิวชน…')),
+        T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal"', 'ยกเลิก') + T('button', 'type="button" class="btn btn-sm btn-dark" id="aceMvSave" disabled', 'ย้ายคิว'));
+      rpc('acePreviewAssignment', [f], function(res) {
+        el('aceMvConf').innerHTML = renderConflicts(res);
+        el('aceMvSave').disabled = !res.ok;
+      }, function(err) { el('aceMvConf').innerHTML = T('div', 'class="sc-conf err"', esc(err.message)); });
+      el('aceMvSave').addEventListener('click', function() {
+        el('aceMvSave').disabled = true;
+        rpc('aceSaveQueue', [f], function() { closeModal(); loadCal(); }, function(err) { el('aceMvConf').innerHTML = T('div', 'class="sc-conf err"', esc(err.message)); });
+      });
+    });
+    grid.addEventListener('click', function(e) {
+      var c = e.target.closest && e.target.closest('.sc-chip');
+      if (c) { openQueue(queueById(c.getAttribute('data-q'))); return; }
+      var td = e.target.closest && e.target.closest('td[data-date]');
+      if (td && can('sched.edit') && e.target === td) openQueue(null, { date: td.getAttribute('data-date'), roomId: td.getAttribute('data-room') });
+    });
+  }
+
+  function publishRange() {
+    var r = range();
+    rpc('acePublishRange', [r.from, r.to, el('aceSchTeam').value], function(res) {
+      var msg = 'เผยแพร่ ' + res.published + ' คิว';
+      if (res.blocked.length) msg += ' · ยังเผยแพร่ไม่ได้ ' + res.blocked.length + ' คิว: ' + res.blocked.slice(0, 5).map(function(b) { return b.date + ' ' + b.room + ' (' + b.reasons[0] + ')'; }).join(', ');
+      toast('เผยแพร่ตาราง', msg, res.blocked.length ? 'warning' : 'success');
+      loadCal();
+    });
+  }
+
+  function openCopy() {
+    var r = range();
+    var body = T('div', 'class="sc-form"',
+      T('div', '', T('label', 'for="aceCpFrom"', 'คัดลอกจาก') + '\x3Cinput type="date" class="form-control form-control-sm" id="aceCpFrom" value="' + r.from + '">') +
+      T('div', '', T('label', 'for="aceCpTo"', 'ถึง') + '\x3Cinput type="date" class="form-control form-control-sm" id="aceCpTo" value="' + r.to + '">') +
+      T('div', '', T('label', 'for="aceCpStart"', 'วางที่วันเริ่ม') + '\x3Cinput type="date" class="form-control form-control-sm" id="aceCpStart" value="' + addDays(r.from, 7) + '">') +
+      T('div', '', T('label', 'for="aceCpRepeat"', 'ทำซ้ำ (สัปดาห์)') + '\x3Cinput type="number" min="1" max="12" class="form-control form-control-sm" id="aceCpRepeat" value="1">') +
+      T('div', 'class="d-flex align-items-end"', T('label', 'class="form-check mb-1"', '\x3Cinput type="checkbox" class="form-check-input" id="aceCpPeople" checked> ' + T('span', 'class="form-check-label"', 'คัดลอกรายชื่อ MC ด้วย')))) +
+      T('div', 'class="sc-note mt-2"', 'คิวที่คัดลอกเป็นฉบับร่าง ถ้าชนกับคิวเดิม คนลา หรือห้องเต็ม ระบบจะข้ามและแจ้งให้ทราบ');
+    modal('คัดลอก / ทำซ้ำตาราง', body, T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal"', 'ยกเลิก') + T('button', 'type="button" class="btn btn-sm btn-dark" id="aceCpGo"', 'คัดลอก'));
+    el('aceCpGo').addEventListener('click', function() {
+      el('aceCpGo').disabled = true;
+      rpc('aceCopySchedule', [{ from: el('aceCpFrom').value, to: el('aceCpTo').value, toStart: el('aceCpStart').value, repeat: Number(el('aceCpRepeat').value) || 1, withPeople: el('aceCpPeople').checked, team: el('aceSchTeam').value }], function(res) {
+        closeModal();
+        toast('คัดลอกแล้ว', 'สร้าง ' + res.queues + ' คิว · MC ' + res.people + ' รายการ' + (res.skipped.length ? ' · ข้าม ' + res.skipped.length + ' รายการ (' + res.skipped.slice(0, 3).map(function(s) { return s.date + ' ' + (s.person || s.room) + ': ' + s.reason; }).join(', ') + ')' : ''), res.skipped.length ? 'warning' : 'success');
+        loadCal();
+      }, function(e) { el('aceCpGo').disabled = false; toast('คัดลอกไม่ได้', e.message, 'error'); });
+    });
+  }
+
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function exportCsv() {
+    if (!st.data) return;
+    var rows = [['วันที่', 'ห้อง', 'ทีม', 'เริ่ม', 'สิ้นสุด', 'MC', 'ประเภท', 'สถานะ']];
+    st.data.queues.forEach(function(q) {
+      if (!q.assignments.length) rows.push([q.businessDate, q.roomName, q.team, q.startAt, q.endAt, '', '', DISP[q.displayStatus] || q.displayStatus]);
+      q.assignments.forEach(function(a) { rows.push([q.businessDate, q.roomName, q.team, q.startAt, q.endAt, a.stgeName, (st.boot.types[a.type] || a.type), DISP[q.displayStatus] || q.displayStatus]); });
+    });
+    var csv = '\ufeff' + rows.map(function(r) { return r.map(csvCell).join(','); }).join('\r\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ace-schedule-' + st.data.from + '_' + st.data.to + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+
+  /* ---------- Suggestion ---------- */
+  function runAuto() {
+    var btn = el('aceSchAutoRun'); btn.disabled = true;
+    el('aceSchAutoOut').innerHTML = T('div', 'class="sc-note"', 'กำลังคำนวณ…');
+    rpc('aceSuggestSchedule', [el('aceSchAutoFrom').value, el('aceSchAutoTo').value, el('aceSchAutoTeam').value], function(d) {
+      btn.disabled = false; st.proposal = d;
+      var html = T('div', 'class="sc-cards"', T('div', 'class="sc-card"', T('div', 'class="k"', 'ที่นั่ง MC ที่ว่าง') + T('div', 'class="v"', d.openSeats)) +
+        T('div', 'class="sc-card"', T('div', 'class="k"', 'เสนอได้') + T('div', 'class="v"', d.assignments.length)) + T('div', 'class="sc-card"', T('div', 'class="k"', 'จัดไม่ได้') + T('div', 'class="v"', d.unassigned.length)));
+      html += T('div', 'class="sc-panel"', T('h3', '', 'ข้อเสนอ (ติ๊กออกรายการที่ไม่ต้องการ)') + T('div', 'class="sc-scroll"', table(['', 'วันที่', 'ห้อง', 'เวลา', 'MC', 'เหตุผล'], d.assignments.map(function(a) {
+        return ['\x3Cinput type="checkbox" class="form-check-input sc-acc" checked value="' + esc(a.queueId + '|' + a.personId) + '" aria-label="ใช้ข้อเสนอนี้">', esc(a.date), esc(a.room), esc(a.start + '–' + a.end), T('b', '', esc(a.stgeName)), T('div', 'class="sc-note"', a.reasons.map(esc).join(T('br', '', '').replace('\x3C/br>', '')))];
+      }))) + (d.assignments.length ? T('div', 'class="mt-3"', T('button', 'type="button" class="btn btn-sm btn-dark" id="aceSchAutoApply"', 'ใช้ข้อเสนอที่เลือก (บันทึกเป็นคิวฉบับร่าง/คิวเดิม)')) : ''));
+      if (d.unassigned.length) html += T('div', 'class="sc-panel"', T('h3', '', 'จัดไม่ได้ (Unassigned)') + table(['วันที่', 'ห้อง', 'เวลา', 'ที่นั่ง', 'สาเหตุ'], d.unassigned.map(function(u) { return [esc(u.date), esc(u.room), esc(u.start + '–' + u.end), u.seat, esc(u.reasons.join(' · '))]; })));
+      if (!d.openSeats) html = T('div', 'class="sc-banner info"', 'ทุกคิวในช่วงนี้มี MC ครบแล้ว หรือยังไม่มีคิว (สร้างคิวในแท็บตารางคิวก่อน)');
+      el('aceSchAutoOut').innerHTML = html;
+      var apply = el('aceSchAutoApply');
+      if (apply) apply.addEventListener('click', function() {
+        var keys = []; document.querySelectorAll('#aceSchAutoOut .sc-acc').forEach(function(c) { if (c.checked) keys.push(c.value); });
+        apply.disabled = true;
+        rpc('aceApplySuggestion', [st.proposal.proposalId, keys], function(r) {
+          toast('บันทึกแล้ว', 'จัด MC ' + r.applied + ' รายการ' + (r.skipped.length ? ' · ข้าม ' + r.skipped.length + ' (' + r.skipped.slice(0, 3).map(function(s) { return s.person + ': ' + s.reason; }).join(', ') + ')' : ''), r.skipped.length ? 'warning' : 'success');
+          el('aceSchAutoOut').innerHTML = '';
+        }, function(e) { apply.disabled = false; toast('บันทึกไม่ได้', e.message, 'error'); });
+      });
+    }, function(e) { btn.disabled = false; el('aceSchAutoOut').innerHTML = T('div', 'class="sc-banner err"', esc(e.message)); });
+  }
+
+  /* ---------- Confirmation & period lock ---------- */
+  function loadConfirm() {
+    el('aceSchCfOut').innerHTML = T('div', 'class="sc-note"', 'กำลังโหลด…');
+    rpc('aceGetQueueConfirmations', [el('aceSchCfMonth').value, el('aceSchCfTeam').value], function(d) { st.cf = d; renderConfirm(d); },
+      function(e) { el('aceSchCfOut').innerHTML = T('div', 'class="sc-banner err"', esc(e.message)); });
+  }
+
+  function renderConfirm(d) {
+    var c = d.counts;
+    var html = '';
+    if (d.locked) html += T('div', 'class="sc-banner info"', 'งวดนี้ปิดแล้ว การแก้ไขหลังปิดงวดต้องเปิดงวดก่อน (Super Admin พร้อมเหตุผล)');
+    if (d.drafts) html += T('div', 'class="sc-banner"', 'ยังมีคิวฉบับร่าง ' + d.drafts + ' คิวในเดือนนี้ ต้องเผยแพร่หรือยกเลิกก่อนปิดงวด');
+    html += T('div', 'class="sc-cards"', [['READY', 'พร้อมยืนยัน'], ['NEEDS_REASON', 'ข้อมูลไม่ครบ'], ['CONFIRMED', 'ยืนยันแล้ว'], ['EXCEPTION_OK', 'ยืนยันแบบมีข้อยกเว้น'], ['FUTURE', 'ยังไม่ถึงวัน']].map(function(k) {
+      return T('div', 'class="sc-card"', T('div', 'class="k"', k[1]) + T('div', 'class="v"', c[k[0]] || 0));
+    }).join(''));
+    html += T('div', 'class="sc-note mb-2"', 'เงื่อนไข: ' + (d.settings.requireScan ? 'ต้องมีสแกนนิ้ว' : 'ไม่บังคับสแกน') + ' · ' + (d.settings.requireKpi ? 'ต้องมียอด KPI' : 'ไม่บังคับ KPI') + ' · สแกนล่าสุดที่นำเข้า ' + esc(d.lastScanDate || '—') + ' · รายการที่ข้อมูลไม่ครบต้องใส่เหตุผลก่อนยืนยัน');
+    var editable = can('sched.confirm') && !d.locked;
+    html += T('div', 'class="sc-panel p-0"', T('div', 'class="sc-scroll"', table(['', 'วันที่', 'เวลา', 'ห้อง', 'MC', 'สแกน', 'KPI', 'สถานะ', 'เหตุผล / หลักฐาน', ''], d.rows.map(function(r) {
+      var pick = editable && (r.state === 'READY' || r.state === 'NEEDS_REASON') ? '\x3Cinput type="checkbox" class="form-check-input sc-cfp" value="' + esc(r.assignmentId) + '" aria-label="เลือก">' : '';
+      var reason = r.confirmed ? esc(r.confirmed.reason || '') + (r.confirmed.by ? T('div', 'class="sc-note"', esc(r.confirmed.by + ' · ' + r.confirmed.at)) : '')
+        : (editable && r.state === 'NEEDS_REASON' ? '\x3Cinput class="form-control form-control-sm sc-cfr" data-a="' + esc(r.assignmentId) + '" placeholder="เหตุผล (บังคับ)" maxlength="300">\x3Cinput class="form-control form-control-sm mt-1 sc-cfe" data-a="' + esc(r.assignmentId) + '" placeholder="ลิงก์/เลขที่หลักฐาน (ถ้ามี)" maxlength="300">' : '');
+      var act = editable && r.confirmed ? T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-undo="' + esc(r.assignmentId) + '"', 'ยกเลิกยืนยัน') : '';
+      return [pick, esc(r.businessDate), esc(hm(r.startAt) + '–' + hm(r.endAt)), esc(r.roomName), esc(r.stgeName), esc(EV[r.scanState] || r.scanState), esc(EV[r.kpiState] || r.kpiState), badge(r.state, CST), reason, act];
+    }))));
+    if (d.locks.length) html += T('div', 'class="sc-panel"', T('h3', '', 'ประวัติการปิด/เปิดงวด') + table(['ทีม', 'สถานะ', 'ปิดเมื่อ', 'โดย', 'เปิดเมื่อ', 'โดย', 'เหตุผล'], d.locks.map(function(l) { return [esc(l.team), esc(l.status === 'LOCKED' ? 'ปิดอยู่' : 'เปิดแล้ว'), esc(l.lockedAt), esc(l.lockedBy), esc(l.reopenedAt), esc(l.reopenedBy), esc(l.reason)]; })));
+    el('aceSchCfOut').innerHTML = html;
+  }
+
+  function confirmItems(onlyReady) {
+    if (!st.cf) return;
+    var items = [];
+    var reasonOf = function(id, cls) { var n = document.querySelector('#aceSchCfOut .' + cls + '[data-a="' + id + '"]'); return n ? n.value.trim() : ''; };
+    if (onlyReady) st.cf.rows.forEach(function(r) { if (r.state === 'READY') items.push({ assignmentId: r.assignmentId }); });
+    else document.querySelectorAll('#aceSchCfOut .sc-cfp').forEach(function(c) { if (c.checked) items.push({ assignmentId: c.value, reason: reasonOf(c.value, 'sc-cfr'), evidenceRef: reasonOf(c.value, 'sc-cfe') }); });
+    if (!items.length) { toast('ไม่มีรายการ', onlyReady ? 'ไม่มีรายการที่ข้อมูลครบรอยืนยัน' : 'เลือกรายการก่อน', 'warning'); return; }
+    rpc('aceConfirmQueues', [items], function(r) {
+      toast('ยืนยันแล้ว', 'ยืนยัน ' + r.confirmed + ' รายการ' + (r.skipped.length ? ' · ข้าม ' + r.skipped.length + ' (' + r.skipped.slice(0, 3).map(function(s) { return (s.person || '') + ' ' + s.reason; }).join(', ') + ')' : ''), r.skipped.length ? 'warning' : 'success');
+      loadConfirm();
+    });
+  }
+
+  function askReason(title, label, onOk) {
+    modal(title, T('label', 'for="aceAskR"', esc(label)) + '\x3Cinput class="form-control form-control-sm" id="aceAskR" maxlength="300">',
+      T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal"', 'ยกเลิก') + T('button', 'type="button" class="btn btn-sm btn-dark" id="aceAskOk"', 'ตกลง'));
+    el('aceAskOk').addEventListener('click', function() { var v = el('aceAskR').value.trim(); if (!v) { el('aceAskR').classList.add('is-invalid'); el('aceAskR').focus(); return; } closeModal(); onOk(v); });
+  }
+
+  /* ---------- Rooms ---------- */
+  function renderRooms() {
+    el('aceSchRooms').innerHTML = table(['ห้อง', 'ทีม', 'ความจุ', 'เวลาปกติ', 'สถานะ', 'หมายเหตุ', ''], st.boot.rooms.map(function(r) {
+      return [esc(r.name), esc(r.team), r.capacity, esc((r.defaultStart || '') + (r.defaultEnd ? '–' + r.defaultEnd : '')), esc(r.status === 'ACTIVE' ? 'เปิดใช้' : 'ปิด'), esc(r.note),
+        can('sched.edit') ? T('button', 'type="button" class="btn btn-sm btn-outline-dark" data-room-edit="' + esc(r.roomId) + '"', 'แก้ไข') : ''];
+    }));
+    el('aceSchRmSave').classList.toggle('d-none', !can('sched.edit'));
+  }
+  function editRoom(id) {
+    var r = st.boot.rooms.filter(function(x) { return x.roomId === id; })[0];
+    st.editRoom = r || null;
+    el('aceSchRoomFormTitle').textContent = r ? 'แก้ไขห้อง ' + r.name : 'เพิ่มห้อง';
+    el('aceSchRmName').value = r ? r.name : ''; el('aceSchRmTeam').value = r ? r.team : ''; el('aceSchRmCap').value = r ? r.capacity : 1;
+    el('aceSchRmStart').value = r ? r.defaultStart : ''; el('aceSchRmEnd').value = r ? r.defaultEnd : ''; el('aceSchRmStatus').value = r ? r.status : 'ACTIVE'; el('aceSchRmNote').value = r ? r.note : '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function saveRoom() {
+    var r = st.editRoom;
+    var payload = { roomId: r ? r.roomId : '', version: r ? r.version : 0, name: el('aceSchRmName').value, team: el('aceSchRmTeam').value, capacity: Number(el('aceSchRmCap').value),
+      defaultStart: el('aceSchRmStart').value, defaultEnd: el('aceSchRmEnd').value, status: el('aceSchRmStatus').value, note: el('aceSchRmNote').value };
+    var btn = el('aceSchRmSave'); btn.disabled = true;
+    rpc('aceSaveRoom', [payload], function() {
+      btn.disabled = false; editRoom('');
+      rpc('aceSchedBootstrap', [], function(d) { st.boot = d; setup(); renderRooms(); });
+      toast('บันทึกแล้ว', 'บันทึกห้องเรียบร้อย', 'success');
+    }, function(e) { btn.disabled = false; toast('บันทึกไม่ได้', e.message, 'error'); });
+  }
+
+  /* ---------- Settings ---------- */
+  function loadSettings() {
+    rpc('aceGetSchedSettings', [], function(d) {
+      var s = d.settings;
+      var num = function(id, label, v, attrs) { return T('div', '', T('label', 'for="' + id + '"', esc(label)) + '\x3Cinput type="number" class="form-control form-control-sm" id="' + id + '" value="' + esc(v) + '" ' + attrs + '>'); };
+      var chk = function(id, label, v) { return T('div', 'class="d-flex align-items-end"', T('label', 'class="form-check mb-1"', '\x3Cinput type="checkbox" class="form-check-input" id="' + id + '"' + (v ? ' checked' : '') + '> ' + T('span', 'class="form-check-label"', esc(label)))); };
+      el('aceSchSetForm').innerHTML = num('aceSsBreak', 'เวลาพักขั้นต่ำระหว่างคิว (นาที, 0 = ต่อกันได้)', s.minBreakMinutes, 'min="0" max="240"') +
+        num('aceSsMax', 'ชั่วโมงสูงสุดต่อวันสำหรับการเสนอ (นาที, 0 = ไม่จำกัด)', s.maxMinutesPerDay, 'min="0" max="1440"') +
+        num('aceSsNeeded', 'จำนวน MC ต่อคิวเริ่มต้น', s.defaultNeeded, 'min="1" max="10"') +
+        chk('aceSsCross', 'ให้เสนอ MC ข้ามทีมได้ (ให้คะแนนต่ำกว่า)', s.allowCrossTeam) + chk('aceSsScan', 'การยืนยันคิวต้องมีสแกนนิ้ววันนั้น', s.requireScan) + chk('aceSsKpi', 'การยืนยันคิวต้องมียอด KPI ของ MC วันนั้น', s.requireKpi);
+      var f = d.flags.sched;
+      el('aceSchFlagMode').value = f === true ? 'all' : (Array.isArray(f) && f.length ? 'pilot' : 'off');
+      el('aceSchFlagUsers').value = Array.isArray(f) ? f.join(', ') : '';
+    });
+  }
+  function saveSettings() {
+    var payload = { minBreakMinutes: Number(el('aceSsBreak').value), maxMinutesPerDay: Number(el('aceSsMax').value), defaultNeeded: Number(el('aceSsNeeded').value),
+      allowCrossTeam: el('aceSsCross').checked, requireScan: el('aceSsScan').checked, requireKpi: el('aceSsKpi').checked };
+    rpc('aceSaveSchedSettings', [payload], function(d) { st.boot.settings = d.settings; toast('บันทึกแล้ว', 'กฎใหม่ใช้ทันที', 'success'); });
+  }
+  function saveFlag() {
+    var mode = el('aceSchFlagMode').value;
+    var value = mode === 'all' ? true : (mode === 'pilot' ? el('aceSchFlagUsers').value.split(',').map(function(x) { return x.trim(); }).filter(Boolean) : false);
+    rpc('aceSetHubFlag', [value, 'sched'], function() { toast('บันทึกแล้ว', mode === 'off' ? 'ปิดหน้าตารางคิวแล้ว รีเฟรชหน้าเว็บ' : 'บันทึกการเปิดใช้งานแล้ว', 'success'); });
+  }
+
+  /* ---------- Bind ---------- */
+  function bind() {
+    el('aceSchTabs').addEventListener('click', function(e) { var b = e.target.closest('button[data-sc-tab]'); if (b) loadTab(b.getAttribute('data-sc-tab')); });
+    ['aceSchMode', 'aceSchDate', 'aceSchTo', 'aceSchTeam', 'aceSchRoom'].forEach(function(id) { el(id).addEventListener('change', loadCal); });
+    var step = function(n) {
+      var mode = el('aceSchMode').value, d = el('aceSchDate').value || st.boot.today;
+      if (mode === 'day') d = addDays(d, n);
+      else if (mode === 'month') { var p = d.split('-'); d = new Date(Date.UTC(+p[0], +p[1] - 1 + n, 1)).toISOString().slice(0, 10); }
+      else d = addDays(d, 7 * n);
+      el('aceSchDate').value = d; loadCal();
+    };
+    el('aceSchPrev').addEventListener('click', function() { step(-1); });
+    el('aceSchNext').addEventListener('click', function() { step(1); });
+    el('aceSchAdd').addEventListener('click', function() { if (!st.boot.rooms.length) { toast('ยังไม่มีห้อง', 'เพิ่มห้องในแท็บ "ห้อง" ก่อน', 'warning'); return; } openQueue(null); });
+    el('aceSchPublish').addEventListener('click', publishRange);
+    el('aceSchCopy').addEventListener('click', openCopy);
+    el('aceSchExport').addEventListener('click', exportCsv);
+    el('aceSchAutoRun').addEventListener('click', runAuto);
+    el('aceSchCfLoad').addEventListener('click', loadConfirm);
+    el('aceSchCfMonth').addEventListener('change', loadConfirm);
+    el('aceSchCfTeam').addEventListener('change', loadConfirm);
+    el('aceSchCfReady').addEventListener('click', function() { confirmItems(true); });
+    el('aceSchCfSel').addEventListener('click', function() { confirmItems(false); });
+    el('aceSchCfOut').addEventListener('click', function(e) {
+      var id = e.target.getAttribute && e.target.getAttribute('data-undo');
+      if (!id) return;
+      askReason('ยกเลิกการยืนยัน', 'เหตุผล (บังคับ)', function(reason) { rpc('aceUndoConfirmation', [id, reason], function() { loadConfirm(); }); });
+    });
+    el('aceSchLock').addEventListener('click', function() {
+      rpc('aceLockPeriod', [el('aceSchCfMonth').value, el('aceSchCfTeam').value], function(r) { toast('ปิดงวดแล้ว', 'ยืนยันแล้ว ' + r.confirmed + ' รายการ', 'success'); loadConfirm(); },
+        function(e) { toast('ปิดงวดไม่ได้', e.message, 'warning'); });
+    });
+    el('aceSchReopen').addEventListener('click', function() {
+      askReason('เปิดงวด ' + el('aceSchCfMonth').value, 'เหตุผลที่เปิดงวด (บังคับ)', function(reason) {
+        rpc('aceReopenPeriod', [el('aceSchCfMonth').value, el('aceSchCfTeam').value, reason], function() { toast('เปิดงวดแล้ว', 'แก้ไขได้อีกครั้ง', 'success'); loadConfirm(); });
+      });
+    });
+    el('aceSchRooms').addEventListener('click', function(e) { var id = e.target.getAttribute && e.target.getAttribute('data-room-edit'); if (id) editRoom(id); });
+    el('aceSchRmSave').addEventListener('click', saveRoom);
+    el('aceSchRmReset').addEventListener('click', function() { editRoom(''); });
+    el('aceSchSetSave').addEventListener('click', saveSettings);
+    el('aceSchFlagSave').addEventListener('click', saveFlag);
+    bindDrag();
+  }
+
+  function start() {
+    bind();
+    var original = window.setupUserProfileUI;
+    if (typeof original === 'function') {
+      window.setupUserProfileUI = function() {
+        var out = original.apply(this, arguments);
+        try { window.setTimeout(boot, 600); } catch (e) {}
+        return out;
+      };
+    }
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.sessionToken) window.setTimeout(boot, 1000);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>

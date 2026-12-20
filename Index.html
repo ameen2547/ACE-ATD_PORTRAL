@@ -8619,7 +8619,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.9.1';
+    const CLIENT_APP_VERSION = '1.10.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -9126,6 +9126,43 @@ function handleSavePositions() {
           });
         }
       });
+    })();
+  </script>
+  <!-- Security watermark: faint name + time over every page while signed in (does not block clicks). -->
+  <style>
+    #aceWatermark { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; background-repeat: repeat; opacity: 1; display: none; }
+    @media print { #aceWatermark { display: block !important; } }
+  </style>
+  <div id="aceWatermark" aria-hidden="true"></div>
+  <script>
+    (function aceWatermarkModule() {
+      var node = document.getElementById('aceWatermark');
+      var lastKey = '';
+      function pad(n) { return ('0' + n).slice(-2); }
+      function stamp() {
+        var d = new Date();
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+      }
+      function xml(t) { return String(t).replace(/[&\x3C>"']/g, function(c) { return { '&': '&amp;', '\x3C': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]; }); }
+      function render() {
+        var u = (typeof currentUser !== 'undefined' && currentUser && currentUser.sessionToken) ? currentUser : null;
+        if (!u) { node.style.display = 'none'; lastKey = ''; return; }
+        var who = String(u.name || u.stgeName || u.username || '').slice(0, 40);
+        var id = String(u.employeeId || u.username || '').slice(0, 30);
+        var line1 = 'ACE WORK ATTENDANCE';
+        var line2 = who + (id && id !== who ? ' (' + id + ')' : '') + ' · ' + stamp();
+        var key = line1 + line2;
+        node.style.display = 'block';
+        if (key === lastKey) return;
+        lastKey = key;
+        var svg = '\x3Csvg xmlns="http:\/\/www.w3.org\/2000\/svg" width="360" height="220">' +
+          '\x3Cg transform="rotate(-24 180 110)" fill="#1b1b1a" fill-opacity="0.07" font-family="IBM Plex Sans Thai, Sarabun, sans-serif" text-anchor="middle">' +
+          '\x3Ctext x="180" y="104" font-size="15" font-weight="600">' + xml(line1) + '\x3C/text>' +
+          '\x3Ctext x="180" y="126" font-size="12">' + xml(line2) + '\x3C/text>\x3C/g>\x3C/svg>';
+        node.style.backgroundImage = 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")';
+      }
+      render();
+      window.setInterval(render, 2000);
     })();
   </script>
   <!-- ACE Operations Hub module: prints nothing unless its feature flag is on (see AceHub.gs). -->
