@@ -1,0 +1,176 @@
+/* Integration tests: Phase 4 payroll preparation on real Code.gs + AceHub/AceSchedule/AceWork/AcePay with the in-memory mock.
+   Run: node tests/ace-pay.integration.js */
+const { makeEnv, adminSession, employeeSession } = require('./gas-mock');
+const { seed } = require('./ace-hub.seed');
+const REPO = process.argv[2] || require('path').resolve(__dirname, '..');
+let pass = 0, fail = 0;
+const out = [];
+function check(id, name, cond, detail) { (cond ? pass++ : fail++); out.push((cond ? 'PASS' : 'FAIL') + '  ' + id + '  ' + name + (detail ? '  [' + detail + ']' : '')); }
+const err = r => (r && r.ok ? 'ok' : (r && r.error ? r.error.code + ' ' + r.error.message : 'no result'));
+
+const env = makeEnv({ repo: REPO });
+const s = env.ctx;
+seed(env);
+env.db.getSheetByName('Admin_Users').data.push(['staff', 'x', 'Staff One', 'Admin', '', ''], ['boss', 'x', 'Boss Two', 'Super Admin', '', '']);
+const sa = adminSession(env, 'admin', 'Super Admin');
+const boss = adminSession(env, 'boss', 'Super Admin');
+const staff = adminSession(env, 'staff', 'Admin');
+const mint = employeeSession(env, 'Mint', 'T-ACE', 'EMP0001');
+const bow = employeeSession(env, 'Bow', 'T-ACE', 'EMP0002');
+let r;
+
+r = s.acePayBootstrap(sa);
+check('FLAG', 'Flag off → FEATURE_DISABLED', !r.ok && r.error.code === 'FEATURE_DISABLED');
+check('FLAG', 'Flag off → no page include', s.acePayClientInclude_() === '');
+const legacy = () => env.db.sheets.filter(x => !/^ACE_/.test(x.name) && x.name !== 'System_Logs').map(x => x.name + JSON.stringify(x.data)).join('|');
+const before = legacy();
+s.aceSetupPay(); s.aceSetupPay();
+check('SETUP', 'Setup idempotent, existing sheets untouched', legacy() === before && ['ACE_PAY_PERIODS', 'ACE_PAY_RULES', 'ACE_PAY_LINES', 'ACE_PAYSLIP_REFS'].every(n => env.db.getSheetByName(n)));
+check('SETUP', 'Include has the pay page', s.aceHubClientInclude_().indexOf('view-ace-pay') >= 0);
+check('SETUP', 'Self test passes', /^PASS/.test(s.acePaySelfTest()));
+
+r = s.acePayBootstrap(staff);
+check('RBAC', 'Admin without a payroll role is refused', !r.ok && r.error.code === 'FORBIDDEN');
+r = s.acePayBootstrap(mint);
+check('RBAC', 'Employee gets own-slip permission only', r.ok && r.data.me.perms.join() === 'pay.self' && !r.data.people);
+r = s.acePayCreatePeriod(mint, '2026-12');
+check('RBAC', 'Employee cannot create a period', !r.ok && r.error.code === 'FORBIDDEN');
+
+// Rules
+const rule = (x) => s.acePaySaveRule(sa, Object.assign({ effectiveFrom: '2026-01-01' }, x));
+const rDay = rule({ name: 'ค่าจ้างรายวัน VJ', kind: 'EARNING', basis: 'PER_WORKDAY', rate: '350', roles: ['VJ'] });
+const rOt = rule({ name: 'ค่า OT', kind: 'EARNING', basis: 'PER_OT_HOUR', rate: '100' });
+const rLate = rule({ name: 'หักมาสาย', kind: 'DEDUCTION', basis: 'PER_LATE_MINUTE', rate: '2' });
+const rFix = rule({ name: 'ค่าเดินทาง', kind: 'EARNING', basis: 'FIXED', rate: '500', teams: ['T-ACE'] });
+const rProf = rule({ name: 'เงินเดือนตามแฟ้ม', kind: 'EARNING', basis: 'PROFILE_PAY', teams: ['T-STAR'] });
+check('RULE', 'Rules saved as drafts', [rDay, rOt, rLate, rFix, rProf].every(x => x.ok), [rDay, rOt, rLate, rFix, rProf].map(err).join(' / '));
+r = rule({ name: 'ผิด', kind: 'EARNING', basis: 'PER_WORKDAY', rate: '' });
+check('RULE', 'Rule without a rate refused (no guessed rates)', !r.ok && r.error.code === 'BAD_INPUT');
+r = rule({ name: 'ขั้นบันได', kind: 'EARNING', basis: 'KPI_TIER', unit: 'Coins', tiers: [{ min: 'abc', amount: '1' }] });
+check('RULE', 'Bad KPI tiers refused', !r.ok);
+r = s.acePaySaveRule(staff, { name: 'x', kind: 'EARNING', basis: 'FIXED', rate: '1', effectiveFrom: '2026-01-01' });
+check('RULE', 'Admin cannot make rules', !r.ok && (r.error.code === 'FORBIDDEN' || r.error.code === 'FEATURE_DISABLED'));
+[rDay, rOt, rLate, rFix].forEach(x => s.acePaySetRuleStatus(sa, x.data.ruleId, 'ACTIVE'));
+r = s.acePaySaveRule(sa, { ruleId: rDay.data.ruleId, name: 'แก้', kind: 'EARNING', basis: 'PER_WORKDAY', rate: '999', effectiveFrom: '2026-01-01' });
+check('RULE', 'Active rule cannot be edited', !r.ok && r.error.code === 'LOCKED');
+
+// Period
+r = s.acePayCreatePeriod(sa, '2026-12', 'ทดสอบ');
+check('PERIOD', 'Period created', r.ok, err(r));
+const pid = r.data.periodId;
+r = s.acePayCreatePeriod(sa, '2026-12');
+check('PERIOD', 'Second period of the same month refused', !r.ok && r.error.code === 'DUPLICATE');
+let v = s.acePayGetPeriod(sa, pid).data;
+r = s.acePayPrepare(sa, pid, v.period.version + 5);
+check('QA27', 'Stale version refused', !r.ok && r.error.code === 'STALE_VERSION');
+r = s.acePayPrepare(sa, pid, v.period.version);
+check('PREP', 'Prepare ok', r.ok, err(r));
+v = r.data;
+const calc = s.getWorkdayCalc('2026-12', 'ALL', sa).rows;
+const mintCalc = calc.find(x => x.employeeId === 'EMP0001');
+const mintLines = v.lines.filter(l => l.personKey === 'EMP0001' && l.status === 'ACTIVE');
+const dayLine = mintLines.find(l => l.label === 'ค่าจ้างรายวัน VJ');
+check('PREP', 'Per-workday line = final days × rate (satang)', dayLine && dayLine.qty === mintCalc.finalDays && dayLine.amountMinor === Math.round(mintCalc.finalDays * 35000), dayLine && dayLine.qty + ' vs ' + mintCalc.finalDays);
+check('PREP', 'Team-scoped fixed line only for T-ACE', v.lines.filter(l => l.label === 'ค่าเดินทาง').every(l => l.team === 'T-ACE') && v.lines.some(l => l.label === 'ค่าเดินทาง'));
+check('PREP', 'Draft (unconfirmed) rule not used', !v.lines.some(l => l.label === 'เงินเดือนตามแฟ้ม'));
+check('PREP', 'Role-scoped rule skips the MC', !v.lines.some(l => l.stgeName === 'Nok' && l.label === 'ค่าจ้างรายวัน VJ'));
+check('REC', 'Reconciliation totals add up', v.reconcile.totals.netMinor === v.reconcile.people.reduce((a, p) => a + p.netMinor, 0) && v.reconcile.totals.earnMinor - v.reconcile.totals.deductMinor === v.reconcile.totals.netMinor);
+check('REC', 'Missing bank accounts are flagged', v.reconcile.issues.some(i => i.code === 'NO_BANK'));
+const n1 = v.lines.length;
+s.acePaySetRuleStatus(sa, rProf.data.ruleId, 'ACTIVE');
+r = s.acePayAddLine(sa, pid, { personKey: 'EMP0002', kind: 'EARNING', label: 'โบนัสพิเศษ', amount: '1,250.50', note: '', version: v.period.version });
+check('LINE', 'Manual line needs a reason', !r.ok && r.error.code === 'BAD_INPUT');
+r = s.acePayAddLine(sa, pid, { personKey: 'EMP0002', kind: 'EARNING', label: 'โบนัสพิเศษ', amount: '1,250.50', note: 'ผลงานอีเวนต์', version: v.period.version });
+check('LINE', 'Manual line added (1,250.50 → 125050 satang)', r.ok && r.data.lines.some(l => l.source === 'MANUAL' && l.amountMinor === 125050), err(r));
+v = r.data;
+r = s.acePayPrepare(sa, pid, v.period.version);
+v = r.data;
+check('PREP', 'Prepare again replaces generated lines, keeps manual ones', r.ok && v.lines.filter(l => l.source === 'MANUAL').length === 1 && v.lines.filter(l => l.source === 'RULE').length === n1, r.ok ? v.lines.length + '' : err(r));
+check('PREP', 'Profile rule without rate → warning, no line', v.reconcile.issues.some(i => i.code === 'NO_PROFILE_RATE') && !v.lines.some(l => l.label === 'เงินเดือนตามแฟ้ม'));
+r = s.acePayAddLine(sa, pid, { personKey: 'EMP0003', kind: 'DEDUCTION', label: 'หักค่าเสียหาย', amount: '999999', note: 'ทดสอบยอดติดลบ', version: v.period.version });
+v = r.data;
+const neg = v.lines.find(l => l.label === 'หักค่าเสียหาย');
+r = s.acePayTransition(sa, pid, 'HR_REVIEW', '', v.period.version);
+check('QA30', 'Negative net blocks HR review', !r.ok && r.error.code === 'BLOCKED');
+r = s.acePayVoidLine(sa, pid, neg.lineId, '', v.period.version);
+check('LINE', 'Void needs a reason', !r.ok && r.error.code === 'BAD_INPUT');
+r = s.acePayVoidLine(sa, pid, neg.lineId, 'ใส่ผิด', v.period.version);
+v = r.data;
+check('LINE', 'Line voided (kept for history)', r.ok && v.lines.find(l => l.lineId === neg.lineId).status === 'VOID' && v.reconcile.blocking === 0);
+
+// HR staff (Admin with hr role) and the review chain
+s.acePaySaveSettings(sa, { staff: { staff: ['hr'] } });
+r = s.acePayBootstrap(staff);
+check('RBAC', 'Admin named as HR gets view + HR review only', r.ok && r.data.me.perms.sort().join() === 'pay.hr,pay.view', err(r));
+r = s.acePayPrepare(staff, pid, v.period.version);
+check('RBAC', 'HR staff cannot prepare', !r.ok && r.error.code === 'FORBIDDEN');
+r = s.acePayTransition(staff, pid, 'HR_REVIEW', '', v.period.version);
+check('FLOW', 'HR review by HR staff', r.ok && r.data.period.status === 'HR_REVIEWED', err(r));
+v = r.data;
+r = s.acePayAddLine(sa, pid, { personKey: 'EMP0002', kind: 'EARNING', label: 'x', amount: '1', note: 'x', version: v.period.version });
+check('QA26', 'No edits after HR review', !r.ok && r.error.code === 'LOCKED');
+r = s.acePayTransition(staff, pid, 'FINANCE_APPROVE', '', v.period.version);
+check('RBAC', 'HR staff cannot do the finance approval', !r.ok && r.error.code === 'FORBIDDEN');
+s.acePaySaveSettings(sa, { staff: { staff: ['hr', 'finance'] } });
+r = s.acePayTransition(staff, pid, 'FINANCE_APPROVE', '', v.period.version);
+check('FLOW', 'Same person cannot review and approve', !r.ok && r.error.code === 'SAME_REVIEWER');
+r = s.acePayTransition(boss, pid, 'FINANCE_APPROVE', '', v.period.version);
+check('FLOW', 'Finance approval by another person', r.ok && r.data.period.status === 'FINANCE_APPROVED', err(r));
+v = r.data;
+r = s.acePayTransition(boss, pid, 'LOCK', '', v.period.version);
+v = r.data;
+check('QA25', 'Period locked', r.ok && v.period.status === 'LOCKED' && v.period.lockedBy === 'boss');
+r = s.acePayPrepare(sa, pid, v.period.version);
+check('QA26', 'Locked period cannot be prepared again', !r.ok && r.error.code === 'INVALID_TRANSITION');
+r = s.acePayMySlips(mint);
+check('QA29', 'No slip before publishing', r.ok && r.data.slips.length === 0);
+r = s.acePayTransition(boss, pid, 'PUBLISH', '', v.period.version);
+v = r.data;
+check('FLOW', 'Published', r.ok && v.period.status === 'PUBLISHED', err(r));
+r = s.acePayMySlips(mint);
+check('QA29', 'Employee sees own slip', r.ok && r.data.slips.length === 1 && r.data.slips[0].month === '2026-12');
+const mySlip = s.acePayGetMySlip(mint, pid);
+const mintRec = v.reconcile.people.find(p => p.personKey === 'EMP0001');
+check('QA29', 'Slip net = reconciliation net', mySlip.ok && mySlip.data.netMinor === mintRec.netMinor && mySlip.data.person.stgeName === 'Mint');
+r = s.acePayGetSlip(mint, pid, 'EMP0002');
+check('QA29', 'Employee cannot open another person\'s slip', !r.ok && r.error.code === 'FORBIDDEN');
+const bowSlip = s.acePayGetMySlip(bow, pid);
+check('QA29', 'Each employee gets only their own lines', bowSlip.ok && bowSlip.data.person.stgeName === 'Bow' && bowSlip.data.earnings.some(e => e.label === 'โบนัสพิเศษ') && !mySlip.data.earnings.some(e => e.label === 'โบนัสพิเศษ'));
+r = s.acePayAddLine(staff, pid, { personKey: 'EMP0001', kind: 'EARNING', label: 'แก้ไข', amount: '100', note: 'ตกหล่น', version: v.period.version });
+check('QA26', 'Correction after publishing needs Super Admin', !r.ok && r.error.code === 'FORBIDDEN');
+r = s.acePayAddLine(sa, pid, { personKey: 'EMP0001', kind: 'EARNING', label: 'ค่า OT ตกหล่น', amount: '100', note: 'OT วันที่ 12 ไม่ได้บันทึก', version: v.period.version });
+check('QA26', 'Correction line added after publishing', r.ok && r.data.lines.some(l => l.source === 'CORRECTION'), err(r));
+const fixed = s.acePayGetMySlip(mint, pid);
+check('QA26', 'Slip updated with the correction', fixed.ok && fixed.data.netMinor === mintRec.netMinor + 10000 && fixed.data.earnings.some(e => e.correction));
+check('NOTIF', 'Publish notification has no amounts', env.db.getSheetByName('ACE_NOTIFICATIONS').data.slice(1).filter(n => n[3] === 'PAYSLIP_PUBLISHED').every(n => !/\d{3}/.test(String(n[4]).replace('2026-12', '') + String(n[5]))));
+
+// Approved expenses (Phase 3) flow into the next period once
+const rExp = rule({ name: 'เงินเบิกคืน', kind: 'EARNING', basis: 'APPROVED_EXPENSE' });
+s.acePaySetRuleStatus(sa, rExp.data.ruleId, 'ACTIVE');
+s.aceSetupWork();
+const ex = s.aceWorkSubmitRequest(mint, { type: 'EXPENSE', payload: { amount: '850', category: 'เดินทาง', date: '2026-12-19', description: 'ค่ารถไปงานอีเวนต์', receiptUrl: 'https://drive.google.com/file/d/abc' } });
+const exId = ex.data.request.requestId;
+let q = s.aceWorkDecideRequest(staff, exId, 'APPROVE', '', ex.data.request.version);
+q = s.aceWorkDecideRequest(boss, exId, 'APPROVE', '', q.data.request.version);
+check('EXP', 'Expense approved in Phase 3', q.ok && q.data.request.status === 'APPROVED', err(q));
+const p2 = s.acePayCreatePeriod(sa, '2027-01').data.periodId;
+let v2 = s.acePayGetPeriod(sa, p2).data;
+v2 = s.acePayPrepare(sa, p2, v2.period.version).data;
+check('EXP', 'Approved expense becomes a reimbursement line', v2.lines.some(l => l.source === 'EXPENSE' && l.refId === exId && l.amountMinor === 85000));
+v2 = s.acePayPrepare(sa, p2, v2.period.version).data;
+check('EXP', 'Re-prepare does not double the reimbursement', v2.lines.filter(l => l.refId === exId && l.status === 'ACTIVE').length === 1);
+const p3 = s.acePayCreatePeriod(sa, '2027-02').data.periodId;
+let v3 = s.acePayGetPeriod(sa, p3).data;
+v3 = s.acePayPrepare(sa, p3, v3.period.version).data;
+check('EXP', 'A reimbursement is never paid in two periods', !v3.lines.some(l => l.refId === exId));
+r = s.acePayTransition(sa, p2, 'REOPEN', '', v2.period.version);
+check('FLOW', 'Return to draft needs a reason', !r.ok && r.error.code === 'BAD_INPUT');
+r = s.acePayTransition(sa, p2, 'REOPEN', 'ต้องเพิ่มโบนัส', v2.period.version);
+check('FLOW', 'Return to draft with a reason', r.ok && r.data.period.status === 'DRAFT');
+
+check('SAFE', 'Existing sheets never changed by payroll', ['vj mc all', 'Attendance_Logs', 'Leave_Requests', 'Admin_Users'].every(n => before.indexOf(n + JSON.stringify(env.db.getSheetByName(n).data)) >= 0));
+check('AUDIT', 'Payroll actions are audited', env.db.getSheetByName('ACE_AUDIT_LOG').data.filter(a => /^PAY_/.test(a[4])).length >= 10);
+
+console.log(out.join('\n'));
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);
