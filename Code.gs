@@ -22,9 +22,19 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.7.4';
-const APP_RELEASE_DATE = '2026-12-14';
+const APP_VERSION = '1.9.0';
+const APP_RELEASE_DATE = '2026-12-20';
 const APP_CHANGELOG_ = [
+  { version: '1.9.0', date: '2026-12-20', title: 'เตรียมโมดูล ACE Operations Hub: KPI & Intelligence (ปิดไว้จนกว่าเจ้าของระบบเปิดใช้)',
+    notes: ['หน้าเดิมทุกหน้าทำงานเหมือนเดิม โมดูลใหม่อยู่ในไฟล์แยก AceHub.gs / AceHub.html',
+      'เมื่อเปิดใช้: ยอดจริงเทียบเป้า ยอดที่ควรได้ คาดการณ์สิ้นเดือน เป้าต่อวัน ความเสี่ยงรายทีม อันดับประสิทธิภาพ สัดส่วนยอด แนวโน้ม และคุณภาพข้อมูล',
+      'นำเข้ายอด Coins / Diamonds / คะแนน / บาท จากไฟล์ CSV / Excel หรือชีตเดิมแบบอ่านอย่างเดียว ไม่นับซ้ำ'] },
+  { version: '1.8.0', date: '2026-12-14', title: 'ตารางงานรายเดือน: ดูว่าใครทำงาน / หยุดวันไหน ทั้งเดือนในหน้าเดียว',
+    notes: ['เมนูใหม่ "ตารางงานรายเดือน" แสดงทุกคนเป็นแถว ทุกวันของเดือนเป็นคอลัมน์ ✓ = ทำงาน, – = หยุด, ล = ลา (นับจากไฟล์สแกนนิ้ว)',
+      'เลือกดูเฉพาะ MC, VJ หรือทุกตำแหน่ง และกรองตามทีมได้ MC แสดงทุกทีมที่ทำในเดือนนั้น',
+      'เรียงคนที่ทำงานมากสุดขึ้นก่อน พร้อมจำนวนวันทำงาน / วันหยุด และ "นับแล้วกี่วัน"',
+      'ใช้บนมือถือได้: ปุ่ม "ตารางงาน" ในแถบล่าง ตารางเลื่อนซ้าย–ขวาโดยชื่อค้างไว้ แตะชื่อเพื่อดูปฏิทินรายคน',
+      'ส่งออก Excel และ PDF / พิมพ์ (แนวนอน A4)'] },
   { version: '1.7.4', date: '2026-12-14', title: 'รายงาน PDF ในหน้าสถานะระบบ',
     notes: ['ปุ่ม "รายงาน PDF" ในหน้าสถานะระบบ & อัปเดต: สรุปภาพรวม สิ่งที่ต้องดำเนินการ ผลตรวจทุกส่วน สถานะการอัปเดต และข้อมูลอัปเดตล่าสุด',
       'หัวรายงานและช่องลงชื่อรับทราบแบบเดียวกับรายงานอื่น'] },
@@ -3441,7 +3451,7 @@ function deleteHoliday(date, team, currentUser, clientIp) {
 
 // --------------------------------- Roster -----------------------------------
 
-function readActiveRoster_(ss) {
+function readActiveRoster_(ss, includeResigned) {
   const sheet = ss.getSheetByName('vj mc all');
   if (!sheet || sheet.getLastRow() < 2) return [];
   const rows = sheet.getDataRange().getValues();
@@ -3452,7 +3462,7 @@ function readActiveRoster_(ss) {
     const stage = String((idx.stgeName >= 0 ? row[idx.stgeName] : '') || (idx.fullName >= 0 ? row[idx.fullName] : '') || '').trim();
     if (!stage) continue;
     const employment = idx.employmentStatus >= 0 ? String(row[idx.employmentStatus] || 'Active').trim() : 'Active';
-    if (employment === 'Resigned') continue;
+    if (employment === 'Resigned' && !includeResigned) continue;
     const startRaw = idx.workStart >= 0 ? row[idx.workStart] : '';
     const startKey = startRaw instanceof Date ? attendanceDateKey_(startRaw) : (normalizeImportDate_(String(startRaw || '').slice(0, 10)) || '');
     people.push({
@@ -3461,7 +3471,8 @@ function readActiveRoster_(ss) {
       fullName: idx.fullName >= 0 ? String(row[idx.fullName] || '').trim() : '',
       team: idx.team >= 0 ? String(row[idx.team] || '').trim() || 'DEFAULT' : 'DEFAULT',
       role: idx.role >= 0 ? String(row[idx.role] || '').trim() || 'Employee' : 'Employee',
-      startDate: startKey
+      startDate: startKey,
+      resigned: employment === 'Resigned'
     });
   }
   return people;
@@ -3825,6 +3836,114 @@ function getAttendanceExceptions(yearMonth, team, currentUser) {
     });
   } catch (e) {
     return { success: false, message: 'คำนวณไม่สำเร็จ: ' + e.toString() };
+  }
+}
+
+/* ---------- Monthly work schedule grid (ตารางงานรายเดือน) ---------- */
+// One row per person and one column per day of the month, built from the fingerprint
+// imports: W = scanned that day, L = approved leave, O = no scan, '' = not counted yet
+// (after the last imported scan day, or before the person's start date).
+// MCs work across several teams, so an MC is one row per stage name with every team
+// they belong to; everyone else is one row per stage name + team.
+function computeMonthlyWorkGrid_(ss, yearMonth, roleFilter, teamFilter) {
+  const role = String(roleFilter || 'ALL').trim().toUpperCase();
+  const team = String(teamFilter || 'ALL').trim();
+  const teamLower = team.toLowerCase();
+  const monthStart = yearMonth + '-01';
+  const monthEnd = monthLastDay_(yearMonth);
+  const daysInMonth = Number(monthEnd.slice(8, 10));
+  const isMc = p => String(p.role || '').toUpperCase() === 'MC' || String(p.team || '').toUpperCase() === 'MC';
+  const roleOf = p => (isMc(p) ? 'MC' : String(p.role || 'Employee').trim().toUpperCase());
+
+  let people = readActiveRoster_(ss, true);
+  if (role !== 'ALL') people = people.filter(p => roleOf(p) === role);
+
+  const groups = {};
+  const order = [];
+  const byNameTeam = {};
+  const byName = {};
+  people.forEach(function(p) {
+    const name = p.stgeName.toLowerCase();
+    const key = roleOf(p) === 'MC' ? 'MC|' + name : roleOf(p) + '|' + name + '|' + p.team.toLowerCase();
+    if (!groups[key]) { groups[key] = { key: key, stgeName: p.stgeName, role: roleOf(p), members: [], rosterTeams: [], logTeams: {}, days: {}, resigned: true, startDate: p.startDate || '' }; order.push(key); }
+    const g = groups[key];
+    g.members.push(p);
+    if (p.team && p.team.toUpperCase() !== 'MC' && g.rosterTeams.indexOf(p.team) < 0) g.rosterTeams.push(p.team);
+    if (!p.resigned) g.resigned = false;
+    if (p.startDate && (!g.startDate || p.startDate < g.startDate)) g.startDate = p.startDate;
+    byNameTeam[name + '|' + p.team.toLowerCase()] = key;
+    if (!byName[name]) byName[name] = [];
+    if (byName[name].indexOf(key) < 0) byName[name].push(key);
+  });
+
+  const logs = readAttendanceRowsForPeriod_(ss, yearMonth);
+  let lastScanDate = '';
+  for (let i = 1; i < logs.length; i++) {
+    const date = attendanceDateKey_(logs[i][2]);
+    if (date.slice(0, 7) !== yearMonth) continue;
+    if (date > lastScanDate) lastScanDate = date;
+    const name = String(logs[i][1] || '').trim().toLowerCase();
+    const logTeam = String(logs[i][10] || '').trim();
+    const key = byNameTeam[name + '|' + logTeam.toLowerCase()] || (byName[name] && byName[name].length === 1 ? byName[name][0] : '');
+    if (!key) continue;
+    const g = groups[key];
+    g.days[date] = true;
+    if (logTeam && logTeam.toUpperCase() !== 'MC') g.logTeams[logTeam] = (g.logTeams[logTeam] || 0) + 1;
+  }
+
+  const today = todayKey_();
+  const judgeUntil = lastScanDate ? [lastScanDate, monthEnd, today].sort()[0] : '';
+  const countedDays = judgeUntil ? Number(judgeUntil.slice(8, 10)) : 0;
+  const leaves = readLeaves_(ss).filter(l => l.status === 'Approved' && l.startDate <= monthEnd && l.endDate >= monthStart);
+
+  const rows = [];
+  order.forEach(function(key) {
+    const g = groups[key];
+    const workedTotal = Object.keys(g.days).length;
+    if (g.resigned && !workedTotal) return;
+    const teams = Object.keys(g.logTeams).sort((a, b) => g.logTeams[b] - g.logTeams[a] || a.localeCompare(b));
+    g.rosterTeams.forEach(t => { if (teams.indexOf(t) < 0) teams.push(t); });
+    if (team !== 'ALL' && !teams.some(t => t.toLowerCase() === teamLower)) return;
+    const myLeaves = leaves.filter(l => g.members.some(m => leaveBelongsTo_(l, m)));
+    const cells = [];
+    let worked = 0, off = 0, leave = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const date = yearMonth + '-' + String(d).padStart(2, '0');
+      let mark = '';
+      if (g.days[date]) { mark = 'W'; worked++; }
+      else if (judgeUntil && date <= judgeUntil && !(g.startDate && date < g.startDate)) {
+        if (myLeaves.some(l => l.startDate <= date && l.endDate >= date)) { mark = 'L'; leave++; }
+        else mark = 'O';
+        off++;
+      }
+      cells.push(mark);
+    }
+    const first = g.members[0];
+    rows.push({ stgeName: g.stgeName, fullName: first.fullName || '', employeeId: g.members.length === 1 ? first.employeeId : '', role: g.role,
+      teams: teams, workedDays: worked, offDays: off, leaveDays: leave, resigned: g.resigned, days: cells.join(',') });
+  });
+  rows.sort((a, b) => b.workedDays - a.workedDays || a.offDays - b.offDays || a.stgeName.localeCompare(b.stgeName));
+
+  const weekdays = [];
+  for (let d = 1; d <= daysInMonth; d++) weekdays.push(isoWeekday_(yearMonth + '-' + String(d).padStart(2, '0')));
+  return { month: yearMonth, role: role, team: team, daysInMonth: daysInMonth, weekdays: weekdays, countedDays: countedDays,
+    judgeUntil: judgeUntil, lastScanDate: lastScanDate, rows: rows };
+}
+
+function getMonthlyWorkGrid(yearMonth, role, team, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const month = String(yearMonth || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือนในรูปแบบ YYYY-MM' };
+  const roleText = String(role || 'ALL').trim().toUpperCase().slice(0, 40);
+  const teamText = String(team || 'ALL').trim().slice(0, 80);
+  try {
+    return cachedResult_('workgrid', [month, roleText, teamText, todayKey_()], function() {
+      const result = computeMonthlyWorkGrid_(getDatabase(), month, roleText, teamText);
+      result.success = true;
+      return result;
+    });
+  } catch (e) {
+    return { success: false, message: 'สร้างตารางงานไม่สำเร็จ: ' + e.toString() };
   }
 }
 

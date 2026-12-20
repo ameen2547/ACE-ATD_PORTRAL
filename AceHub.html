@@ -1,0 +1,776 @@
+<!-- ACE OPERATIONS HUB V2.1 · Phase 1 page module (KPI & Intelligence).
+     Included by one line in Index.html only while the feature flag ACE_HUB_FLAGS is on.
+     Note for editors: Apps Script strips line comments from served pages with a parser that
+     is confused by tags inside script strings, so the script below uses only block comments,
+     never writes a double slash, and writes tags in strings with \x3C. -->
+<style>
+  #view-ace-kpi { --ace-ink: var(--lx-ink, #1b1b1a); --ace-line: var(--lx-line-soft, #ebe9f2); --ace-accent: #7254cc; --ace-muted: #77748a; }
+  #view-ace-kpi .ace-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+  #view-ace-kpi .ace-head h2 { font-size: 1.35rem; margin: 0; font-weight: 600; }
+  #view-ace-kpi .ace-head .ace-sub { color: var(--ace-muted); font-size: .85rem; }
+  #view-ace-kpi .ace-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  #view-ace-kpi .ace-toolbar .form-control, #view-ace-kpi .ace-toolbar .form-select { width: auto; min-width: 8rem; }
+  #view-ace-kpi .ace-tabs { display: flex; gap: .35rem; flex-wrap: wrap; border-bottom: 1px solid var(--ace-line); margin-bottom: 1rem; }
+  #view-ace-kpi .ace-tabs button { border: 0; background: transparent; padding: .55rem .85rem; border-bottom: 2px solid transparent; color: var(--ace-muted); font-weight: 500; }
+  #view-ace-kpi .ace-tabs button.active { color: var(--ace-ink); border-bottom-color: var(--ace-accent); }
+  #view-ace-kpi .ace-tabs button:focus-visible { outline: 2px solid var(--ace-accent); outline-offset: 2px; }
+  #view-ace-kpi .ace-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+  #view-ace-kpi .ace-card { background: #fff; border: 1px solid var(--ace-line); border-radius: 14px; padding: .9rem 1rem; }
+  #view-ace-kpi .ace-card .k { font-size: .78rem; color: var(--ace-muted); }
+  #view-ace-kpi .ace-card .v { font-size: 1.35rem; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  #view-ace-kpi .ace-card .s { font-size: .78rem; color: var(--ace-muted); }
+  #view-ace-kpi .ace-panel { background: #fff; border: 1px solid var(--ace-line); border-radius: 14px; padding: 1rem; margin-bottom: 1rem; }
+  #view-ace-kpi .ace-panel h3 { font-size: 1rem; font-weight: 600; margin-bottom: .75rem; }
+  #view-ace-kpi .ace-scroll { overflow-x: auto; }
+  #view-ace-kpi table.ace-table { width: 100%; font-size: .85rem; border-collapse: collapse; }
+  #view-ace-kpi table.ace-table th { font-weight: 500; color: var(--ace-muted); text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--ace-line); white-space: nowrap; }
+  #view-ace-kpi table.ace-table td { padding: .45rem .5rem; border-bottom: 1px solid var(--ace-line); vertical-align: top; }
+  #view-ace-kpi table.ace-table td.n, #view-ace-kpi table.ace-table th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #view-ace-kpi .ace-badge { display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+  #view-ace-kpi .r-EXCEEDED { background: #e3f1fb; color: #1d5f8f; }
+  #view-ace-kpi .r-ON_TRACK { background: #e6f4ec; color: #1f6b43; }
+  #view-ace-kpi .r-WARNING { background: #fdf3dc; color: #7a5a00; }
+  #view-ace-kpi .r-HIGH_RISK { background: #fde8df; color: #9a3a12; }
+  #view-ace-kpi .r-CRITICAL { background: #fbe0e6; color: #a3133b; }
+  #view-ace-kpi .r-INSUFFICIENT_DATA, #view-ace-kpi .r-NA { background: #efeef3; color: #5d5a6e; }
+  #view-ace-kpi .ace-note { font-size: .8rem; color: var(--ace-muted); }
+  #view-ace-kpi .ace-banner { border-radius: 12px; padding: .65rem .85rem; font-size: .85rem; margin-bottom: 1rem; background: #fdf3dc; color: #6b5000; }
+  #view-ace-kpi .ace-banner.info { background: #eeebfa; color: #45348a; }
+  #view-ace-kpi .ace-banner.err { background: #fbe0e6; color: #8a1030; }
+  #view-ace-kpi .ace-skel { height: 1rem; border-radius: 6px; background: linear-gradient(90deg, #f1f0f5, #e7e5ee, #f1f0f5); background-size: 200% 100%; animation: aceShimmer 1.2s infinite; }
+  #view-ace-kpi .ace-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .6rem; }
+  #view-ace-kpi .ace-map label { font-size: .78rem; color: var(--ace-muted); display: block; margin-bottom: .15rem; }
+  #view-ace-kpi .ace-chart { position: relative; height: 300px; }
+  @keyframes aceShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { #view-ace-kpi .ace-skel { animation: none; } }
+  @media (max-width: 768px) {
+    #view-ace-kpi .ace-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #view-ace-kpi .ace-card .v { font-size: 1.1rem; }
+    #view-ace-kpi .ace-toolbar .form-control, #view-ace-kpi .ace-toolbar .form-select { min-width: 0; flex: 1 1 45%; }
+    #view-ace-kpi .ace-chart { height: 240px; }
+    #view-ace-kpi .ace-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    #view-ace-kpi .ace-tabs button { white-space: nowrap; flex: 0 0 auto; }
+  }
+</style>
+
+<section id="view-ace-kpi" class="d-none" aria-labelledby="aceHubTitle">
+  <div class="ace-head">
+    <div>
+      <h2 id="aceHubTitle">KPI &amp; Intelligence</h2>
+      <div class="ace-sub" id="aceHubSub">ACE Operations Hub · ยอดจริงเทียบเป้า คาดการณ์สิ้นเดือน และความเสี่ยง</div>
+    </div>
+    <div class="ace-toolbar" role="group" aria-label="ตัวกรอง">
+      <input type="month" class="form-control form-control-sm" id="aceMonth" aria-label="เดือน">
+      <select class="form-select form-select-sm" id="aceUnit" aria-label="หน่วยของยอด"></select>
+      <select class="form-select form-select-sm" id="aceScopeType" aria-label="ขอบเขต">
+        <option value="ORG">ทั้งองค์กร</option><option value="TEAM">ทีม</option><option value="PERSON">รายบุคคล</option>
+      </select>
+      <select class="form-select form-select-sm d-none" id="aceScopeId" aria-label="เลือกทีมหรือบุคคล"></select>
+      <button type="button" class="btn btn-sm btn-dark" id="aceRefresh"><i class="fa-solid fa-rotate"></i> โหลด</button>
+    </div>
+  </div>
+
+  <div class="ace-tabs" role="tablist" id="aceTabs">
+    <button type="button" role="tab" data-ace-tab="dash" class="active">ภาพรวม</button>
+    <button type="button" role="tab" data-ace-tab="rank">อันดับประสิทธิภาพ</button>
+    <button type="button" role="tab" data-ace-tab="contrib">สัดส่วนยอด</button>
+    <button type="button" role="tab" data-ace-tab="trend">แนวโน้ม</button>
+    <button type="button" role="tab" data-ace-tab="dq">คุณภาพข้อมูล</button>
+    <button type="button" role="tab" data-ace-tab="import" data-perm="kpi.import">นำเข้ายอด</button>
+    <button type="button" role="tab" data-ace-tab="targets">เป้าหมาย</button>
+    <button type="button" role="tab" data-ace-tab="settings" data-perm="kpi.settings">ตั้งค่า</button>
+  </div>
+
+  <div data-ace-pane="dash">
+    <div id="aceDashBanner"></div>
+    <div class="ace-grid" id="aceDashCards"></div>
+    <div class="ace-panel">
+      <h3>ยอดสะสมจริง เทียบยอดที่ควรได้ และเป้าหมาย</h3>
+      <div class="ace-chart"><canvas id="aceDashChart" aria-label="กราฟยอดสะสม" role="img"></canvas></div>
+      <div class="ace-note mt-2" id="aceDashChartNote"></div>
+    </div>
+    <div class="ace-panel"><h3>คาดการณ์สิ้นเดือน</h3><div class="ace-scroll" id="aceDashForecast"></div></div>
+    <div class="ace-panel"><h3>ความเสี่ยงรายทีม</h3><div class="ace-scroll" id="aceDashMatrix"></div></div>
+    <div class="ace-panel"><h3>การแจ้งเตือน</h3><div id="aceDashAlerts"></div></div>
+    <div class="ace-note" id="aceDashFresh"></div>
+  </div>
+
+  <div data-ace-pane="rank" class="d-none">
+    <div class="ace-panel"><h3>อันดับยอดต่อวันทำงานจริง</h3><div class="ace-note mb-2" id="aceRankNote"></div><div class="ace-scroll" id="aceRankTable"></div></div>
+  </div>
+
+  <div data-ace-pane="contrib" class="d-none">
+    <div class="ace-grid" id="aceContribCards"></div>
+    <div class="ace-panel"><h3>สัดส่วนยอดของแต่ละทีม</h3><div class="ace-scroll" id="aceContribTeams"></div></div>
+    <div class="ace-panel"><h3>สัดส่วนยอดรายบุคคล (Pareto)</h3><div class="ace-scroll" id="aceContribPersons"></div></div>
+  </div>
+
+  <div data-ace-pane="trend" class="d-none">
+    <div class="ace-panel"><h3>ยอดรายวัน 60 วันล่าสุด และค่าเฉลี่ย 7 วัน</h3><div class="ace-chart"><canvas id="aceTrendChart" role="img" aria-label="กราฟแนวโน้มรายวัน"></canvas></div><div class="ace-note mt-2" id="aceTrendNote"></div></div>
+    <div class="ace-panel"><h3>รายเดือน</h3><div class="ace-scroll" id="aceTrendMonthly"></div></div>
+  </div>
+
+  <div data-ace-pane="dq" class="d-none">
+    <div class="ace-grid" id="aceDqCards"></div>
+    <div class="ace-panel"><h3>วันทำงานที่ยังไม่มียอด (ไม่ใช่ 0)</h3><div class="ace-scroll" id="aceDqMissing"></div></div>
+    <div class="ace-panel"><h3>ยอดในวันที่ไม่มีสแกน / วันลา</h3><div class="ace-scroll" id="aceDqOdd"></div></div>
+    <div class="ace-panel"><h3>ปัญหาจากการนำเข้า</h3><div class="ace-scroll" id="aceDqIssues"></div></div>
+  </div>
+
+  <div data-ace-pane="import" class="d-none">
+    <div class="ace-panel">
+      <h3>1. เลือกแหล่งข้อมูล</h3>
+      <div class="d-flex flex-wrap gap-3 mb-2">
+        <label class="form-check"><input class="form-check-input" type="radio" name="aceSrc" value="FILE" checked> <span class="form-check-label">ไฟล์ CSV / Excel</span></label>
+        <label class="form-check"><input class="form-check-input" type="radio" name="aceSrc" value="SHEET"> <span class="form-check-label">ชีตใน Google Sheets (อ่านอย่างเดียว)</span></label>
+      </div>
+      <div id="aceSrcFile">
+        <input type="file" class="form-control form-control-sm" id="aceFile" accept=".csv,.xlsx,.xls" aria-label="ไฟล์ยอด">
+        <div class="ace-note mt-1">ไฟล์แบบหนึ่งแถวต่อหนึ่งยอด หรือแบบตารางรายเดือน (หนึ่งคอลัมน์ต่อวัน) <a href="javascript:void(0)" id="aceTemplateLink">ดาวน์โหลดไฟล์ตัวอย่าง</a></div>
+      </div>
+      <div id="aceSrcSheet" class="d-none">
+        <div class="d-flex flex-wrap gap-2"><select class="form-select form-select-sm" id="aceSheetPick" style="max-width:420px" aria-label="ชีต"></select><button type="button" class="btn btn-sm btn-outline-dark" id="aceSheetLoad">อ่านหัวตาราง</button></div>
+        <div class="ace-note mt-1">ระบบอ่านชีตเท่านั้น ไม่แก้ไขไฟล์ต้นฉบับหรือชีตเดิม</div>
+      </div>
+    </div>
+    <div class="ace-panel d-none" id="aceMapPanel">
+      <h3>2. จับคู่คอลัมน์</h3>
+      <div class="ace-scroll mb-3" id="aceHeadPreview"></div>
+      <div class="ace-map">
+        <div><label for="aceLayout">รูปแบบ</label><select class="form-select form-select-sm" id="aceLayout"><option value="LONG">หนึ่งแถวต่อหนึ่งยอด</option><option value="WIDE">ตารางรายเดือน (คอลัมน์ = วัน)</option></select></div>
+        <div><label for="aceHeaderRow">แถวหัวตาราง</label><input type="number" min="1" max="20" value="1" class="form-control form-control-sm" id="aceHeaderRow"></div>
+        <div><label for="aceColEmployeeId">รหัสพนักงาน</label><select class="form-select form-select-sm ace-col" data-col="employeeId" id="aceColEmployeeId"></select></div>
+        <div><label for="aceColStageName">ชื่อ (Stage Name)</label><select class="form-select form-select-sm ace-col" data-col="stageName" id="aceColStageName"></select></div>
+        <div><label for="aceColTeam">ทีม</label><select class="form-select form-select-sm ace-col" data-col="team" id="aceColTeam"></select></div>
+        <div class="ace-long"><label for="aceColDate">วันที่</label><select class="form-select form-select-sm ace-col" data-col="date" id="aceColDate"></select></div>
+        <div class="ace-long"><label for="aceColValue">ยอด</label><select class="form-select form-select-sm ace-col" data-col="value" id="aceColValue"></select></div>
+        <div class="ace-long"><label for="aceColUnit">หน่วย (ถ้ามีคอลัมน์)</label><select class="form-select form-select-sm ace-col" data-col="unit" id="aceColUnit"></select></div>
+        <div class="ace-long"><label for="aceColChannel">ช่อง / ห้อง</label><select class="form-select form-select-sm ace-col" data-col="channel" id="aceColChannel"></select></div>
+        <div class="ace-long"><label for="aceColExternalId">รหัสรายการต้นทาง</label><select class="form-select form-select-sm ace-col" data-col="externalId" id="aceColExternalId"></select></div>
+        <div class="ace-long"><label for="aceColSessions">จำนวน Session LIVE</label><select class="form-select form-select-sm ace-col" data-col="sessions" id="aceColSessions"></select></div>
+        <div class="ace-long"><label for="aceColLiveMinutes">นาที LIVE</label><select class="form-select form-select-sm ace-col" data-col="liveMinutes" id="aceColLiveMinutes"></select></div>
+        <div class="ace-wide d-none"><label for="aceColFirstDay">คอลัมน์ของวันที่ 1</label><select class="form-select form-select-sm ace-col" data-col="firstDay" id="aceColFirstDay"></select></div>
+        <div class="ace-wide d-none"><label for="aceWidePeriod">เดือนของตาราง</label><input type="month" class="form-control form-control-sm" id="aceWidePeriod"></div>
+        <div><label for="aceFixedUnit">หน่วยเดียวทั้งไฟล์</label><select class="form-select form-select-sm" id="aceFixedUnit"><option value="">— ใช้คอลัมน์หน่วย —</option></select></div>
+        <div><label for="aceMode">เมื่อพบยอดเดิมที่ค่าต่างกัน</label><select class="form-select form-select-sm" id="aceMode"><option value="replace">แทนค่าเดิม (เก็บค่าเดิมไว้ในประวัติ)</option><option value="skip">ข้าม ไม่เปลี่ยนค่าเดิม</option></select></div>
+      </div>
+      <div class="mt-3"><button type="button" class="btn btn-sm btn-dark" id="acePreviewBtn">3. ตรวจสอบก่อนบันทึก</button></div>
+    </div>
+    <div class="ace-panel d-none" id="acePreviewPanel">
+      <h3>4. ผลตรวจสอบ</h3>
+      <div id="acePreviewBody"></div>
+      <div class="mt-3 d-flex gap-2"><button type="button" class="btn btn-sm btn-dark" id="aceCommitBtn">บันทึกยอด</button><button type="button" class="btn btn-sm btn-outline-secondary" id="aceCancelPreview">ยกเลิก</button></div>
+    </div>
+    <div class="ace-panel"><h3>ประวัติการนำเข้า</h3><div class="ace-scroll" id="aceJobs"></div></div>
+  </div>
+
+  <div data-ace-pane="targets" class="d-none">
+    <div class="ace-panel" id="aceTargetForm" data-perm="kpi.target">
+      <h3>ตั้งเป้าหมาย</h3>
+      <div class="ace-map">
+        <div><label for="aceTgScope">ขอบเขต</label><select class="form-select form-select-sm" id="aceTgScope"><option value="ORG">ทั้งองค์กร</option><option value="TEAM">ทีม</option><option value="PERSON">รายบุคคล</option></select></div>
+        <div><label for="aceTgId">ทีม / บุคคล</label><select class="form-select form-select-sm" id="aceTgId" disabled></select></div>
+        <div><label for="aceTgUnit">หน่วย</label><select class="form-select form-select-sm" id="aceTgUnit"></select></div>
+        <div><label for="aceTgValue">เป้าหมายทั้งเดือน</label><input type="number" min="0" step="any" class="form-control form-control-sm" id="aceTgValue"></div>
+        <div><label for="aceTgNote">หมายเหตุ</label><input type="text" maxlength="300" class="form-control form-control-sm" id="aceTgNote"></div>
+      </div>
+      <div class="mt-3"><button type="button" class="btn btn-sm btn-dark" id="aceTgSave">บันทึกเป้าหมายของเดือนที่เลือก</button> <span class="ace-note">บันทึกซ้ำ = สร้างเวอร์ชันใหม่ เวอร์ชันเดิมยังอยู่ในชีต</span></div>
+    </div>
+    <div class="ace-panel"><h3>เป้าหมายของเดือน</h3><div class="ace-scroll" id="aceTargets"></div></div>
+  </div>
+
+  <div data-ace-pane="settings" class="d-none">
+    <div class="ace-panel">
+      <h3>เกณฑ์การคำนวณ</h3>
+      <div class="ace-map" id="aceSettingsForm"></div>
+      <div class="mt-3"><button type="button" class="btn btn-sm btn-dark" id="aceSettingsSave">บันทึกเกณฑ์</button></div>
+    </div>
+    <div class="ace-panel">
+      <h3>การเปิดใช้งาน (Feature Flag)</h3>
+      <div class="ace-map">
+        <div><label for="aceFlagMode">เปิดให้</label><select class="form-select form-select-sm" id="aceFlagMode"><option value="all">ผู้ดูแลทุกคน</option><option value="pilot">เฉพาะบัญชีที่ระบุ (ทดลอง)</option><option value="off">ปิด (กลับเป็นระบบเดิม)</option></select></div>
+        <div><label for="aceFlagUsers">ชื่อผู้ใช้ที่ทดลอง (คั่นด้วย ,)</label><input type="text" class="form-control form-control-sm" id="aceFlagUsers"></div>
+      </div>
+      <div class="mt-3"><button type="button" class="btn btn-sm btn-outline-danger" id="aceFlagSave">บันทึกการเปิดใช้งาน</button></div>
+    </div>
+    <div class="ace-panel"><h3>ประวัติการเปลี่ยนแปลง (Audit)</h3><div class="ace-scroll" id="aceAudit"></div></div>
+  </div>
+</section>
+
+<script>
+(function aceHubModule() {
+  'use strict';
+  if (window.aceHubLoaded) return;
+  window.aceHubLoaded = true;
+
+  var state = { boot: null, tab: 'dash', loaded: {}, preview: null, previewKey: '', fileRows: null, fileName: '', sheetRows: null, charts: {} };
+  var RISK = { EXCEEDED: 'เกินเป้า', ON_TRACK: 'ตามเป้า', WARNING: 'เฝ้าระวัง', HIGH_RISK: 'เสี่ยงสูง', CRITICAL: 'วิกฤต', INSUFFICIENT_DATA: 'ข้อมูลไม่พอ' };
+  var DSTATE = { OK: 'ข้อมูลครบ', PROVISIONAL: 'เบื้องต้น (ข้อมูลไม่ครบ)', INSUFFICIENT: 'ข้อมูลไม่พอ' };
+  var WSTATUS = { WORKED: 'มาทำงาน', SCHEDULED: 'มีกำหนดทำงาน', DAY_OFF: 'วันหยุด', LEAVE: 'ลา', ABSENT: 'ไม่มีสแกน', ATTENDANCE_UNKNOWN: 'ยังไม่ได้นำเข้าสแกน', NO_LIVE_SCHEDULE: 'ไม่มีคิว LIVE' };
+
+  function T(tag, attrs, inner) { return '\x3C' + tag + (attrs ? ' ' + attrs : '') + '>' + (inner == null ? '' : inner) + '\x3C/' + tag + '>'; }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&\x3C>"']/g, function(c) { return { '&': '&amp;', '\x3C': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function num(v, d) { if (v === null || v === undefined || !isFinite(v)) return 'N/A'; return Number(v).toLocaleString('th-TH', { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: 0 }); }
+  function pct(v) { return v === null || v === undefined || !isFinite(v) ? 'N/A' : Number(v).toLocaleString('th-TH', { maximumFractionDigits: 1 }) + '%'; }
+  function unitLabel(u) { var f = (state.boot && state.boot.units || []).filter(function(x) { return x.code === u; })[0]; return f ? f.label : u; }
+  function badge(r) { return T('span', 'class="ace-badge r-' + esc(r) + '"', esc(RISK[r] || r)); }
+  function can(p) { return !!(state.boot && state.boot.permissions && state.boot.permissions.indexOf(p) >= 0); }
+  function skel(n) { var h = ''; for (var i = 0; i < (n || 3); i++) h += T('div', 'class="ace-skel mb-2"', ''); return h; }
+  function table(head, rows, numericCols) {
+    var nc = numericCols || [];
+    var th = head.map(function(h, i) { return T('th', nc.indexOf(i) >= 0 ? 'class="n"' : '', esc(h)); }).join('');
+    var body = rows.length ? rows.map(function(r) { return T('tr', '', r.map(function(c, i) { return T('td', nc.indexOf(i) >= 0 ? 'class="n"' : '', c); }).join('')); }).join('')
+      : T('tr', '', T('td', 'colspan="' + head.length + '" class="text-center text-muted py-3"', 'ไม่มีข้อมูล'));
+    return T('table', 'class="ace-table"', T('thead', '', T('tr', '', th)) + T('tbody', '', body));
+  }
+  function el(id) { return document.getElementById(id); }
+  function toast(title, msg, type) { if (typeof showModalAlert === 'function') showModalAlert(title, msg, type || 'info'); }
+
+  function rpc(method, args, onOk, onErr) {
+    var runner = google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.ok) { onOk(res.data, res.meta); return; }
+        var e = res && res.error ? res.error : { code: 'UNKNOWN', message: 'ไม่ได้รับข้อมูลจากเซิร์ฟเวอร์' };
+        if (onErr) onErr(e); else toast('ทำรายการไม่สำเร็จ', e.message + (res && res.meta && res.meta.correlationId ? ' (รหัส ' + res.meta.correlationId + ')' : ''), 'error');
+      })
+      .withFailureHandler(function(err) {
+        var e = { code: 'NETWORK', message: (err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' };
+        if (onErr) onErr(e); else toast('ระบบขัดข้อง', e.message, 'error');
+      });
+    runner[method].apply(runner, [currentUser].concat(args || []));
+  }
+
+  function filters() {
+    var type = el('aceScopeType').value;
+    return { period: el('aceMonth').value, unit: el('aceUnit').value, scope: { type: type, id: type === 'ORG' ? 'ORG' : el('aceScopeId').value } };
+  }
+
+  /* ---------- Navigation hook-up (no change to existing tabs) ---------- */
+  function installNav() {
+    if (el('aceNavLink')) return;
+    var nav = el('navAdmin');
+    var view = el('view-ace-kpi');
+    var login = el('view-login');
+    var host = login ? login.parentNode : el('main-content');
+    if (!nav || !view || !host) return;
+    host.appendChild(view);
+    var title = document.createElement('div');
+    title.className = 'nav-section-title';
+    title.id = 'aceNavTitle';
+    title.textContent = 'ACE Operations Hub';
+    var link = document.createElement('a');
+    link.className = 'nav-link';
+    link.id = 'aceNavLink';
+    link.setAttribute('data-ace-nav', 'ace-kpi');
+    link.setAttribute('role', 'button');
+    link.setAttribute('tabindex', '0');
+    link.innerHTML = T('i', 'class="fa-solid fa-chart-pie"', '') + ' ' + T('span', '', 'KPI &amp; Intelligence');
+    nav.insertBefore(link, nav.firstChild);
+    nav.insertBefore(title, link);
+    var open = function() {
+      document.querySelectorAll('.nav-link[data-tab], .mobile-nav-item').forEach(function(n) { n.classList.remove('active'); });
+      link.classList.add('active');
+      if (window.innerWidth <= 768) { $('#sidebar').removeClass('active'); $('#sidebarOverlay').removeClass('active'); $('body').removeClass('sidebar-open'); }
+      openHub();
+    };
+    link.addEventListener('click', open);
+    link.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    var originalShowView = window.showView;
+    window.showView = function(viewId) {
+      view.classList.add('d-none');
+      if (link) link.classList.remove('active');
+      return originalShowView.apply(this, arguments);
+    };
+  }
+
+  function removeNav() {
+    ['aceNavLink', 'aceNavTitle'].forEach(function(id) { var n = el(id); if (n) n.parentNode.removeChild(n); });
+  }
+
+  function openHub() {
+    window.showView('view-login');
+    el('view-login').classList.add('d-none');
+    el('view-ace-kpi').classList.remove('d-none');
+    el('aceNavLink').classList.add('active');
+    window.aceCurrentTab = 'ace-kpi';
+    window.scrollTo({ top: 0 });
+    loadTab(state.tab, true);
+  }
+
+  /* ---------- Bootstrap after sign-in ---------- */
+  function boot() {
+    if (!currentUser || currentUser.userType !== 'Admin') { removeNav(); return; }
+    rpc('aceGetBootstrap', [], function(data) {
+      state.boot = data;
+      if (!data.enabled) { removeNav(); return; }
+      installNav();
+      setupControls();
+    }, function() { removeNav(); });
+  }
+
+  function setupControls() {
+    var b = state.boot;
+    if (!el('aceMonth').value) el('aceMonth').value = (b.today || '').slice(0, 7);
+    el('aceWidePeriod').value = el('aceWidePeriod').value || (b.today || '').slice(0, 7);
+    var unitOpts = b.units.map(function(u) { return T('option', 'value="' + u.code + '"', esc(u.label)); }).join('');
+    ['aceUnit', 'aceTgUnit'].forEach(function(id) { el(id).innerHTML = unitOpts; });
+    el('aceFixedUnit').innerHTML = T('option', 'value=""', '— ใช้คอลัมน์หน่วย —') + unitOpts;
+    document.querySelectorAll('#view-ace-kpi [data-perm]').forEach(function(n) { n.classList.toggle('d-none', !can(n.getAttribute('data-perm'))); });
+    fillScope(el('aceScopeType'), el('aceScopeId'));
+    fillScope(el('aceTgScope'), el('aceTgId'));
+    el('aceTgId').disabled = el('aceTgScope').value === 'ORG';
+  }
+
+  function fillScope(typeSel, idSel) {
+    var type = typeSel.value, b = state.boot;
+    if (type === 'ORG') { idSel.classList.add('d-none'); idSel.innerHTML = ''; return; }
+    idSel.classList.remove('d-none');
+    if (type === 'TEAM') idSel.innerHTML = b.teams.map(function(t) { return T('option', 'value="' + esc(t) + '"', esc(t)); }).join('');
+    else idSel.innerHTML = b.people.map(function(p) { return T('option', 'value="' + esc(p.personId) + '"', esc(p.stgeName + ' · ' + p.team + (p.hasEmployeeId ? '' : ' (ไม่มีรหัสพนักงาน)'))); }).join('');
+  }
+
+  function loadTab(tab, force) {
+    state.tab = tab;
+    document.querySelectorAll('#aceTabs button').forEach(function(btn) { var on = btn.getAttribute('data-ace-tab') === tab; btn.classList.toggle('active', on); btn.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    document.querySelectorAll('#view-ace-kpi [data-ace-pane]').forEach(function(p) { p.classList.toggle('d-none', p.getAttribute('data-ace-pane') !== tab); });
+    var key = tab + '|' + JSON.stringify(filters());
+    if (!force && state.loaded[tab] === key) return;
+    state.loaded[tab] = key;
+    ({ dash: loadDash, rank: loadRank, contrib: loadContrib, trend: loadTrend, dq: loadDq, import: loadImport, targets: loadTargets, settings: loadSettings }[tab] || function() {})();
+  }
+
+  /* ---------- Dashboard ---------- */
+  function card(k, v, s) { return T('div', 'class="ace-card"', T('div', 'class="k"', esc(k)) + T('div', 'class="v"', v) + (s ? T('div', 'class="s"', s) : '')); }
+
+  function loadDash() {
+    var f = filters();
+    el('aceDashCards').innerHTML = skel(4); el('aceDashBanner').innerHTML = ''; el('aceDashForecast').innerHTML = skel(2); el('aceDashMatrix').innerHTML = skel(3); el('aceDashAlerts').innerHTML = '';
+    rpc('aceGetDashboard', [f.scope, f.period, f.unit, ''], function(data, meta) {
+      renderDash(data, meta);
+    }, function(e) { el('aceDashCards').innerHTML = T('div', 'class="ace-banner err"', esc(e.message)); el('aceDashForecast').innerHTML = ''; el('aceDashMatrix').innerHTML = ''; });
+    rpc('aceGetRiskAlerts', [f.period, f.unit, ''], function(data) {
+      var perf = data.performance.map(function(a) { return T('div', 'class="mb-2"', badge(a.risk) + ' ' + T('strong', '', esc(a.team)) + ' · คาดการณ์ ' + pct(a.forecastAchievementPct) + T('div', 'class="ace-note"', esc(a.reasons.join(' · ')) + (a.recommendation ? ' → ' + esc(a.recommendation) : ''))); }).join('');
+      var dq = data.dataQuality.map(function(a) { return T('div', 'class="mb-1 ace-note"', T('strong', '', esc(a.team)) + ': ' + esc(DSTATE[a.state] || a.state) + (a.reasons.length ? ' · ' + esc(a.reasons.join(' · ')) : '')); }).join('');
+      el('aceDashAlerts').innerHTML = T('div', 'class="mb-2 fw-semibold"', 'ผลงาน') + (perf || T('div', 'class="ace-note mb-2"', 'ไม่มีทีมที่อยู่ในระดับเฝ้าระวังขึ้นไป')) +
+        T('div', 'class="mb-2 mt-3 fw-semibold"', 'ข้อมูลที่ยังไม่พอ (ไม่ใช่ผลงานต่ำ)') + (dq || T('div', 'class="ace-note"', 'ไม่มี')) + T('div', 'class="ace-note mt-2"', esc(data.note));
+    }, function() { el('aceDashAlerts').innerHTML = ''; });
+  }
+
+  function renderDash(data, meta) {
+    var k = data.kpi, u = unitLabel(k.unit);
+    var banners = '';
+    if (k.dataState !== 'OK' || k.reasons.length) banners += T('div', 'class="ace-banner"', T('strong', '', esc(DSTATE[k.dataState] || k.dataState)) + (k.reasons.length ? ': ' + esc(k.reasons.join(' · ')) : ''));
+    if (k.periodState === 'PENDING_CLOSING') banners += T('div', 'class="ace-banner info"', 'ไม่มีวันทำงานเหลือในเดือนนี้ รอปิดยอดวันสุดท้าย');
+    el('aceDashBanner').innerHTML = banners;
+    el('aceDashCards').innerHTML = [
+      card('ยอดจริง (' + u + ')', num(k.actual), 'ถึง ' + esc(k.cutoff) + (k.actualOnOffDays ? ' · รวมยอดในวันหยุด ' + num(k.actualOnOffDays) : '')),
+      card('เป้าหมายเดือน', num(k.target), k.targetRef ? 'เวอร์ชัน ' + k.targetRef.version : 'ยังไม่ได้ตั้ง'),
+      card('ทำได้แล้ว', pct(k.achievementPct), 'เวลาผ่านไป ' + pct(k.timeProgressPct)),
+      card('ควรได้ ณ วันนี้', num(k.expectedToDate), 'ส่วนต่าง ' + (k.gap === null ? 'N/A' : (k.gap >= 0 ? '+' : '') + num(k.gap))),
+      card('ต้องทำต่อวัน', k.requiredState === 'ACHIEVED' ? 'ถึงเป้าแล้ว' : (k.requiredState === 'CLOSING' ? 'ปิดเดือน' : num(k.dailyRequired)), 'ค่าเฉลี่ยที่ทำได้ ' + num(k.avgDaily) + '/วัน'),
+      card('คาดการณ์สิ้นเดือน', num(k.forecast), pct(k.forecastAchievementPct) + ' ของเป้า · ' + esc(k.forecastMethod)),
+      card('ความเสี่ยง', badge(k.risk), esc(DSTATE[k.dataState] || k.dataState)),
+      card('วันทำงาน', num(k.elapsedDays) + ' / ' + num(k.plannedDays), 'เหลือ ' + num(k.remainingDays) + ' วัน · ข้อมูลครบ ' + pct(k.coverage === null ? null : k.coverage * 100))
+    ].join('');
+    renderDashChart(k);
+    el('aceDashChartNote').textContent = 'เส้นยอดที่ควรได้คำนวณจากวันทำงานตามแผน (' + k.calendarBasis + '). วันที่ไม่มีข้อมูลไม่ถูกนับเป็น 0. ความครบของข้อมูล: ' + k.coverageBasis;
+    var fc = k.forecasts, sc = k.scenarios;
+    el('aceDashForecast').innerHTML = table(['วิธี', 'คาดการณ์ (' + u + ')', '% ของเป้า'], [
+      ['เฉลี่ยทั้งเดือน (Linear)' + (k.forecastMethod === 'LINEAR' ? ' ●' : ''), num(fc.LINEAR), pct(k.target > 0 && fc.LINEAR !== null ? fc.LINEAR / k.target * 100 : null)],
+      ['เฉลี่ยเคลื่อนที่ (Moving Avg)' + (k.forecastMethod === 'MOVING_AVG' ? ' ●' : ''), num(fc.MOVING_AVG), pct(k.target > 0 && fc.MOVING_AVG !== null ? fc.MOVING_AVG / k.target * 100 : null)],
+      ['ถ่วงน้ำหนักวันล่าสุด (Weighted)' + (k.forecastMethod === 'WEIGHTED' ? ' ●' : ''), num(fc.WEIGHTED), pct(k.target > 0 && fc.WEIGHTED !== null ? fc.WEIGHTED / k.target * 100 : null)],
+      ['กรณีระมัดระวัง (Conservative)', num(sc.conservative), pct(k.target > 0 && sc.conservative !== null ? sc.conservative / k.target * 100 : null)],
+      ['กรณีดี (Optimistic)', num(sc.optimistic), pct(k.target > 0 && sc.optimistic !== null ? sc.optimistic / k.target * 100 : null)]
+    ], [1, 2]) + T('div', 'class="ace-note mt-2"', 'สมมติฐาน: ใช้ยอดถึงวันที่ ' + esc(k.cutoff) + ' (วันนี้ยังไม่ปิดจึงไม่นับ) · วันทำงานเหลือ ' + num(k.remainingDays) + ' วัน · มีข้อมูล ' + num(k.observedDays) + ' วัน · กรณีระมัดระวัง/ดี ใช้ ' + esc(sc.basis) + ' ไม่ใช่ช่วงความเชื่อมั่นทางสถิติ');
+    el('aceDashMatrix').innerHTML = table(['ทีม', 'ยอดจริง', 'เป้า', 'ทำได้', 'ส่วนต่างจากที่ควรได้', 'คาดการณ์', 'ต่อวันที่ต้องทำ', 'ข้อมูลครบ', 'ความเสี่ยง'],
+      data.teamMatrix.map(function(t) { return [esc(t.team), num(t.actual), num(t.target), pct(t.achievementPct), t.gap === null ? 'N/A' : num(t.gap), pct(t.forecastAchievementPct),
+        t.requiredState === 'ACHIEVED' ? 'ถึงเป้า' : num(t.dailyRequired), pct(t.coverage === null ? null : t.coverage * 100), badge(t.risk)]; }), [1, 2, 3, 4, 5, 6, 7]);
+    el('aceDashFresh').textContent = 'แหล่งข้อมูล: ' + data.source + ' · นำเข้าล่าสุด ' + (data.freshness.lastImportAt || '—') + ' · ยอดล่าสุดวันที่ ' + (data.freshness.lastFactDate || '—') +
+      ' · สูตร ' + meta.calcVersion + ' · รหัสอ้างอิง ' + meta.correlationId;
+  }
+
+  function destroyChart(id) { if (state.charts[id]) { state.charts[id].destroy(); state.charts[id] = null; } }
+
+  function renderDashChart(k) {
+    destroyChart('dash');
+    if (!window.Chart) return;
+    var labels = [], cum = [], exp = [], tgt = [];
+    var running = 0, weightSoFar = 0;
+    k.series.forEach(function(d) {
+      labels.push(d.date.slice(8));
+      if (d.planned) weightSoFar += d.weight || 0;
+      if (d.date <= k.cutoff) { if (d.actual !== null) running += d.actual; cum.push(running); } else cum.push(null);
+      exp.push(k.target > 0 && k.totalWeight > 0 ? k.target * weightSoFar / k.totalWeight : null);
+      tgt.push(k.target > 0 ? k.target : null);
+    });
+    state.charts.dash = new Chart(el('aceDashChart'), {
+      type: 'line',
+      data: { labels: labels, datasets: [
+        { label: 'ยอดสะสมจริง', data: cum, borderColor: '#2f5fd0', backgroundColor: 'rgba(47,95,208,.10)', fill: true, tension: .25, spanGaps: false, pointRadius: 2 },
+        { label: 'ยอดที่ควรได้ตามแผน', data: exp, borderColor: '#22a06b', borderDash: [6, 4], pointRadius: 0, fill: false },
+        { label: 'เป้าหมาย', data: tgt, borderColor: '#d0342c', borderWidth: 1, pointRadius: 0, fill: false }
+      ] },
+      options: { responsive: true, maintainAspectRatio: false, animation: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : undefined,
+        interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+    });
+  }
+
+  /* ---------- Ranking ---------- */
+  function loadRank() {
+    var f = filters();
+    el('aceRankTable').innerHTML = skel(5);
+    var team = f.scope.type === 'TEAM' ? f.scope.id : 'ALL';
+    rpc('aceGetProductivity', [f.period, f.unit, team, ''], function(d) {
+      el('aceRankNote').textContent = 'ถึงวันที่ ' + d.cutoff + ' · สแกนล่าสุด ' + (d.lastScanDate || '—') + ' · เข้าอันดับเมื่อทำงาน ≥ ' + d.settings.minRankDays + ' วัน และมียอด ≥ ' + Math.round(d.settings.coverageThreshold * 100) + '% ของวันทำงาน · ' + d.notes.join(' · ') + ' · เทียบกับ ' + d.compareTo.period + ' ถึง ' + d.compareTo.through;
+      el('aceRankTable').innerHTML = table(['อันดับ', 'ชื่อ', 'ทีม', 'ยอดรวม', 'วันทำงานจริง', 'มียอด', 'ต่อวัน', 'ต่อ Session', 'ต่อชม. LIVE', 'ทำได้ % เป้า', 'เติบโต', 'หมายเหตุ'],
+        d.rows.map(function(r) { return [r.rank === null ? '—' : String(r.rank), esc(r.stgeName), esc(r.team), num(r.actual), num(r.workedDays), num(r.workedDaysWithData), num(r.perDay), num(r.perSession), num(r.perHour), pct(r.achievementPct),
+          r.growthState === 'NEW_PERFORMANCE' ? 'ผลงานใหม่' : pct(r.growthPct), esc(r.excludedReason || (r.salesOnNonWorkedDays ? 'มียอด ' + r.salesOnNonWorkedDays + ' วันที่ไม่มีสแกน' : ''))]; }), [0, 3, 4, 5, 6, 7, 8, 9, 10]);
+    }, function(e) { el('aceRankTable').innerHTML = T('div', 'class="ace-banner err"', esc(e.message)); });
+  }
+
+  /* ---------- Contribution ---------- */
+  function loadContrib() {
+    var f = filters();
+    el('aceContribTeams').innerHTML = skel(3); el('aceContribPersons').innerHTML = skel(5);
+    rpc('aceGetContribution', [f.period, f.unit, ''], function(c) {
+      el('aceContribCards').innerHTML = [
+        card('ยอดรวมองค์กร', num(c.orgActual), 'ถึง ' + esc(c.cutoff)),
+        card('ไม่ระบุทีม (Unallocated)', num(c.unallocated), pct(c.unallocatedPct)),
+        card('Pareto 80%', c.paretoCount === null ? 'N/A' : num(c.paretoCount) + ' คน', 'จาก ' + num(c.paretoOf) + ' คนที่มียอด'),
+        card('3 อันดับแรกรวมกัน', pct(c.top3SharePct), 'ความกระจุกตัวของยอด')
+      ].join('');
+      el('aceContribTeams').innerHTML = table(['ทีม', 'ยอด', 'สัดส่วน', 'เดือนก่อน (ช่วงเดียวกัน)'], c.teams.map(function(t) { return [esc(t.team), num(t.actual), pct(t.sharePct), pct(t.prevSharePct)]; }), [1, 2, 3]) +
+        T('div', 'class="ace-note mt-2"', 'ตรวจยอด: รวมทุกทีม + ไม่ระบุทีม = ' + num(c.reconciliation.teamSum) + ' · ยอดองค์กร ' + num(c.reconciliation.orgActual) + ' · ผลรวมสัดส่วนหลังปัดเศษ ' + num(c.reconciliation.roundedShareSum, 2) + '%' + (c.hasNegative ? ' · มีค่าติดลบ จึงแสดงเป็นตาราง' : ''));
+      el('aceContribPersons').innerHTML = table(['ชื่อ', 'ทีม', 'ยอด', 'สัดส่วนในทีม', 'สัดส่วนในองค์กร', 'สะสม'], c.persons.slice(0, 100).map(function(p) { return [esc(p.stgeName), esc(p.team), num(p.actual), pct(p.teamSharePct), pct(p.orgSharePct), pct(p.cumulativePct)]; }), [2, 3, 4, 5]);
+    }, function(e) { el('aceContribTeams').innerHTML = T('div', 'class="ace-banner err"', esc(e.message)); el('aceContribPersons').innerHTML = ''; });
+  }
+
+  /* ---------- Trend ---------- */
+  function loadTrend() {
+    var f = filters();
+    el('aceTrendMonthly').innerHTML = skel(4);
+    rpc('aceGetHistoricalTrend', [f.scope, f.unit, 6], function(d) {
+      el('aceTrendMonthly').innerHTML = table(['เดือน', 'ยอดรวม', 'วันที่มีข้อมูล', 'เทียบเดือนก่อน', 'ฐานการเทียบ'], d.monthly.map(function(m) {
+        return [esc(m.period) + (m.complete ? '' : ' (ยังไม่จบ)'), num(m.actual), num(m.daysWithData), m.mom.state === 'NEW_PERFORMANCE' ? 'ผลงานใหม่' : pct(m.mom.pct), esc(m.momBasis || '—')];
+      }), [1, 2, 3]);
+      el('aceTrendNote').textContent = d.note;
+      destroyChart('trend');
+      if (!window.Chart) return;
+      state.charts.trend = new Chart(el('aceTrendChart'), {
+        type: 'bar',
+        data: { labels: d.daily.map(function(x) { return x.date.slice(5); }), datasets: [
+          { type: 'bar', label: 'ยอดรายวัน', data: d.daily.map(function(x) { return x.actual; }), backgroundColor: 'rgba(47,95,208,.35)' },
+          { type: 'line', label: 'เฉลี่ย 7 วัน', data: d.daily.map(function(x) { return x.rolling7; }), borderColor: '#22a06b', pointRadius: 0, tension: .3 }
+        ] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+      });
+    }, function(e) { el('aceTrendMonthly').innerHTML = T('div', 'class="ace-banner err"', esc(e.message)); });
+  }
+
+  /* ---------- Data quality ---------- */
+  function loadDq() {
+    var f = filters();
+    el('aceDqMissing').innerHTML = skel(4); el('aceDqOdd').innerHTML = ''; el('aceDqIssues').innerHTML = '';
+    var team = f.scope.type === 'TEAM' ? f.scope.id : 'ALL';
+    rpc('aceGetDataQuality', [f.period, f.unit, team, ''], function(d) {
+      el('aceDqCards').innerHTML = [
+        card('วันทำงานที่ยังไม่มียอด', num(d.missing.count), 'NOT_RECORDED ถึง ' + esc(d.cutoff)),
+        card('ยอด 0 ที่ยืนยันแล้ว', num(d.trueZero.count), 'TRUE_ZERO'),
+        card('มียอดแต่ไม่มีสแกน', num(d.salesNoScan.count), 'สแกนล่าสุด ' + esc(d.lastScanDate || '—')),
+        card('มียอดในวันลา', num(d.salesOnLeave.count), 'เก็บยอดไว้ รอผู้ตรวจระบุ')
+      ].join('');
+      el('aceDqMissing').innerHTML = table(['วันที่', 'ชื่อ', 'ทีม', 'สถานะงาน'], d.missing.rows.slice(0, 300).map(function(r) { return [esc(r.date), esc(r.stgeName), esc(r.team), esc(WSTATUS[r.workStatus] || r.workStatus)]; })) +
+        (d.missing.count > 300 ? T('div', 'class="ace-note mt-2"', 'แสดง 300 จาก ' + num(d.missing.count) + ' รายการ') : '');
+      el('aceDqOdd').innerHTML = table(['วันที่', 'ชื่อ', 'ทีม', 'ยอด', 'กรณี'], d.salesNoScan.rows.map(function(r) { return [esc(r.date), esc(r.stgeName), esc(r.team), num(r.value), 'ไม่มีสแกน']; })
+        .concat(d.salesOnLeave.rows.map(function(r) { return [esc(r.date), esc(r.stgeName), esc(r.team), num(r.value), 'วันลา']; })), [3]);
+      el('aceDqIssues').innerHTML = table(['เวลา', 'แหล่ง', 'แถว', 'ปัญหา'], d.importIssues.map(function(i) { return [esc(i.at), esc(i.source), esc(i.rowRef), esc(i.reason)]; }));
+    }, function(e) { el('aceDqMissing').innerHTML = T('div', 'class="ace-banner err"', esc(e.message)); });
+  }
+
+  /* ---------- Import ---------- */
+  function loadImport() {
+    loadJobs();
+    if (state.sheetListLoaded) return;
+    rpc('aceListImportSources', [], function(d) {
+      state.sheetListLoaded = true;
+      el('aceSheetPick').innerHTML = d.sheets.map(function(s) {
+        var label = (s.book === 'SOURCE' ? 'ไฟล์ต้นฉบับ' : 'ฐานข้อมูลพอร์ทัล') + ' › ' + s.sheet + ' (' + s.rows + ' แถว)';
+        return T('option', 'value="' + esc(s.book + '|' + s.sheet) + '"', esc(label));
+      }).join('');
+    }, function() {});
+  }
+
+  function loadJobs() {
+    rpc('aceListImportJobs', [], function(d) {
+      el('aceJobs').innerHTML = table(['เวลา', 'แหล่ง', 'ใหม่', 'แทนค่าเดิม', 'ซ้ำ', 'ผิดพลาด', 'โดย'], d.jobs.map(function(j) { return [esc(j.createdAt), esc(j.sourceRef), num(j.rowsNew), num(j.rowsReplaced), num(j.rowsDuplicate), num(j.rowsError), esc(j.createdBy)]; }), [2, 3, 4, 5]);
+    }, function() {});
+  }
+
+  function headRows() { return (el('aceSrcSheet').classList.contains('d-none') ? state.fileRows : state.sheetRows) || []; }
+
+  function showMapping() {
+    var rows = headRows();
+    if (!rows.length) return;
+    el('aceMapPanel').classList.remove('d-none');
+    el('acePreviewPanel').classList.add('d-none');
+    renderMappingOptions();
+    var show = rows.slice(0, 6).map(function(r) { return r.slice(0, 30).map(function(c) { return esc(String(c == null ? '' : c).slice(0, 40)); }); });
+    var width = Math.min(30, Math.max.apply(null, rows.slice(0, 6).map(function(r) { return r.length; })));
+    var head = []; for (var i = 0; i < width; i++) head.push(colName(i));
+    el('aceHeadPreview').innerHTML = table(head, show);
+  }
+
+  function colName(i) { var s = '', n = i + 1; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+
+  function renderMappingOptions() {
+    var rows = headRows();
+    var hr = Math.max(1, Number(el('aceHeaderRow').value) || 1);
+    var header = rows[hr - 1] || [];
+    var width = Math.max.apply(null, rows.slice(0, 6).map(function(r) { return r.length; }).concat([header.length]));
+    var opts = T('option', 'value=""', '— ไม่มี —');
+    for (var i = 0; i < Math.min(width, 80); i++) opts += T('option', 'value="' + i + '"', esc(colName(i) + ' · ' + String(header[i] == null ? '' : header[i]).slice(0, 30)));
+    var guess = { employeeId: /(employee|รหัส|staff id|emp)/i, stageName: /(stage|stge|ชื่อ|name|vj)/i, team: /(team|ทีม)/i, date: /(date|วันที่|day)/i,
+      value: /(coin|diamond|ยอด|value|amount|revenue|score|คะแนน)/i, unit: /(unit|หน่วย)/i, channel: /(channel|ช่อง|room|ห้อง)/i, externalId: /(record id|external|ref)/i,
+      sessions: /(session)/i, liveMinutes: /(minute|นาที)/i };
+    document.querySelectorAll('#aceMapPanel .ace-col').forEach(function(sel) {
+      var prev = sel.value;
+      sel.innerHTML = opts;
+      if (prev !== '' && Number(prev) < width) { sel.value = prev; return; }
+      var key = sel.getAttribute('data-col');
+      if (!guess[key]) return;
+      for (var c = 0; c < header.length; c++) { if (guess[key].test(String(header[c] || ''))) { sel.value = String(c); break; } }
+    });
+    toggleLayout();
+  }
+
+  function toggleLayout() {
+    var wide = el('aceLayout').value === 'WIDE';
+    document.querySelectorAll('#aceMapPanel .ace-long').forEach(function(n) { n.classList.toggle('d-none', wide); });
+    document.querySelectorAll('#aceMapPanel .ace-wide').forEach(function(n) { n.classList.toggle('d-none', !wide); });
+  }
+
+  function mappingFromForm() {
+    var columns = {};
+    document.querySelectorAll('#aceMapPanel .ace-col').forEach(function(sel) { if (sel.value !== '' && !sel.closest('.d-none')) columns[sel.getAttribute('data-col')] = Number(sel.value); });
+    return { layout: el('aceLayout').value, headerRow: Math.max(1, Number(el('aceHeaderRow').value) || 1), columns: columns, fixedUnit: el('aceFixedUnit').value, period: el('aceWidePeriod').value };
+  }
+
+  function readFile(file) {
+    if (!file) return;
+    if (!window.XLSX) { toast('ยังโหลดไม่เสร็จ', 'กรุณารอสักครู่แล้วเลือกไฟล์อีกครั้ง', 'warning'); return; }
+    if (file.size > 15 * 1024 * 1024) { toast('ไฟล์ใหญ่เกินไป', 'ขนาดไฟล์ต้องไม่เกิน 15 MB', 'warning'); return; }
+    var isCsv = /\.csv$/i.test(file.name);
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        var wb = isCsv ? XLSX.read(String(e.target.result).replace(/^\ufeff/, ''), { type: 'string', raw: true })
+          : XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false });
+        var ws = wb.Sheets[wb.SheetNames[0]];
+        state.fileRows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+        state.fileName = file.name;
+        showMapping();
+      } catch (err) { toast('อ่านไฟล์ไม่ได้', String(err && err.message || err), 'error'); }
+    };
+    if (isCsv) reader.readAsText(file, 'utf-8'); else reader.readAsArrayBuffer(file);
+  }
+
+  function newKey() { return 'K' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+
+  function preview() {
+    var src = el('aceSrcSheet').classList.contains('d-none') ? 'FILE' : 'SHEET';
+    var req = { sourceType: src, mapping: mappingFromForm(), mode: el('aceMode').value };
+    if (src === 'FILE') { if (!state.fileRows) { toast('ยังไม่ได้เลือกไฟล์', 'เลือกไฟล์ CSV หรือ Excel ก่อน', 'warning'); return; } req.rows = state.fileRows; req.fileName = state.fileName; }
+    else { var pick = (el('aceSheetPick').value || '').split('|'); req.book = pick[0]; req.sheetName = pick.slice(1).join('|'); }
+    var btn = el('acePreviewBtn');
+    btn.disabled = true;
+    el('acePreviewPanel').classList.remove('d-none');
+    el('acePreviewBody').innerHTML = skel(4);
+    rpc('acePreviewImport', [req], function(p) {
+      btn.disabled = false;
+      state.preview = p; state.previewKey = newKey();
+      var c = p.counts;
+      var totals = Object.keys(p.totals).map(function(u) { return unitLabel(u) + ' ' + num(p.totals[u]); }).join(' · ') || '—';
+      var warn = '';
+      if (p.alreadyImportedJob) warn += T('div', 'class="ace-banner info"', 'ไฟล์และการจับคู่นี้เคยนำเข้าแล้ว (งาน ' + esc(p.alreadyImportedJob) + ') รายการที่ซ้ำจะไม่ถูกบันทึกซ้ำ');
+      if (p.peopleWithoutEmployeeId) warn += T('div', 'class="ace-banner"', 'มีพนักงาน ' + num(p.peopleWithoutEmployeeId) + ' คนที่ยังไม่มีรหัสพนักงาน ระบบจะใช้ชื่อ + ทีมแทน ควรเพิ่มรหัสในทะเบียน');
+      el('acePreviewBody').innerHTML = warn + T('div', 'class="ace-grid"', [
+        card('เพิ่มใหม่', num(c.add)), card('แทนค่าเดิม', num(c.replace), 'ค่าเดิมเก็บไว้เป็นประวัติ'), card('ซ้ำ (ข้าม)', num(c.duplicate)),
+        card('ค่าเปลี่ยนแต่ข้าม', num(c.skippedChanged)), card('ผิดพลาด', num(c.errors)), card('ยอดที่จะบันทึก', esc(totals))
+      ].join('')) +
+        T('div', 'class="fw-semibold mb-1"', 'ตัวอย่างรายการที่จะบันทึก') + T('div', 'class="ace-scroll mb-3"', table(['แถว', 'วันที่', 'ชื่อ', 'ทีม', 'หน่วย', 'ยอด', 'ค่าเดิม', 'สถานะ'],
+          p.add.concat(p.replace).slice(0, 50).map(function(r) { return [esc(r.rowRef), esc(r.date), esc(r.stgeName), esc(r.team), esc(unitLabel(r.unit)), num(r.value, 2), r.oldValue === undefined || r.oldValue === null ? '' : num(r.oldValue, 2), esc(r.dataStatus)]; }), [5, 6])) +
+        T('div', 'class="fw-semibold mb-1"', 'ข้อผิดพลาดและหมายเหตุ') + T('div', 'class="ace-scroll"', table(['แถว', 'ระดับ', 'รายละเอียด'], p.issues.slice(0, 100).map(function(i) { return [esc(i.rowRef), esc(i.severity), esc(i.reason)]; })));
+      el('aceCommitBtn').disabled = !(c.add + c.replace);
+    }, function(e) { btn.disabled = false; el('acePreviewBody').innerHTML = T('div', 'class="ace-banner err"', esc(e.message)); el('aceCommitBtn').disabled = true; });
+  }
+
+  function commit() {
+    if (!state.preview) return;
+    var btn = el('aceCommitBtn');
+    btn.disabled = true;
+    btn.innerHTML = T('span', 'class="spinner-border spinner-border-sm me-1"', '') + 'กำลังบันทึก…';
+    rpc('aceCommitImport', [state.preview.previewId, state.previewKey], function(r) {
+      btn.textContent = 'บันทึกยอด';
+      el('acePreviewPanel').classList.add('d-none');
+      state.preview = null;
+      state.loaded = {};
+      toast(r.idempotent ? 'ไม่มีรายการใหม่' : 'บันทึกแล้ว', r.idempotent ? 'รายการนี้บันทึกไปแล้ว ระบบไม่บันทึกซ้ำ' : 'เพิ่มใหม่ ' + num(r.counts.add) + ' · แทนค่าเดิม ' + num(r.counts.replace) + ' · ซ้ำ ' + num(r.counts.duplicate), 'success');
+      loadJobs();
+    }, function(e) { btn.disabled = false; btn.textContent = 'บันทึกยอด'; toast('บันทึกไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  function downloadTemplate() {
+    var csv = 'business_date,employee_id,stage_name,team,metric_unit,value,channel,sessions,live_minutes\n2026-12-01,EMP0001,ตัวอย่าง,T-ACE,COINS,12500,@channel,2,180\n2026-12-01,EMP0002,ตัวอย่าง2,T-ACE,COINS,0,@channel2,1,60\n';
+    var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ACE_KPI_import_template.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  /* ---------- Targets ---------- */
+  function loadTargets() {
+    var f = filters();
+    el('aceTargets').innerHTML = skel(3);
+    rpc('aceListTargets', [f.period], function(d) {
+      var nameOf = function(t) {
+        if (t.scopeType === 'ORG') return 'ทั้งองค์กร';
+        if (t.scopeType === 'PERSON') { var p = state.boot.people.filter(function(x) { return x.personId === t.scopeId; })[0]; return p ? p.stgeName + ' · ' + p.team : t.scopeId; }
+        return 'ทีม ' + t.scopeId;
+      };
+      el('aceTargets').innerHTML = table(['ขอบเขต', 'หน่วย', 'เป้าหมาย', 'เวอร์ชัน', 'โดย', 'หมายเหตุ', ''], d.targets.map(function(t) {
+        return [esc(nameOf(t)), esc(unitLabel(t.unit)), num(t.targetValue), String(t.version), esc(t.createdBy), esc(t.note),
+          can('kpi.target') ? T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-ace-retire="' + esc(t.targetId) + '"', 'ยกเลิก') : ''];
+      }), [2, 3]);
+    }, function(e) { el('aceTargets').innerHTML = T('div', 'class="ace-banner err"', esc(e.message)); });
+  }
+
+  function saveTarget() {
+    var f = filters();
+    var scope = el('aceTgScope').value;
+    var value = el('aceTgValue').value;
+    if (value === '' || !(Number(value) >= 0)) { toast('ข้อมูลไม่ครบ', 'กรอกเป้าหมายเป็นตัวเลขตั้งแต่ 0 ขึ้นไป', 'warning'); return; }
+    var btn = el('aceTgSave');
+    btn.disabled = true;
+    rpc('aceSaveTarget', [{ scopeType: scope, scopeId: scope === 'ORG' ? 'ORG' : el('aceTgId').value, period: f.period, unit: el('aceTgUnit').value, targetValue: Number(value), note: el('aceTgNote').value }], function(r) {
+      btn.disabled = false;
+      el('aceTgValue').value = ''; el('aceTgNote').value = '';
+      state.loaded = {};
+      toast('บันทึกแล้ว', 'เป้าหมายเวอร์ชัน ' + r.version + ' ของเดือน ' + f.period, 'success');
+      loadTargets();
+    }, function(e) { btn.disabled = false; toast('บันทึกไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  /* ---------- Settings ---------- */
+  function loadSettings() {
+    if (!can('kpi.settings')) return;
+    rpc('aceGetHubSettings', [], function(d) {
+      var s = d.settings;
+      var field = function(id, label, value, attrs) { return T('div', '', T('label', 'for="' + id + '"', esc(label)) + '\x3Cinput class="form-control form-control-sm" id="' + id + '" value="' + esc(value) + '" ' + (attrs || '') + '>'); };
+      var select = function(id, label, value, options) { return T('div', '', T('label', 'for="' + id + '"', esc(label)) + T('select', 'class="form-select form-select-sm" id="' + id + '"', options.map(function(o) { return T('option', 'value="' + o[0] + '"' + (o[0] === value ? ' selected' : ''), esc(o[1])); }).join(''))); };
+      el('aceSettingsForm').innerHTML = [
+        field('aceSetMinHistory', 'วันข้อมูลขั้นต่ำก่อนคาดการณ์', s.minHistoryDays, 'type="number" min="1" max="31"'),
+        field('aceSetCoverage', 'ความครบของข้อมูลขั้นต่ำ (%)', Math.round(s.coverageThreshold * 100), 'type="number" min="0" max="100"'),
+        field('aceSetMoving', 'หน้าต่างค่าเฉลี่ยเคลื่อนที่ (วันทำงาน)', s.movingWindow, 'type="number" min="1" max="31"'),
+        field('aceSetWeighted', 'หน้าต่างแบบถ่วงน้ำหนัก (วันทำงาน)', s.weightedWindow, 'type="number" min="1" max="62"'),
+        field('aceSetRankDays', 'วันทำงานขั้นต่ำเพื่อเข้าอันดับ', s.minRankDays, 'type="number" min="1" max="31"'),
+        select('aceSetMethod', 'วิธีคาดการณ์หลัก', s.forecastMethod, [['LINEAR', 'เฉลี่ยทั้งเดือน'], ['MOVING_AVG', 'เฉลี่ยเคลื่อนที่'], ['WEIGHTED', 'ถ่วงน้ำหนักวันล่าสุด']]),
+        select('aceSetTie', 'อันดับเท่ากัน', s.tieRule, [['SHARED', 'ใช้อันดับร่วม 1,2,2,4'], ['DENSE', 'ใช้อันดับต่อเนื่อง 1,2,2,3']]),
+        field('aceSetExceeded', 'เกินเป้า เมื่อคาดการณ์ ≥ (%)', s.riskBands.exceeded, 'type="number"'),
+        field('aceSetOnTrack', 'ตามเป้า ≥ (%)', s.riskBands.onTrack, 'type="number"'),
+        field('aceSetWarning', 'เฝ้าระวัง ≥ (%)', s.riskBands.warning, 'type="number"'),
+        field('aceSetHighRisk', 'เสี่ยงสูง ≥ (%) (ต่ำกว่านี้ = วิกฤต)', s.riskBands.highRisk, 'type="number"')
+      ].join('');
+      var f = d.flags.kpi;
+      el('aceFlagMode').value = f === true ? 'all' : (Array.isArray(f) && f.length ? 'pilot' : 'off');
+      el('aceFlagUsers').value = Array.isArray(f) ? f.join(', ') : '';
+    }, function() {});
+    if (can('audit.view')) rpc('aceGetAuditLog', [], function(d) {
+      el('aceAudit').innerHTML = table(['เวลา', 'ผู้ทำ', 'การกระทำ', 'รายการ', 'รายละเอียด', 'รหัสอ้างอิง'], d.rows.map(function(a) { return [esc(a.at), esc(a.actor), esc(a.action), esc(a.entityType + ' ' + a.entityId), T('span', 'class="ace-note"', esc(a.diff.slice(0, 200))), esc(a.correlationId)]; }));
+    }, function() {});
+  }
+
+  function saveSettings() {
+    var v = function(id) { return Number(el(id).value); };
+    var payload = { minHistoryDays: v('aceSetMinHistory'), coverageThreshold: v('aceSetCoverage') / 100, movingWindow: v('aceSetMoving'), weightedWindow: v('aceSetWeighted'),
+      minRankDays: v('aceSetRankDays'), forecastMethod: el('aceSetMethod').value, tieRule: el('aceSetTie').value,
+      riskBands: { exceeded: v('aceSetExceeded'), onTrack: v('aceSetOnTrack'), warning: v('aceSetWarning'), highRisk: v('aceSetHighRisk') } };
+    var btn = el('aceSettingsSave'); btn.disabled = true;
+    rpc('aceSaveHubSettings', [payload], function() { btn.disabled = false; state.loaded = {}; toast('บันทึกแล้ว', 'เกณฑ์ใหม่ใช้กับการคำนวณทันที', 'success'); loadSettings(); },
+      function(e) { btn.disabled = false; toast('บันทึกไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  function saveFlag() {
+    var mode = el('aceFlagMode').value;
+    var value = mode === 'all' ? true : (mode === 'pilot' ? el('aceFlagUsers').value.split(',').map(function(x) { return x.trim(); }).filter(Boolean) : false);
+    var go = function() {
+      rpc('aceSetHubFlag', [value], function() {
+        toast('บันทึกแล้ว', mode === 'off' ? 'ปิดโมดูลแล้ว รีเฟรชหน้าเว็บเพื่อกลับเป็นระบบเดิม' : 'บันทึกการเปิดใช้งานแล้ว', 'success');
+      });
+    };
+    if (mode === 'off' && typeof showModalConfirm === 'function') showModalConfirm('ปิด ACE Operations Hub?', 'เมนู KPI & Intelligence จะหายไปสำหรับทุกคน ข้อมูลในชีต ACE_* ยังอยู่ครบ เปิดใหม่ได้จาก Apps Script (aceSetupHub)', go);
+    else go();
+  }
+
+  /* ---------- Events ---------- */
+  function bind() {
+    document.querySelectorAll('#aceTabs button').forEach(function(btn) { btn.addEventListener('click', function() { loadTab(btn.getAttribute('data-ace-tab')); }); });
+    el('aceTabs').addEventListener('keydown', function(e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var tabs = Array.prototype.filter.call(document.querySelectorAll('#aceTabs button'), function(b) { return !b.classList.contains('d-none'); });
+      var i = tabs.indexOf(document.activeElement);
+      if (i < 0) return;
+      var next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus(); next.click();
+    });
+    el('aceRefresh').addEventListener('click', function() { state.loaded = {}; loadTab(state.tab, true); });
+    ['aceMonth', 'aceUnit', 'aceScopeId'].forEach(function(id) { el(id).addEventListener('change', function() { state.loaded = {}; loadTab(state.tab, true); }); });
+    el('aceScopeType').addEventListener('change', function() { fillScope(el('aceScopeType'), el('aceScopeId')); state.loaded = {}; loadTab(state.tab, true); });
+    el('aceTgScope').addEventListener('change', function() { fillScope(el('aceTgScope'), el('aceTgId')); el('aceTgId').classList.remove('d-none'); el('aceTgId').disabled = el('aceTgScope').value === 'ORG'; });
+    document.querySelectorAll('input[name="aceSrc"]').forEach(function(r) { r.addEventListener('change', function() {
+      var sheet = document.querySelector('input[name="aceSrc"]:checked').value === 'SHEET';
+      el('aceSrcSheet').classList.toggle('d-none', !sheet); el('aceSrcFile').classList.toggle('d-none', sheet);
+      el('aceMapPanel').classList.add('d-none'); el('acePreviewPanel').classList.add('d-none');
+    }); });
+    el('aceFile').addEventListener('change', function(e) { readFile(e.target.files && e.target.files[0]); });
+    el('aceSheetLoad').addEventListener('click', function() {
+      var pick = (el('aceSheetPick').value || '').split('|');
+      if (!pick[0]) return;
+      var btn = el('aceSheetLoad'); btn.disabled = true;
+      rpc('aceReadSourceHead', [pick[0], pick.slice(1).join('|'), 8], function(d) { btn.disabled = false; state.sheetRows = d.rows; showMapping(); }, function(e) { btn.disabled = false; toast('อ่านชีตไม่ได้', e.message, 'error'); });
+    });
+    el('aceHeaderRow').addEventListener('change', renderMappingOptions);
+    el('aceLayout').addEventListener('change', toggleLayout);
+    el('acePreviewBtn').addEventListener('click', preview);
+    el('aceCommitBtn').addEventListener('click', commit);
+    el('aceCancelPreview').addEventListener('click', function() { el('acePreviewPanel').classList.add('d-none'); state.preview = null; });
+    el('aceTemplateLink').addEventListener('click', downloadTemplate);
+    el('aceTgSave').addEventListener('click', saveTarget);
+    el('aceTargets').addEventListener('click', function(e) {
+      var b = e.target.closest('[data-ace-retire]');
+      if (!b) return;
+      var id = b.getAttribute('data-ace-retire');
+      var go = function() { b.disabled = true; rpc('aceRetireTarget', [id], function() { state.loaded = {}; loadTargets(); }, function(err) { b.disabled = false; toast('ทำรายการไม่สำเร็จ', err.message, 'error'); }); };
+      if (typeof showModalConfirm === 'function') showModalConfirm('ยกเลิกเป้าหมายนี้?', 'เป้าหมายจะไม่ถูกใช้คำนวณอีก แต่ยังเก็บไว้ในชีตเป็นประวัติ', go); else go();
+    });
+    el('aceSettingsSave').addEventListener('click', saveSettings);
+    el('aceFlagSave').addEventListener('click', saveFlag);
+  }
+
+  /* ---------- Start: run after each sign-in, without touching the existing login code ---------- */
+  function start() {
+    bind();
+    var original = window.setupUserProfileUI;
+    if (typeof original === 'function') {
+      window.setupUserProfileUI = function() {
+        var out = original.apply(this, arguments);
+        try { window.setTimeout(boot, 400); } catch (e) {}
+        return out;
+      };
+    }
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.sessionToken) window.setTimeout(boot, 800);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
