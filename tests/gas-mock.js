@@ -1,0 +1,96 @@
+/* Minimal in-memory Apps Script mock: enough of SpreadsheetApp/Properties/Cache/Utilities/Lock/Html to run Code.gs + AceHub.gs. */
+const crypto = require('crypto');
+const fs = require('fs');
+const vm = require('vm');
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function fmtDate(d, tz, pattern) {
+  // Bangkok = UTC+7, no DST
+  const t = new Date(d.getTime() + 7 * 3600000);
+  const map = { yyyy: t.getUTCFullYear(), yy: String(t.getUTCFullYear()).slice(2), MM: pad(t.getUTCMonth() + 1), dd: pad(t.getUTCDate()), HH: pad(t.getUTCHours()), mm: pad(t.getUTCMinutes()), ss: pad(t.getUTCSeconds()), XXX: '+07:00' };
+  return pattern.replace(/'T'/g, 'T').replace(/yyyy|yy|MM|dd|HH|mm|ss|XXX/g, k => map[k]);
+}
+
+class Range {
+  constructor(sheet, r, c, nr, nc) { Object.assign(this, { sheet, r, c, nr, nc }); }
+  getValues() { const out = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) { const v = (this.sheet.data[this.r - 1 + i] || [])[this.c - 1 + j]; row.push(v === undefined ? '' : v); } out.push(row); } return out; }
+  getDisplayValues() { return this.getValues().map(r => r.map(v => v instanceof Date ? fmtDate(v, '', 'yyyy-MM-dd') : String(v))); }
+  getValue() { return this.getValues()[0][0]; }
+  setValues(vals) { vals.forEach((row, i) => row.forEach((v, j) => { const ri = this.r - 1 + i; while (this.sheet.data.length <= ri) this.sheet.data.push([]); this.sheet.data[ri][this.c - 1 + j] = v; })); return this; }
+  setValue(v) { return this.setValues([[v]]); }
+  setNumberFormat() { return this; }
+  setNumberFormats() { return this; }
+  setFontWeight() { return this; } setBackground() { return this; } setFontColor() { return this; }
+  clearContent() { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) { const row = this.sheet.data[this.r - 1 + i]; if (row) row[this.c - 1 + j] = ''; } return this; }
+}
+class Sheet {
+  constructor(name, data) { this.name = name; this.data = data || []; }
+  getName() { return this.name; }
+  getLastRow() { let n = this.data.length; while (n > 0 && (this.data[n - 1] || []).every(v => v === '' || v === undefined || v === null)) n--; return n; }
+  getLastColumn() { return this.data.reduce((m, r) => { let n = r.length; while (n > 0 && (r[n - 1] === '' || r[n - 1] === undefined)) n--; return Math.max(m, n); }, 0); }
+  getMaxRows() { return Math.max(1000, this.data.length); }
+  getMaxColumns() { return Math.max(26, this.getLastColumn()); }
+  getRange(r, c, nr, nc) { if (typeof r === 'string') throw new Error('A1 not supported'); return new Range(this, r, c, nr || 1, nc || 1); }
+  getDataRange() { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
+  appendRow(row) { this.data.splice(this.getLastRow(), 0, row.slice()); return this; }
+  clearContents() { this.data = []; return this; }
+  clear() { this.data = []; return this; }
+  deleteRow(r) { this.data.splice(r - 1, 1); }
+  deleteRows(r, n) { this.data.splice(r - 1, n); }
+  insertColumnAfter() {} setFrozenRows() {} autoResizeColumns() {} getSheetId() { return 1; } setColumnWidth() {} hideSheet() {}
+}
+class Spreadsheet {
+  constructor(id) { this.id = id; this.sheets = []; }
+  getId() { return this.id; }
+  getName() { return 'mock-' + this.id; }
+  getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; }
+  insertSheet(n) { const s = new Sheet(n); this.sheets.push(s); return s; }
+  getSheets() { return this.sheets.slice(); }
+  getUrl() { return 'https://example.invalid/' + this.id; }
+}
+
+function makeEnv(opts) {
+  const books = {};
+  const props = Object.assign({}, opts.props || {});
+  const cache = {};
+  const db = new Spreadsheet('DB'); books.DB = db;
+  const src = new Spreadsheet('SRC'); books.SRC = src;
+  const ctx = {
+    console: { log() {}, error() {}, warn() {} },
+    Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Error, Set, Map, Promise, parseInt, parseFloat, isFinite, isNaN, encodeURIComponent, decodeURIComponent,
+    SpreadsheetApp: { openById: id => { if (id === 'DB') return db; if (id === 'SRC') return src; throw new Error('no book ' + id); }, getActiveSpreadsheet: () => db, create: () => db, flush() {} },
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, deleteProperty: k => { delete props[k]; },
+      getProperties: () => Object.assign({}, props), setProperties: o => Object.assign(props, o) }) },
+    CacheService: { getScriptCache: () => ({
+      get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = String(v); }, remove: k => { delete cache[k]; },
+      putAll: o => Object.assign(cache, o), getAll: ks => { const o = {}; ks.forEach(k => { if (k in cache) o[k] = cache[k]; }); return o; }, removeAll: ks => ks.forEach(k => delete cache[k]) }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {}, hasLock: () => true }) },
+    Utilities: {
+      getUuid: () => crypto.randomUUID(),
+      formatDate: fmtDate,
+      computeDigest: (alg, text) => { const h = crypto.createHash(alg === 'MD5' ? 'md5' : 'sha256').update(String(text), 'utf8').digest(); return Array.from(h).map(b => (b > 127 ? b - 256 : b)); },
+      base64EncodeWebSafe: v => Buffer.from(Array.isArray(v) ? v.map(b => (b + 256) % 256) : String(v)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
+      DigestAlgorithm: { SHA_256: 'SHA_256', MD5: 'MD5' }, Charset: { UTF_8: 'UTF_8' }, sleep() {}
+    },
+    HtmlService: { createHtmlOutputFromFile: name => ({ getContent: () => fs.readFileSync(opts.repo + '/' + name + '.html', 'utf8') }) },
+    ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) },
+    Session: { getScriptTimeZone: () => 'Asia/Bangkok', getActiveUser: () => ({ getEmail: () => '' }), getEffectiveUser: () => ({ getEmail: () => '' }) },
+    MailApp: { sendEmail() {} }, DriveApp: {}, UrlFetchApp: { fetch() { throw new Error('offline'); } }
+  };
+  props.SPREADSHEET_ID = 'DB';
+  if (opts.withSource) props.SOURCE_SPREADSHEET_ID = 'SRC';
+  vm.createContext(ctx);
+  const code = fs.readFileSync(opts.repo + '/Code.gs', 'utf8').replace(/^\uFEFF/, '');
+  vm.runInContext(code + '\n;globalThis.__names = 1;', ctx, { filename: 'Code.gs' });
+  if (opts.withHub !== false) vm.runInContext(fs.readFileSync(opts.repo + '/AceHub.gs', 'utf8'), ctx, { filename: 'AceHub.gs' });
+  return { ctx, db, src, props, cache, Sheet };
+}
+
+function adminSession(env, username, role) {
+  const token = crypto.randomUUID() + crypto.randomUUID();
+  env.cache['AUTH_SESSION_' + token] = JSON.stringify({ sessionId: 's' + username, userType: 'Admin', username, name: username, role: role || 'Super Admin', issuedAt: Date.now() });
+  return { sessionToken: token, userType: 'Admin', username, name: username, role: role || 'Super Admin' };
+}
+
+module.exports = { makeEnv, adminSession, Sheet };

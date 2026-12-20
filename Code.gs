@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.8.0';
-const APP_RELEASE_DATE = '2026-12-14';
+const APP_VERSION = '1.9.0';
+const APP_RELEASE_DATE = '2026-12-20';
 const APP_CHANGELOG_ = [
+  { version: '1.9.0', date: '2026-12-20', title: 'เตรียมโมดูล ACE Operations Hub: KPI & Intelligence (ปิดไว้จนกว่าเจ้าของระบบเปิดใช้)',
+    notes: ['หน้าเดิมทุกหน้าทำงานเหมือนเดิม โมดูลใหม่อยู่ในไฟล์แยก AceHub.gs / AceHub.html',
+      'เมื่อเปิดใช้: ยอดจริงเทียบเป้า ยอดที่ควรได้ คาดการณ์สิ้นเดือน เป้าต่อวัน ความเสี่ยงรายทีม อันดับประสิทธิภาพ สัดส่วนยอด แนวโน้ม และคุณภาพข้อมูล',
+      'นำเข้ายอด Coins / Diamonds / คะแนน / บาท จากไฟล์ CSV / Excel หรือชีตเดิมแบบอ่านอย่างเดียว ไม่นับซ้ำ'] },
   { version: '1.8.0', date: '2026-12-14', title: 'ตารางงานรายเดือน: ดูว่าใครทำงาน / หยุดวันไหน ทั้งเดือนในหน้าเดียว',
     notes: ['เมนูใหม่ "ตารางงานรายเดือน" แสดงทุกคนเป็นแถว ทุกวันของเดือนเป็นคอลัมน์ ✓ = ทำงาน, – = หยุด, ล = ลา (นับจากไฟล์สแกนนิ้ว)',
       'เลือกดูเฉพาะ MC, VJ หรือทุกตำแหน่ง และกรองตามทีมได้ MC แสดงทุกทีมที่ทำในเดือนนั้น',
