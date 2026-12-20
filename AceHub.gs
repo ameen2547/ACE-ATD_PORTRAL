@@ -1503,6 +1503,7 @@ function aceHubClientInclude_() {
   // Later phases live in their own files; each adds its page only while its own flag is on,
   // and a missing file simply adds nothing.
   try { if (typeof aceSchedClientInclude_ === 'function') html += aceSchedClientInclude_(); } catch (e) {}
+  try { if (typeof aceWorkClientInclude_ === 'function') html += aceWorkClientInclude_(); } catch (e) {}
   return html;
 }
 

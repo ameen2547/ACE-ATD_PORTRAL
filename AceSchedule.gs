@@ -660,7 +660,7 @@ function acePublishRange(clientUser, from, to, team) {
       var avail = aceSchedAvailability_(ss, mcs, aceSchedDates_(from, to));
       var teamF = String(team || 'ALL').toLowerCase();
       var now = nowText_();
-      var published = 0, blocked = [];
+      var published = 0, blocked = [], publishedQueues = [];
       ctx.queues.filter(function(q) { return q.status === 'DRAFT' && q.businessDate >= from && q.businessDate <= to && (teamF === 'all' || q.team.toLowerCase() === teamF); }).forEach(function(q) {
         var errs = aceSchedConflictsFor_(ctx, q, '', '', avail).filter(function(c) { return c.severity === 'ERROR' && c.code !== 'ROOM_FULL'; });
         ctx.active.filter(function(a) { return a.queueId === q.queueId; }).forEach(function(a) {
@@ -669,7 +669,13 @@ function acePublishRange(clientUser, from, to, team) {
         if (errs.length) { blocked.push({ queueId: q.queueId, date: q.businessDate, room: q.roomName, reasons: errs.map(function(e) { return e.message; }).slice(0, 3) }); return; }
         aceHubUpdateById_(ACE_SCHED_SHEETS.QUEUES, 'QueueID', q.queueId, { Status: 'PUBLISHED', Version: q.version + 1, UpdatedAt: now, UpdatedBy: session.username });
         published++;
+        publishedQueues.push(q);
       });
+      // Tell the MCs (Phase 3 notification center), only when that module is installed and on.
+      if (publishedQueues.length && typeof aceWorkNotifySchedulePublished_ === 'function') {
+        var ids = publishedQueues.map(function(q) { return q.queueId; });
+        aceWorkNotifySchedulePublished_(ss, publishedQueues, ctx.active.filter(function(a) { return ids.indexOf(a.queueId) >= 0; }));
+      }
       aceHubAudit_(session, 'SCHEDULE_PUBLISH', 'Schedule', from + '..' + to, { team: team || 'ALL', published: published, blocked: blocked.length }, cid);
       return { published: published, blocked: blocked };
     });
