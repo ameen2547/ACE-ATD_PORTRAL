@@ -22,9 +22,14 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.13.0';
-const APP_RELEASE_DATE = '2026-12-20';
+const APP_VERSION = '1.14.0';
+const APP_RELEASE_DATE = '2026-12-21';
 const APP_CHANGELOG_ = [
+  { version: '1.14.0', date: '2026-12-21', title: 'ลายน้ำในไฟล์รายงานทุกไฟล์ และตารางงานรายเดือนแบบมีหัวรายงานและช่องลายเซ็น',
+    notes: ['ไฟล์ PDF, Excel และ Word ที่ส่งออกจากระบบมีลายน้ำ ACE WORK ATTENDANCE พร้อมชื่อผู้ออกรายงานและเวลา (หน้าพิมพ์ก็มีลายน้ำ)',
+      'Excel: ลายน้ำเป็นภาพพื้นหลังของชีตและพิมพ์ออกทุกหน้า ท้ายกระดาษบอกผู้ออกรายงาน · Word เปลี่ยนเป็นไฟล์ .docx จริง มีโลโก้ รายละเอียดรายงาน และช่องลายเซ็น',
+      'PDF ตารางงานรายเดือน: หัวรายงานมีโลโก้ เลขที่เอกสาร ผู้ออกรายงาน งวด ทีม แหล่งข้อมูล ตัวเลขสรุป และช่องลายเซ็นผู้จัดทำ ผู้ตรวจสอบ ผู้อนุมัติด้านล่าง',
+      'รายชื่อพนักงานและคิว MC ส่งออกเป็น Excel (มีลายน้ำ) แทน CSV'] },
   { version: '1.13.0', date: '2026-12-20', title: 'แจ้งเตือนรายบุคคลผ่าน LINE OA และหน้าสรุปสำหรับผู้ดูแล (ปิดไว้จนกว่าเจ้าของจะเปิด)',
     notes: ['พนักงานและผู้ดูแลแต่ละคนเชื่อม LINE ของตัวเองได้จากเมนู "LINE แจ้งเตือน" ด้วยรหัส 6 หลัก แล้วรับแจ้งเตือนส่วนตัว เช่น ผลการลา OT แก้เวลา ตารางคิว สลิป',
       'ในแชท LINE พิมพ์ เวลา / ลา / OT / ตาราง / สลิป / คำขอ / ประกาศ (พนักงาน) หรือ รออนุมัติ / สรุป / KPI / คิว (ผู้ดูแล) ได้ทันทีโดยไม่ใช้โควตา',

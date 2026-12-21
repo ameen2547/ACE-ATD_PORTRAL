@@ -458,7 +458,8 @@
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sum), 'สรุปรายคน');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lines), 'รายการ');
-    XLSX.writeFile(wb, 'ACE_Payroll_' + v.period.month + '_' + v.period.status + '.xlsx');
+    var name = 'ACE_Payroll_' + v.period.month + '_' + v.period.status + '.xlsx';
+    if (typeof window.aceWriteReportXlsx === 'function') window.aceWriteReportXlsx(wb, name); else XLSX.writeFile(wb, name);
   }
 
   /* ---------- Payslip ---------- */
@@ -500,6 +501,7 @@
     w.document.open();
     w.document.write(html);
     w.document.close();
+    if (typeof window.aceAddReportWatermark === 'function') window.aceAddReportWatermark(w.document);
     w.focus();
     window.setTimeout(function() { try { w.print(); } catch (e) {} }, 400);
   }

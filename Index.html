@@ -2064,7 +2064,7 @@
             </div>
             <div class="d-flex flex-wrap gap-2">
               <button type="button" class="btn btn-outline-primary btn-sm fw-bold" id="btnPrintMemberReport"><i class="fa-solid fa-print me-1"></i> พิมพ์ / บันทึก PDF</button>
-              <button type="button" class="btn btn-success btn-sm fw-bold" id="btnExportMemberReport"><i class="fa-solid fa-file-csv me-1"></i> ดาวน์โหลด CSV</button>
+              <button type="button" class="btn btn-success btn-sm fw-bold" id="btnExportMemberReport"><i class="fa-solid fa-file-excel me-1"></i> ดาวน์โหลด Excel</button>
             </div>
           </div>
 
@@ -3391,7 +3391,7 @@
       ctx.fillText(String(meta.title || 'รายงาน'), bx - 14 * u, by + bh * 0.72);
       ctx.fillStyle = '#e9e3ff'; ctx.font = '400 ' + (13.5 * u) + 'px ' + font;
       ctx.fillText('งวดข้อมูล: ' + String(meta.period || '-'), W - 18 * u, H * 0.66);
-      ctx.fillText('วันที่พิมพ์: ' + new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }), W - 18 * u, H * 0.84);
+      ctx.fillText('วันที่พิมพ์: ' + new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) + ' · ออกโดย ' + String(meta.reporter || reportIssuer_().name), W - 18 * u, H * 0.84);
       return c;
     }
     function drawPdfAckCanvas_(doc, widthPx) {
@@ -3414,32 +3414,309 @@
       ctx.fillText('ACE WORK ATTENDANCE · เอกสารสำหรับใช้ภายในองค์กร', 4, H / 2);
       return c;
     }
+    /* meta.ownHeader: the report draws its own header and sign-off boxes, so only the watermark and page numbers are added. */
     function saveBrandedPdf_(doc, report, options, meta) {
+      meta = meta || {};
       const landscape = options.jsPDF && options.jsPDF.orientation === 'landscape';
       const pageW = landscape ? 297 : 210, side = 8;
-      const contentW = pageW - side * 2, headerH = contentW * 0.085, ackH = contentW * 0.04;
-      const opts = Object.assign({}, options, { margin: [headerH + side + 4, side, ackH + side + 4, side] });
-      const inlineHeader = report.querySelector('header.header, header.head');
-      return Promise.all([loadPdfLogo_(), Promise.resolve(doc.fonts && doc.fonts.ready).catch(function() {})]).then(function(r) {
-        const logo = r[0];
-        let headerImg, ackImg;
-        try { headerImg = drawPdfHeaderCanvas_(doc, 2400, meta || {}, logo).toDataURL('image/png'); }
-        catch (e) { headerImg = drawPdfHeaderCanvas_(doc, 2400, meta || {}, null).toDataURL('image/png'); }
-        ackImg = drawPdfAckCanvas_(doc, 2400).toDataURL('image/png');
+      const contentW = pageW - side * 2, headerH = meta.ownHeader ? 0 : contentW * 0.085, ackH = meta.ownHeader ? 0 : contentW * 0.04;
+      const opts = Object.assign({}, options, { margin: meta.ownHeader ? [side, side, side + 3, side] : [headerH + side + 4, side, ackH + side + 4, side] });
+      const inlineHeader = meta.ownHeader ? null : report.querySelector('header.header, header.head');
+      const overlays = Array.from(doc.querySelectorAll('.ace-wm'));
+      return Promise.all([loadPdfLogo_(), Promise.resolve(doc.fonts && doc.fonts.ready).catch(function() {}), getReportWatermark_().catch(function() { return null; })]).then(function(r) {
+        const logo = r[0], wm = r[2];
+        let headerImg = null, ackImg = null;
+        if (!meta.ownHeader) {
+          try { headerImg = drawPdfHeaderCanvas_(doc, 2400, meta, logo).toDataURL('image/png'); }
+          catch (e) { headerImg = drawPdfHeaderCanvas_(doc, 2400, meta, null).toDataURL('image/png'); }
+          ackImg = drawPdfAckCanvas_(doc, 2400).toDataURL('image/png');
+        }
         if (inlineHeader) inlineHeader.style.display = 'none';
+        overlays.forEach(function(el) { el.style.display = 'none'; });
         return html2pdf().set(opts).from(report).toPdf().get('pdf').then(function(pdf) {
           const n = pdf.internal.getNumberOfPages();
           const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+          let wmW = pw * 0.9, wmH = wmW * 1130 / 1600;
+          if (wmH > ph * 0.9) { wmH = ph * 0.9; wmW = wmH * 1600 / 1130; }
           for (let i = 1; i <= n; i++) {
             pdf.setPage(i);
-            pdf.addImage(headerImg, 'PNG', side, side, pw - side * 2, headerH);
-            pdf.addImage(ackImg, 'PNG', side, ph - side - ackH, pw - side * 2, ackH);
+            if (headerImg) pdf.addImage(headerImg, 'PNG', side, side, pw - side * 2, headerH);
+            if (ackImg) pdf.addImage(ackImg, 'PNG', side, ph - side - ackH, pw - side * 2, ackH);
+            if (wm) pdf.addImage(wm.png, 'PNG', (pw - wmW) / 2, (ph - wmH) / 2, wmW, wmH, 'ace-wm', 'FAST');
             pdf.setFontSize(7); pdf.setTextColor(140, 140, 160);
             pdf.text(i + ' / ' + n, pw / 2, ph - 3, { align: 'center' });
           }
           pdf.save(opts.filename);
         });
-      }).finally(function() { if (inlineHeader) inlineHeader.style.display = ''; });
+      }).finally(function() {
+        if (inlineHeader) inlineHeader.style.display = '';
+        overlays.forEach(function(el) { el.style.display = ''; });
+      });
+    }
+
+    /* Report watermark + issuer, shared by every exported report:
+       popup print views and PDF pages (fixed overlay / stamped image), Excel (background + printed header picture)
+       and Word (picture behind the text in the page header). */
+    const REPORT_LIB_URLS_ = { jszip: 'https:\/\/cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js' };
+    const reportLibLoads_ = {};
+    function loadReportLib_(name, globalName) {
+      if (window[globalName]) return Promise.resolve(window[globalName]);
+      if (!reportLibLoads_[name]) {
+        reportLibLoads_[name] = new Promise(function(resolve, reject) {
+          const s = document.createElement('script');
+          s.src = REPORT_LIB_URLS_[name];
+          s.onload = function() { window[globalName] ? resolve(window[globalName]) : reject(new Error('โหลด ' + name + ' ไม่สำเร็จ')); };
+          s.onerror = function() { reportLibLoads_[name] = null; reject(new Error('โหลดเครื่องมือสร้างไฟล์ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่')); };
+          document.head.appendChild(s);
+        });
+      }
+      return reportLibLoads_[name];
+    }
+    function reportIssuer_() {
+      const u = currentUser || {};
+      const name = String(u.name || u.stgeName || u.username || 'ไม่ระบุ');
+      const role = String(u.role || '');
+      const now = new Date();
+      return {
+        name: name, role: role, username: String(u.username || ''),
+        date: now.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }),
+        dateTime: now.toLocaleString('th-TH', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        stamp: now.toLocaleString('sv-SE', { timeZone: 'Asia/Bangkok' }).replace(/[-: ]/g, '').slice(0, 12)
+      };
+    }
+    function loadReportLogoPng_(size) {
+      return loadPdfLogo_().then(function(logo) {
+        if (!logo) return null;
+        const c = document.createElement('canvas');
+        c.width = c.height = size;
+        c.getContext('2d').drawImage(logo, 0, 0, size, size);
+        return c;
+      });
+    }
+    /* One page-sized stamp: logo, product name, "internal use" line and who issued it, turned 28°.
+       The colour is baked in at a low alpha so the PNG can be laid over content anywhere. */
+    function drawReportWatermark_(logo, issuer, alpha) {
+      const W = 1600, H = 1130, c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d'), font = "'IBM Plex Sans Thai','Kanit',Tahoma,Arial,sans-serif";
+      ctx.translate(W / 2, H / 2); ctx.rotate(-28 * Math.PI / 180);
+      ctx.globalAlpha = alpha;
+      if (logo) { try { ctx.drawImage(logo, -120, -330, 240, 240); } catch (e) {} }
+      ctx.fillStyle = '#5b45b0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '700 118px ' + font;
+      ctx.fillText('ACE WORK ATTENDANCE', 0, 10, W * 0.95);
+      ctx.font = '600 52px ' + font;
+      ctx.fillText('เอกสารสำหรับใช้ภายในองค์กร · ห้ามเผยแพร่', 0, 120, W * 0.9);
+      ctx.font = '400 40px ' + font;
+      ctx.fillText('ออกโดย ' + issuer.name + ' · ' + issuer.dateTime, 0, 190, W * 0.9);
+      return c;
+    }
+    let reportWatermarkCache_ = null;
+    /* Promise of { png, printPng, issuer }: png is faint for overlays, printPng a little stronger for Excel/Word. */
+    function getReportWatermark_() {
+      const issuer = reportIssuer_();
+      const key = issuer.name + '|' + issuer.dateTime;
+      if (reportWatermarkCache_ && reportWatermarkCache_.key === key) return reportWatermarkCache_.promise;
+      const promise = Promise.all([loadPdfLogo_(), Promise.resolve(document.fonts && document.fonts.ready).catch(function() {})]).then(function(r) {
+        const logo = r[0];
+        let png, printPng;
+        try { png = drawReportWatermark_(logo, issuer, 0.085).toDataURL('image/png'); printPng = drawReportWatermark_(logo, issuer, 0.13).toDataURL('image/png'); }
+        catch (e) { png = drawReportWatermark_(null, issuer, 0.085).toDataURL('image/png'); printPng = drawReportWatermark_(null, issuer, 0.13).toDataURL('image/png'); }
+        return { png: png, printPng: printPng, issuer: issuer };
+      });
+      reportWatermarkCache_ = { key: key, promise: promise };
+      return promise;
+    }
+    /* Fixed overlay in a report window: shows on screen and on every printed page. Hidden while html2pdf
+       captures the page, because saveBrandedPdf_ stamps the same picture on each PDF page instead. */
+    function addReportWatermark_(targetDocument) {
+      if (!targetDocument || !targetDocument.body || targetDocument.querySelector('.ace-wm')) return Promise.resolve();
+      return getReportWatermark_().then(function(wm) {
+        const style = targetDocument.createElement('style');
+        style.textContent = '.ace-wm{position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:2147483000;background:url(' + wm.png + ') center center\/min(92vw,1100px) auto no-repeat;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+          '@media print{.ace-wm{background-size:92% auto}}';
+        targetDocument.head.appendChild(style);
+        const div = targetDocument.createElement('div');
+        div.className = 'ace-wm';
+        div.setAttribute('aria-hidden', 'true');
+        targetDocument.body.appendChild(div);
+      }).catch(function() {});
+    }
+    window.aceAddReportWatermark = addReportWatermark_;
+
+    function dataUrlToBytes_(dataUrl) {
+      const bin = atob(String(dataUrl).split(',')[1] || '');
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    function xmlText_(value) {
+      return String(value == null ? '' : value).replace(/[&<>"]/g, function(ch) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]; }).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+    }
+    /* Office files must not carry folder entries, which JSZip adds for every new path. */
+    function zipToBlob_(zip, mimeType) {
+      Object.keys(zip.files).forEach(function(n) { if (zip.files[n].dir) delete zip.files[n]; });
+      return zip.generateAsync({ type: 'blob', mimeType: mimeType, compression: 'DEFLATE' });
+    }
+    function downloadBlob_(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function() { URL.revokeObjectURL(url); }, 4000);
+    }
+
+    /* Excel: write the SheetJS workbook, then add to every sheet a background picture (seen in Excel on screen),
+       the same picture as a centred page-header graphic (&G, printed behind the cells) and a footer naming
+       who issued the file. Falls back to the plain file if the zip tool cannot load. */
+    const XL_REL_NS_ = 'http:\/\/schemas.openxmlformats.org/officeDocument/2006/relationships';
+    function insertBeforeFirst_(xml, tags, snippet) {
+      let at = -1;
+      tags.forEach(function(t) { const i = xml.indexOf('\x3C' + t); if (i >= 0 && (at < 0 || i < at)) at = i; });
+      if (at < 0) at = xml.lastIndexOf('\x3C/worksheet>');
+      return xml.slice(0, at) + snippet + xml.slice(at);
+    }
+    function watermarkXlsxBytes_(bytes, wm) {
+      return loadReportLib_('jszip', 'JSZip').then(function(JSZip) { return JSZip.loadAsync(bytes); }).then(function(zip) {
+        const sheets = Object.keys(zip.files).filter(function(p) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(p); });
+        zip.file('xl/media/ace_watermark.png', dataUrlToBytes_(wm.printPng));
+        zip.file('xl/drawings/vmlDrawingAceWm.vml',
+          '\x3Cxml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">' +
+          '\x3Co:shapelayout v:ext="edit">\x3Co:idmap v:ext="edit" data="1"/>\x3C/o:shapelayout>' +
+          '\x3Cv:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f">\x3Cv:stroke joinstyle="miter"/>\x3Cv:formulas>\x3Cv:f eqn="if lineDrawn pixelLineWidth 0"/>\x3Cv:f eqn="sum @0 1 0"/>\x3Cv:f eqn="sum 0 0 @1"/>\x3Cv:f eqn="prod @2 1 2"/>\x3Cv:f eqn="prod @3 21600 pixelWidth"/>\x3Cv:f eqn="prod @3 21600 pixelHeight"/>\x3Cv:f eqn="sum @0 0 1"/>\x3Cv:f eqn="prod @6 1 2"/>\x3Cv:f eqn="prod @7 21600 pixelWidth"/>\x3Cv:f eqn="sum @8 21600 0"/>\x3Cv:f eqn="prod @7 21600 pixelHeight"/>\x3Cv:f eqn="sum @10 21600 0"/>\x3C/v:formulas>\x3Cv:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/>\x3Co:lock v:ext="edit" aspectratio="t"/>\x3C/v:shapetype>' +
+          '\x3Cv:shape id="CH" o:spid="_x0000_s1025" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:520pt;height:367pt;z-index:1">\x3Cv:imagedata o:relid="rId1" o:title="ACE watermark"/>\x3Co:lock v:ext="edit" rotation="t"/>\x3C/v:shape>\x3C/xml>');
+        zip.file('xl/drawings/_rels/vmlDrawingAceWm.vml.rels', '\x3C?xml version="1.0" encoding="UTF-8" standalone="yes"?>\x3CRelationships xmlns="http:\/\/schemas.openxmlformats.org/package/2006/relationships">\x3CRelationship Id="rId1" Type="' + XL_REL_NS_ + '/image" Target="..\/media/ace_watermark.png"/>\x3C/Relationships>');
+        const footer = '&amp;L&amp;8ACE WORK ATTENDANCE · ใช้ภายในองค์กร&amp;C&amp;8ออกโดย ' + xmlText_(wm.issuer.name).replace(/&amp;/g, '&amp;&amp;') + ' · ' + xmlText_(wm.issuer.dateTime) + '&amp;R&amp;8หน้า &amp;P \/ &amp;N';
+        return zip.file('[Content_Types].xml').async('string').then(function(ct) {
+          if (!/Extension="png"/i.test(ct)) ct = ct.replace('\x3CDefault ', '\x3CDefault Extension="png" ContentType="image/png"/>\x3CDefault ');
+          if (!/Extension="vml"/i.test(ct)) ct = ct.replace('\x3CDefault ', '\x3CDefault Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>\x3CDefault ');
+          zip.file('[Content_Types].xml', ct);
+          return Promise.all(sheets.map(function(path) {
+            const relPath = path.replace('worksheets/', 'worksheets/_rels/') + '.rels';
+            const relFile = zip.file(relPath);
+            return Promise.all([zip.file(path).async('string'), relFile ? relFile.async('string') : Promise.resolve('')]).then(function(r) {
+              let xml = r[0], rels = r[1] || '\x3C?xml version="1.0" encoding="UTF-8" standalone="yes"?>\x3CRelationships xmlns="http:\/\/schemas.openxmlformats.org/package/2006/relationships">\x3C/Relationships>';
+              if (xml.indexOf('\x3CheaderFooter') >= 0 || xml.indexOf('\x3Cpicture') >= 0) return;
+              rels = rels.replace('\x3C/Relationships>', '\x3CRelationship Id="rIdAceWmPic" Type="' + XL_REL_NS_ + '/image" Target="..\/media/ace_watermark.png"/>\x3CRelationship Id="rIdAceWmHF" Type="' + XL_REL_NS_ + '/vmlDrawing" Target="..\/drawings/vmlDrawingAceWm.vml"/>\x3C/Relationships>');
+              if (!/xmlns:r=/.test(xml.slice(0, xml.indexOf('>', xml.indexOf('\x3Cworksheet'))))) xml = xml.replace('\x3Cworksheet ', '\x3Cworksheet xmlns:r="' + XL_REL_NS_ + '" ');
+              xml = insertBeforeFirst_(xml, ['rowBreaks', 'colBreaks', 'customProperties', 'cellWatches', 'ignoredErrors', 'smartTags', 'drawing', 'legacyDrawing', 'legacyDrawingHF', 'picture', 'oleObjects', 'controls', 'webPublishItems', 'tableParts', 'extLst'],
+                '\x3CheaderFooter>\x3CoddHeader>&amp;C&amp;G\x3C/oddHeader>\x3CoddFooter>' + footer + '\x3C/oddFooter>\x3C/headerFooter>');
+              xml = insertBeforeFirst_(xml, ['oleObjects', 'controls', 'webPublishItems', 'tableParts', 'extLst'], '\x3ClegacyDrawingHF r:id="rIdAceWmHF"/>\x3Cpicture r:id="rIdAceWmPic"/>');
+              zip.file(path, xml);
+              zip.file(relPath, rels);
+            });
+          }));
+        }).then(function() { return zipToBlob_(zip, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); });
+      });
+    }
+    function writeReportXlsx_(workbook, filename) {
+      return getReportWatermark_().then(function(wm) {
+        const bytes = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+        return watermarkXlsxBytes_(bytes, wm);
+      }).then(function(blob) { downloadBlob_(blob, filename); })
+        .catch(function(e) {
+          console.warn('Excel watermark skipped:', e && e.message);
+          XLSX.writeFile(workbook, filename);
+        });
+    }
+    window.aceWriteReportXlsx = writeReportXlsx_;
+
+    /* Word: a real .docx (Word, Google Docs, LibreOffice). The page header carries the logo line and the
+       watermark picture behind the text; the body has the title, report details, the table and sign-off boxes. */
+    function docxRun_(text, opt) {
+      opt = opt || {};
+      const props = '\x3Cw:rPr>\x3Cw:rFonts w:ascii="Leelawadee UI" w:hAnsi="Leelawadee UI" w:cs="Leelawadee UI"/>' + (opt.bold ? '\x3Cw:b/>\x3Cw:bCs/>' : '') +
+        (opt.color ? '\x3Cw:color w:val="' + opt.color + '"/>' : '') + '\x3Cw:sz w:val="' + (opt.size || 18) + '"/>\x3Cw:szCs w:val="' + (opt.size || 18) + '"/>\x3C/w:rPr>';
+      return '\x3Cw:r>' + props + '\x3Cw:t xml:space="preserve">' + xmlText_(text) + '\x3C/w:t>\x3C/w:r>';
+    }
+    function docxPara_(runs, opt) {
+      opt = opt || {};
+      return '\x3Cw:p>\x3Cw:pPr>\x3Cw:spacing w:before="' + (opt.before || 0) + '" w:after="' + (opt.after == null ? 60 : opt.after) + '"/>' + (opt.align ? '\x3Cw:jc w:val="' + opt.align + '"/>' : '') + '\x3C/w:pPr>' + runs + '\x3C/w:p>';
+    }
+    function docxCell_(text, opt) {
+      opt = opt || {};
+      return '\x3Cw:tc>\x3Cw:tcPr>' + (opt.width ? '\x3Cw:tcW w:w="' + opt.width + '" w:type="dxa"/>' : '') + (opt.fill ? '\x3Cw:shd w:val="clear" w:color="auto" w:fill="' + opt.fill + '"/>' : '') + '\x3Cw:vAlign w:val="center"/>\x3C/w:tcPr>' +
+        (Array.isArray(text) ? text.join('') : docxPara_(docxRun_(text, opt), { after: 0, align: opt.align })) + '\x3C/w:tc>';
+    }
+    function docxTable_(rows, opt) {
+      opt = opt || {};
+      const cols = Math.max(1, (String(rows[0] || '').match(/\x3Cw:tc>/g) || []).length);
+      const grid = '\x3Cw:tblGrid>' + new Array(cols).fill('\x3Cw:gridCol w:w="' + Math.floor(10000 / cols) + '"/>').join('') + '\x3C/w:tblGrid>';
+      const border = opt.noBorder ? 'nil' : 'single';
+      return '\x3Cw:tbl>\x3Cw:tblPr>\x3Cw:tblW w:w="5000" w:type="pct"/>\x3Cw:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(function(s) { return '\x3Cw:' + s + ' w:val="' + border + '" w:sz="4" w:space="0" w:color="C9C3E0"/>'; }).join('') +
+        '\x3C/w:tblBorders>\x3Cw:tblCellMar>\x3Cw:top w:w="40" w:type="dxa"/>\x3Cw:left w:w="80" w:type="dxa"/>\x3Cw:bottom w:w="40" w:type="dxa"/>\x3Cw:right w:w="80" w:type="dxa"/>\x3C/w:tblCellMar>\x3C/w:tblPr>' + grid +
+        rows.join('') + '\x3C/w:tbl>';
+    }
+    function docxAnchoredPicture_(relId, id, cx, cy, behind) {
+      return '\x3Cw:r>\x3Cw:drawing>\x3Cwp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="' + (behind ? 1 : 251659264) + '" behindDoc="' + (behind ? 1 : 0) + '" locked="1" layoutInCell="1" allowOverlap="1">' +
+        '\x3Cwp:simplePos x="0" y="0"/>\x3Cwp:positionH relativeFrom="page">\x3Cwp:align>center\x3C/wp:align>\x3C/wp:positionH>\x3Cwp:positionV relativeFrom="page">\x3Cwp:align>center\x3C/wp:align>\x3C/wp:positionV>' +
+        '\x3Cwp:extent cx="' + cx + '" cy="' + cy + '"/>\x3Cwp:effectExtent l="0" t="0" r="0" b="0"/>\x3Cwp:wrapNone/>\x3Cwp:docPr id="' + id + '" name="ACE watermark"/>\x3Cwp:cNvGraphicFramePr/>' +
+        docxGraphic_(relId, id, cx, cy) + '\x3C/wp:anchor>\x3C/w:drawing>\x3C/w:r>';
+    }
+    function docxInlinePicture_(relId, id, cx, cy) {
+      return '\x3Cw:r>\x3Cw:drawing>\x3Cwp:inline distT="0" distB="0" distL="0" distR="0">\x3Cwp:extent cx="' + cx + '" cy="' + cy + '"/>\x3Cwp:docPr id="' + id + '" name="ACE logo"/>\x3Cwp:cNvGraphicFramePr/>' +
+        docxGraphic_(relId, id, cx, cy) + '\x3C/wp:inline>\x3C/w:drawing>\x3C/w:r>';
+    }
+    function docxGraphic_(relId, id, cx, cy) {
+      return '\x3Ca:graphic xmlns:a="http:\/\/schemas.openxmlformats.org/drawingml/2006/main">\x3Ca:graphicData uri="http:\/\/schemas.openxmlformats.org/drawingml/2006/picture">' +
+        '\x3Cpic:pic xmlns:pic="http:\/\/schemas.openxmlformats.org/drawingml/2006/picture">\x3Cpic:nvPicPr>\x3Cpic:cNvPr id="' + id + '" name="img' + id + '.png"/>\x3Cpic:cNvPicPr/>\x3C/pic:nvPicPr>' +
+        '\x3Cpic:blipFill>\x3Ca:blip r:embed="' + relId + '"/>\x3Ca:stretch>\x3Ca:fillRect/>\x3C/a:stretch>\x3C/pic:blipFill>' +
+        '\x3Cpic:spPr>\x3Ca:xfrm>\x3Ca:off x="0" y="0"/>\x3Ca:ext cx="' + cx + '" cy="' + cy + '"/>\x3C/a:xfrm>\x3Ca:prstGeom prst="rect">\x3Ca:avLst/>\x3C/a:prstGeom>\x3C/pic:spPr>\x3C/pic:pic>\x3C/a:graphicData>\x3C/a:graphic>';
+    }
+    /* report: { title, subtitle, details: [[label, value]], head: [..], rows: [[..]], signers: [..], filename } */
+    function writeReportDocx_(report) {
+      return Promise.all([getReportWatermark_(), loadReportLogoPng_(160), loadReportLib_('jszip', 'JSZip')]).then(function(r) {
+        const wm = r[0], logo = r[1], JSZip = r[2], issuer = wm.issuer;
+        const landscape = (report.head || []).length > 6;
+        const pageW = landscape ? 16838 : 11906, pageH = landscape ? 11906 : 16838, margin = 851;
+        const NS = 'xmlns:w="http:\/\/schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="' + XL_REL_NS_ + '" xmlns:wp="http:\/\/schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
+        const EMU = 635;
+        const wmW = Math.round((pageW - 1400) * EMU), wmH = Math.round(wmW * 1130 / 1600);
+        const header = '\x3Cw:hdr ' + NS + '>' +
+          docxPara_((logo ? docxInlinePicture_('rIdLogo', 2, 342900, 342900) : '') + docxRun_('  ACE WORK ATTENDANCE', { bold: true, size: 22, color: '2A1650' }) + docxRun_('   ·   ' + (report.title || 'รายงาน'), { size: 18, color: '6B6880' }) + docxAnchoredPicture_('rIdWm', 1, wmW, wmH, true), { after: 120 }) +
+          '\x3C/w:hdr>';
+        const footer = '\x3Cw:ftr ' + NS + '>' + docxPara_(docxRun_('ACE WORK ATTENDANCE · เอกสารสำหรับใช้ภายในองค์กร · ออกโดย ' + issuer.name + ' · ' + issuer.dateTime, { size: 14, color: '8A879C' }), { align: 'center', after: 0 }) + '\x3C/w:ftr>';
+        const details = (report.details || []).concat([['ผู้ออกรายงาน', issuer.name + (issuer.role ? ' (' + issuer.role + ')' : '')], ['วันที่ออกรายงาน', issuer.dateTime]]);
+        const half = Math.ceil(details.length / 2), detailRows = [];
+        for (let i = 0; i < half; i++) {
+          const a = details[i], b = details[i + half];
+          detailRows.push('\x3Cw:tr>' + docxCell_(a[0], { bold: true, fill: 'F3F0FB', size: 17 }) + docxCell_(a[1], { size: 17 }) + (b ? docxCell_(b[0], { bold: true, fill: 'F3F0FB', size: 17 }) + docxCell_(b[1], { size: 17 }) : docxCell_('') + docxCell_('')) + '\x3C/w:tr>');
+        }
+        const head = report.head || [], rows = report.rows || [];
+        const dataRows = ['\x3Cw:tr>\x3Cw:trPr>\x3Cw:tblHeader/>\x3C/w:trPr>' + head.map(function(h) { return docxCell_(h, { bold: true, fill: '2A1650', color: 'FFFFFF', size: 16 }); }).join('') + '\x3C/w:tr>']
+          .concat(rows.map(function(row, i) { return '\x3Cw:tr>\x3Cw:trPr>\x3Cw:cantSplit/>\x3C/w:trPr>' + row.map(function(v) { return docxCell_(v, { size: 16, fill: i % 2 ? 'FAF9FD' : null }); }).join('') + '\x3C/w:tr>'; }));
+        if (!rows.length) dataRows.push('\x3Cw:tr>' + head.map(function(h, i) { return docxCell_(i ? '' : 'ไม่มีข้อมูล', { size: 16 }); }).join('') + '\x3C/w:tr>');
+        const signers = report.signers || ['ผู้จัดทำรายงาน', 'ผู้ตรวจสอบ', 'ผู้อนุมัติ'];
+        const signRow = '\x3Cw:tr>\x3Cw:trPr>\x3Cw:cantSplit/>\x3C/w:trPr>' + signers.map(function(s, i) {
+          return docxCell_([
+            docxPara_(docxRun_(s, { bold: true, size: 17, color: '2A1650' }), { align: 'center', before: 60, after: 420 }),
+            docxPara_(docxRun_('ลงชื่อ ......................................................', { size: 16 }), { align: 'center', after: 40 }),
+            docxPara_(docxRun_(i === 0 ? '( ' + issuer.name + ' )' : '( ...................................................... )', { size: 16 }), { align: 'center', after: 40 }),
+            docxPara_(docxRun_('วันที่ ........ / ........ / ........', { size: 16, color: '6B6880' }), { align: 'center', after: 60 })
+          ]);
+        }).join('') + '\x3C/w:tr>';
+        const body = '\x3C?xml version="1.0" encoding="UTF-8" standalone="yes"?>\x3Cw:document ' + NS + '>\x3Cw:body>' +
+          docxPara_(docxRun_(report.title || 'รายงาน', { bold: true, size: 32, color: '2A1650' }), { after: 40 }) +
+          (report.subtitle ? docxPara_(docxRun_(report.subtitle, { size: 17, color: '6B6880' }), { after: 120 }) : '') +
+          docxTable_(detailRows) + docxPara_('', { after: 120 }) + docxTable_(dataRows) + docxPara_('', { after: 240 }) +
+          docxTable_([signRow]) +
+          '\x3Cw:sectPr>\x3Cw:headerReference w:type="default" r:id="rIdHdr"/>\x3Cw:footerReference w:type="default" r:id="rIdFtr"/>\x3Cw:pgSz w:w="' + pageW + '" w:h="' + pageH + '"' + (landscape ? ' w:orient="landscape"' : '') + '/>' +
+          '\x3Cw:pgMar w:top="1250" w:right="' + margin + '" w:bottom="1000" w:left="' + margin + '" w:header="450" w:footer="400" w:gutter="0"/>\x3C/w:sectPr>\x3C/w:body>\x3C/w:document>';
+        const REL = 'http:\/\/schemas.openxmlformats.org/package/2006/relationships';
+        const OFF = 'http:\/\/schemas.openxmlformats.org/officeDocument/2006/relationships';
+        const zip = new JSZip();
+        zip.file('[Content_Types].xml', '\x3C?xml version="1.0" encoding="UTF-8" standalone="yes"?>\x3CTypes xmlns="http:\/\/schemas.openxmlformats.org/package/2006/content-types">\x3CDefault Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\x3CDefault Extension="xml" ContentType="application/xml"/>\x3CDefault Extension="png" ContentType="image/png"/>' +
+          '\x3COverride PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>\x3COverride PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>\x3COverride PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>\x3C/Types>');
+        zip.file('_rels/.rels', '\x3C?xml version="1.0" encoding="UTF-8" standalone="yes"?>\x3CRelationships xmlns="' + REL + '">\x3CRelationship Id="rId1" Type="' + OFF + '/officeDocument" Target="word/document.xml"/>\x3C/Relationships>');
+        zip.file('word/_rels/document.xml.rels', '\x3C?xml version="1.0" encoding="UTF-8" standalone="yes"?>\x3CRelationships xmlns="' + REL + '">\x3CRelationship Id="rIdHdr" Type="' + OFF + '/header" Target="header1.xml"/>\x3CRelationship Id="rIdFtr" Type="' + OFF + '/footer" Target="footer1.xml"/>\x3C/Relationships>');
+        zip.file('word/_rels/header1.xml.rels', '\x3C?xml version="1.0" encoding="UTF-8" standalone="yes"?>\x3CRelationships xmlns="' + REL + '">\x3CRelationship Id="rIdWm" Type="' + OFF + '/image" Target="media/ace_watermark.png"/>' + (logo ? '\x3CRelationship Id="rIdLogo" Type="' + OFF + '/image" Target="media/ace_logo.png"/>' : '') + '\x3C/Relationships>');
+        zip.file('word/document.xml', body);
+        zip.file('word/header1.xml', '\x3C?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + header);
+        zip.file('word/footer1.xml', '\x3C?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + footer);
+        zip.file('word/media/ace_watermark.png', dataUrlToBytes_(wm.printPng));
+        if (logo) zip.file('word/media/ace_logo.png', dataUrlToBytes_(logo.toDataURL('image/png')));
+        return zipToBlob_(zip, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      }).then(function(blob) { downloadBlob_(blob, report.filename || 'ACE_Report.docx'); });
     }
 
     function mountReportDocument_(targetWindow, html) {
@@ -3452,6 +3729,7 @@
       targetDocument.body.replaceChildren.apply(targetDocument.body, Array.from(parsed.body.childNodes).map(function(node) {
         return targetDocument.importNode(node, true);
       }));
+      addReportWatermark_(targetDocument);
       return targetDocument;
     }
 
@@ -4533,7 +4811,7 @@
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.keys(groups).map(key => groups[key])), 'สรุป OT');
       const month = $('#otMonthFilter').val() || 'monthly';
       try {
-        XLSX.writeFile(wb, 'ACE_OT_Report_' + month + '.xlsx');
+        writeReportXlsx_(wb, 'ACE_OT_Report_' + month + '.xlsx');
         showModalAlert('ส่งออกสำเร็จ', 'ดาวน์โหลดรายงาน OT เดือน ' + month + ' แล้ว', 'success');
       } catch (error) {
         showModalAlert('ส่งออกไม่สำเร็จ', error && error.message || 'ไม่สามารถสร้างไฟล์ Excel ได้', 'error');
@@ -5112,7 +5390,7 @@ function exportReportsToExcel() {
       const ws = XLSX.utils.json_to_sheet(exportData);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'ACE_Work_Report');
-      XLSX.writeFile(wb, filename);
+      writeReportXlsx_(wb, filename);
     }
 
     function exportReportsToWord() {
@@ -5121,38 +5399,28 @@ function exportReportsToExcel() {
       if (viewType === 'monthly') targetTableId = 'tableMonthlyExport';
       if (viewType === 'team') targetTableId = 'tableTeamExport';
       if (viewType === 'individual') targetTableId = 'tableIndividualExport';
-
-      const tableHtml = document.getElementById(targetTableId).outerHTML;
-
-      const htmlDocument = `
-        \x3Chtml xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http:\/\/www.w3.org/TR/REC-html40'>
-        \x3Chead>
-          \x3Cmeta charset='utf-8'>
-          \x3Ctitle>ACE WORK ATTENDANCE Report\x3C/title>
-          \x3Cstyle>
-            body { font-family: 'Kanit', Arial, sans-serif; padding: 20px; }
-            h2 { color: #4f46e5; text-align: center; }
-            table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-            th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; font-size: 12px; }
-            th { background-color: #0f172a; color: white; }
-          \x3C/style>
-        \x3C/head>
-        \x3Cbody>
-          \x3Ch2>ACE WORK ATTENDANCE Report\x3C/h2>
-          \x3Cp>ส่งออกเมื่อวันที่: ${new Date().toLocaleString()}\x3C/p>
-          ${tableHtml}
-        \x3C/body>
-        \x3C/html>
-      `;
-
-      const blob = new Blob(['\ufeff' + htmlDocument], { type: 'application/msword;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'ACE_Work_Attendance_Report.docx';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      const table = document.getElementById(targetTableId);
+      if (!table) return;
+      const cellText = function(cell) { return String(cell.textContent || '').replace(/\s+/g, ' ').trim(); };
+      const ths = Array.from(table.querySelectorAll('thead tr:last-child th'));
+      const keep = ths.map(function(th, i) { return th.classList.contains('d-none') || th.id === 'thActions' ? -1 : i; }).filter(function(i) { return i >= 0; });
+      const head = keep.map(function(i) { return cellText(ths[i]); });
+      const rows = Array.from(table.querySelectorAll('tbody tr')).filter(function(tr) { return tr.children.length >= keep.length && !tr.querySelector('td[colspan]'); })
+        .map(function(tr) { return keep.map(function(i) { return tr.children[i] ? cellText(tr.children[i]) : ''; }); });
+      const viewLabel = $('#selectReportViewType option:selected').text().replace(/^\d+\.\s*/, '');
+      const month = $('#filterReportMonth').val();
+      const team = $('#filterReportTeam').val(), status = $('#filterReportStatus').val(), name = $('#filterReportName').val();
+      const filters = [team && team !== 'ALL' ? 'ทีม ' + team : '', status && status !== 'ALL' ? 'สถานะ ' + status : '', name ? 'ค้นหา ' + name : ''].filter(Boolean).join(' · ') || 'ทุกทีม / ทุกสถานะ';
+      const btn = document.getElementById('btnExportWord');
+      if (btn) btn.disabled = true;
+      writeReportDocx_({
+        title: 'รายงานการเข้างาน · ' + viewLabel,
+        subtitle: 'ACE WORK ATTENDANCE · ข้อมูลจากระบบ ณ เวลาที่ออกรายงาน',
+        details: [['ประเภทรายงาน', viewLabel], ['งวดข้อมูล', month || 'ทุกช่วง'], ['เงื่อนไข', filters], ['จำนวนรายการ', rows.length.toLocaleString('th-TH') + ' รายการ']],
+        head: head, rows: rows,
+        filename: 'ACE_Work_Attendance_' + viewType + (month ? '_' + month : '') + '.docx'
+      }).catch(function(e) { showModalAlert('ส่งออก Word ไม่สำเร็จ', (e && e.message) || 'ลองใหม่อีกครั้ง', 'error'); })
+        .finally(function() { if (btn) btn.disabled = false; });
     }
 
     function handleConsolidateMonth() {
@@ -5616,20 +5884,22 @@ function downloadEmployeeRosterCsv() {
   const rows = employeeRosterReportRows_();
   if (!rows.length) { showModalAlert('ไม่มีรายชื่อพนักงาน', 'ไม่พบรายชื่อที่ตรงกับตัวกรองปัจจุบัน', 'warning'); return; }
   const headers = ['ลำดับ', 'รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'ทีม', 'สถานะการทำงาน', 'สถานะบัญชี'];
-  const csvValue = value => {
-    let text = String(value == null ? '' : value);
-    if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
-    return '"' + text.replace(/"/g, '""') + '"';
-  };
-  const csv = '\ufeff' + [headers].concat(rows).map(row => row.map(csvValue).join(',')).join('\r\n');
-  const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const anchor = document.createElement('a');
-  anchor.href = blobUrl;
-  anchor.download = 'ACE_Employee_List_' + new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' }) + '.csv';
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(function() { URL.revokeObjectURL(blobUrl); }, 1000);
+  const filename = 'ACE_Employee_List_' + new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
+  if (typeof XLSX === 'undefined') {
+    const csvValue = value => {
+      let text = String(value == null ? '' : value);
+      if (/^\s*[=+\-@]/.test(text)) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
+    const csv = '\ufeff' + [headers].concat(rows).map(row => row.map(csvValue).join(',')).join('\r\n');
+    downloadBlob_(new Blob([csv], { type: 'text/csv;charset=utf-8' }), filename + '.csv');
+    return;
+  }
+  const sheet = XLSX.utils.aoa_to_sheet([headers].concat(rows));
+  sheet['!cols'] = [{ wch: 6 }, { wch: 12 }, { wch: 18 }, { wch: 26 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 12 }];
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, 'รายชื่อพนักงาน');
+  writeReportXlsx_(book, filename + '.xlsx');
 }
 
     function handleSelectAllMembers() {
@@ -7843,7 +8113,7 @@ function handleSavePositions() {
       const sheet = XLSX.utils.aoa_to_sheet(rows);
       sheet['!cols'] = rows[0].map(function() { return { wch: 16 }; });
       XLSX.utils.book_append_sheet(book, sheet, 'ทะเบียนพนักงาน');
-      XLSX.writeFile(book, 'ACE_Employee_Registry_' + (hrHub ? hrHub.today : '') + '.xlsx');
+      writeReportXlsx_(book, 'ACE_Employee_Registry_' + (hrHub ? hrHub.today : '') + '.xlsx');
     }
 
     $(function() {
@@ -7997,7 +8267,7 @@ function handleSavePositions() {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'รายการลา');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(Object.keys(byPerson).map(function(k) { return byPerson[k]; })), 'สรุปรายคน');
-      XLSX.writeFile(wb, 'ACE_Leave_Report_' + ($('#leaveFilterMonth').val() || 'all') + '.xlsx');
+      writeReportXlsx_(wb, 'ACE_Leave_Report_' + ($('#leaveFilterMonth').val() || 'all') + '.xlsx');
     }
     function exportLeavesPdf() {
       if (!adminLeavesCache.length) return showModalAlert('ไม่มีข้อมูล', 'กดโหลดรายการลาก่อน แล้วค่อยส่งออก', 'warning');
@@ -8273,7 +8543,7 @@ function handleSavePositions() {
       workdayCache.rows.forEach(function(r) { rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.scheduledDays, r.calculatedDays, r.leaveDays, r.absentDays, r.holidayDays, r.overrideDays == null ? '' : r.overrideDays, r.overrideNote || '', r.finalDays, r.overrideBy || '']); });
       const book = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), 'วันทำงาน');
-      XLSX.writeFile(book, 'ACE_Workdays_' + $('#wdMonth').val() + '.xlsx');
+      writeReportXlsx_(book, 'ACE_Workdays_' + $('#wdMonth').val() + '.xlsx');
     }
 
     /* ---------- Account: sessions & devices ---------- */
@@ -8443,7 +8713,7 @@ function handleSavePositions() {
       sheet['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 7 }, { wch: 6 }].concat(Array(res.daysInMonth).fill({ wch: res.source === 'SHEET' ? 9 : 4 }));
       const book = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(book, sheet, 'ตารางงาน');
-      XLSX.writeFile(book, 'ACE_Work_Schedule_' + res.role + '_' + res.month + '.xlsx');
+      writeReportXlsx_(book, 'ACE_Work_Schedule_' + res.role + '_' + res.month + '.xlsx');
     }
     function exportWorkGridPdf() {
       const res = workGridCache;
@@ -8451,27 +8721,54 @@ function handleSavePositions() {
       if (typeof html2pdf !== 'function') return showModalAlert('ส่งออก PDF ไม่ได้', 'โหลดเครื่องมือสร้าง PDF ไม่สำเร็จ กรุณารีเฟรชหน้าแล้วลองใหม่', 'error');
       const w = window.open('', '_blank');
       if (!w) return showModalAlert('ถูกบล็อกการเปิดแท็บใหม่', 'โปรดอนุญาต Pop-up บนเบราว์เซอร์เพื่อแสดงรายงาน', 'warning');
-      const title = 'ตารางงาน ' + workGridRoleLabel_(res.role) + ' · ' + workGridMonthTitle_(res.month) + (res.team !== 'ALL' ? ' · ' + res.team : '');
+      const roleLabel = workGridRoleLabel_(res.role), monthTitle = workGridMonthTitle_(res.month);
+      const title = 'ตารางงาน ' + roleLabel + ' · ' + monthTitle + (res.team !== 'ALL' ? ' · ' + res.team : '');
+      const rows = workGridRows_(), issuer = reportIssuer_();
+      const sum = function(key) { return rows.reduce(function(t, r) { return t + (Number(r[key]) || 0); }, 0); };
+      const worked = sum('workedDays'), off = sum('offDays'), leave = sum('leaveDays');
+      const docNo = 'WS-' + String(res.role || '').toUpperCase().replace(/[^A-Z0-9]/g, '') + '-' + String(res.month || '').replace(/-/g, '') + '-' + issuer.stamp.slice(-6);
+      const source = res.source === 'SHEET' ? 'ชีตตารางงาน ' + (res.sheetName || '') : 'สแกนนิ้ว (เครื่องบันทึกเวลา)';
+      const dataUntil = res.countedDays ? 'วันที่ ' + res.countedDays + ' / ' + res.daysInMonth + (res.source === 'SHEET' && res.readAt ? ' · อ่านเมื่อ ' + res.readAt : (res.judgeUntil ? ' · สแกนถึง ' + res.judgeUntil : '')) : 'ยังไม่มีข้อมูล';
+      const detail = function(label, value) { return '<div><span>' + escapeHtml(label) + '</span><b>' + escapeHtml(value) + '</b></div>'; };
+      const kpi = function(label, value, unit) { return '<div class="kpi"><span>' + escapeHtml(label) + '</span><b>' + escapeHtml(value) + '</b><small>' + escapeHtml(unit) + '</small></div>'; };
+      const sign = function(label, name) { return '<div class="sign"><div class="sl">' + escapeHtml(label) + '</div><div class="line"></div><div class="nm">( ' + (name ? escapeHtml(name) : '<span class="dots"></span>') + ' )</div><div class="dt">วันที่ ........ / ........ / ........</div></div>'; };
       const html = '<!doctype html><html lang="th"><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><link href="https:\/\/fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet"><style>' +
         '*{box-sizing:border-box}body{font-family:Kanit,Arial,sans-serif;color:#141225;background:#f3f2f8;margin:0;padding:18px;font-size:10px}.actions{max-width:1120px;margin:0 auto 12px;display:flex;justify-content:flex-end;gap:8px}.actions button{border:0;border-radius:6px;padding:8px 14px;font:600 12px Kanit;cursor:pointer;background:#141225;color:#fff}.actions .download{background:#7254cc}.report{max-width:1120px;margin:auto;background:#fff;padding:18px 20px;border-radius:8px}' +
-        'h1{font-size:20px;margin:0 0 2px;color:#2a1650}.sub{color:#6b6880;font-size:10px;margin-bottom:10px}table{width:100%;border-collapse:collapse;font-size:8.5px;table-layout:auto}th{background:#eeebf8;color:#2a1650;padding:3px 1px;border:1px solid #d9d5ea;font-weight:600;line-height:1.1}th small{display:block;font-weight:400;color:#6b6880;font-size:7px}td{padding:3px 1px;border:1px solid #e3e0ee;text-align:center}td.name{text-align:left;font-weight:600;padding-left:5px;white-space:nowrap}td.teams{font-size:7.5px;color:#4b4860}td.num{font-weight:700}td.w{color:#1f7a4d;font-weight:700}td.o{color:#aaa7ba}td.l{color:#b35a00;background:#fff6ea}.sun{background:#f6f2ff}tr{break-inside:avoid}tbody tr:nth-child(even) td.name,tbody tr:nth-child(even) td.teams{background:#faf9fd}' +
-        '@page{size:A4 landscape;margin:8mm}@media print{body{padding:0;background:#fff}.actions{display:none}.report{padding:0}thead{display:table-header-group}}' +
-        '</style></head><body><div class="actions"><button id="printWorkGrid">พิมพ์</button><button id="downloadWorkGrid" class="download">ดาวน์โหลด PDF</button></div><main class="report" id="report"><h1>' + escapeHtml(title) + '</h1><div class="sub">' + escapeHtml(workGridSubtitle_(res)) + ' · ล = ลา</div>' +
-        '<table><thead><tr><th>' + escapeHtml(workGridRoleLabel_(res.role)) + '</th><th>ทีม</th><th>ทำงาน</th><th>หยุด</th>' +
+        '.rh{display:flex;justify-content:space-between;align-items:center;gap:16px;background:linear-gradient(110deg,#120b26,#2a1650 55%,#3d2275);color:#fff;border-radius:10px;padding:12px 16px;position:relative;overflow:hidden}.rh:after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;background:linear-gradient(90deg,#e255e6,#8b6fd6,#4ba3e3)}' +
+        '.brand{display:flex;align-items:center;gap:12px}.brand img{width:52px;height:52px;border-radius:10px;background:#05040b;padding:3px;border:1px solid rgba(255,255,255,.18)}.org{font-size:10px;letter-spacing:.14em;color:#d9ccff;font-weight:600}h1{font-size:19px;margin:1px 0 0;color:#fff;line-height:1.2}.rh .sub2{font-size:10px;color:#e9e3ff;margin-top:2px}' +
+        '.doc{text-align:right;font-size:10px;color:#e9e3ff;line-height:1.6}.badge{display:inline-block;background:linear-gradient(90deg,#e255e6,#8b6fd6,#4ba3e3);color:#fff;border-radius:999px;padding:2px 12px;font-weight:600;font-size:10px;margin-bottom:2px}.doc b{color:#fff}' +
+        '.details{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid #e3e0ee;border-radius:8px;margin:8px 0 6px;overflow:hidden}.details div{padding:3px 9px;border-right:1px solid #eeebf6;border-bottom:1px solid #eeebf6;display:flex;flex-direction:column}.details div:nth-child(4n){border-right:0}.details div:nth-last-child(-n+4){border-bottom:0}.details span{color:#77748a;font-size:8.5px}.details b{font-weight:600;color:#2a1650;font-size:10.5px}' +
+        '.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:6px}.kpi{background:#faf8ff;border:1px solid #e6e0f7;border-radius:8px;padding:3px 10px;display:flex;align-items:baseline;gap:6px}.kpi span{color:#6b6880;font-size:9px;flex:1}.kpi b{font-size:16px;color:#2a1650}.kpi small{color:#77748a;font-size:9px}' +
+        '.sub{color:#6b6880;font-size:9.5px;margin-bottom:6px}table{width:100%;border-collapse:collapse;font-size:8.5px;table-layout:auto}th{background:#eeebf8;color:#2a1650;padding:3px 1px;border:1px solid #d9d5ea;font-weight:600;line-height:1.1}th small{display:block;font-weight:400;color:#6b6880;font-size:7px}td{padding:2px 1px;border:1px solid #e3e0ee;text-align:center}td.name{text-align:left;font-weight:600;padding-left:5px;white-space:nowrap}td.teams{font-size:7.5px;color:#4b4860}td.num{font-weight:700}td.w{color:#1f7a4d;font-weight:700}td.o{color:#aaa7ba}td.l{color:#b35a00;background:#fff6ea}.sun{background:#f6f2ff}tr{break-inside:avoid}tbody tr:nth-child(even) td.name,tbody tr:nth-child(even) td.teams{background:#faf9fd}' +
+        '.legend{display:flex;gap:14px;color:#6b6880;font-size:9px;margin-top:6px}.legend b{color:#2a1650}.signs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px;break-inside:avoid}.sign{border:1px solid #e3e0ee;border-radius:8px;padding:6px 12px 7px;text-align:center}.sl{font-weight:600;color:#2a1650;font-size:10.5px}.line{border-bottom:1px dashed #9aa0b4;height:28px;margin:0 10px 4px}.nm{font-size:10px}.dots{display:inline-block;width:150px;border-bottom:1px dotted #9aa0b4;vertical-align:middle}.dt{color:#77748a;font-size:9px;margin-top:3px}' +
+        '.foot{display:flex;justify-content:space-between;color:#8a879c;font-size:8.5px;border-top:1px solid #eeebf6;margin-top:8px;padding-top:4px}' +
+        '@page{size:A4 landscape;margin:8mm}@media print{body{padding:0;background:#fff}.actions{display:none}.report{padding:0}thead{display:table-header-group}.rh,.badge,.kpi,.details div,th,td.l,.sun{-webkit-print-color-adjust:exact;print-color-adjust:exact}}' +
+        '</style></head><body><div class="actions"><button id="printWorkGrid">พิมพ์</button><button id="downloadWorkGrid" class="download">ดาวน์โหลด PDF</button></div><main class="report" id="report">' +
+        '<header class="rh"><div class="brand"><img src="' + escapeHtml(companyLogoUrl) + '" alt="ACE"><div><div class="org">ACE WORK ATTENDANCE</div><h1>' + escapeHtml(title) + '</h1><div class="sub2">รายงานตารางทำงานรายเดือน · ' + escapeHtml(roleLabel) + '</div></div></div>' +
+        '<div class="doc"><span class="badge">เอกสารภายในองค์กร</span><br>เลขที่เอกสาร <b>' + escapeHtml(docNo) + '</b><br>ออกเมื่อ <b>' + escapeHtml(issuer.dateTime) + '</b></div></header>' +
+        '<section class="details">' + detail('งวดข้อมูล', monthTitle) + detail('ทีม', res.team !== 'ALL' ? res.team : 'ทุกทีม') + detail('แหล่งข้อมูล', source) + detail('ข้อมูลถึง', dataUntil) +
+        detail('ผู้ออกรายงาน', issuer.name) + detail('ตำแหน่ง / สิทธิ์', issuer.role || '-') + detail('วันที่ออกรายงาน', issuer.date) + detail('จำนวนในรายงาน', rows.length + ' คน') + '</section>' +
+        '<section class="kpis">' + kpi(roleLabel + ' ทั้งหมด', rows.length, 'คน') + kpi('วันทำงานรวม', worked, 'วัน') + kpi('วันหยุดรวม', off, 'วัน') + kpi('วันลารวม', leave, 'วัน') + kpi('เฉลี่ยทำงาน', rows.length ? (worked / rows.length).toFixed(1) : '0', 'วัน/คน') + '</section>' +
+        '<div class="sub">' + escapeHtml(workGridSubtitle_(res)) + ' · ล = ลา</div>' +
+        '<table><thead><tr><th>' + escapeHtml(roleLabel) + '</th><th>ทีม</th><th>ทำงาน</th><th>หยุด</th>' +
         res.weekdays.map(function(wd, i) { return '<th class="' + (wd === 7 ? 'sun' : '') + '">' + (i + 1) + '<small>' + WG_WEEKDAYS[wd] + '</small></th>'; }).join('') + '</tr></thead><tbody>' +
-        workGridRows_().map(function(r) {
+        rows.map(function(r) {
           const marks = String(r.days || '').split(',');
           return '<tr><td class="name">' + escapeHtml(r.stgeName) + '</td><td class="teams">' + escapeHtml(r.teams.join(', ')) + '</td><td class="num">' + r.workedDays + '</td><td>' + r.offDays + '</td>' +
             res.weekdays.map(function(wd, i) { const m = marks[i] || ''; return '<td class="' + (m ? m.toLowerCase() : '') + (wd === 7 ? ' sun' : '') + '">' + (WG_MARKS[m] || '') + '</td>'; }).join('') + '</tr>';
-        }).join('') + '</tbody></table></main></body></html>';
+        }).join('') + '</tbody></table>' +
+        '<div class="legend"><span><b>✓</b> ทำงาน</span><span><b>–</b> หยุด</span><span><b>ล</b> ลา</span><span>ช่องว่าง = ยังไม่ถึงวัน / ยังไม่มีข้อมูล</span><span>คอลัมน์สีม่วงอ่อน = วันอาทิตย์</span></div>' +
+        '<section class="signs">' + sign('ผู้จัดทำรายงาน', issuer.name) + sign('ผู้ตรวจสอบ', '') + sign('ผู้อนุมัติ', '') + '</section>' +
+        '<div class="foot"><span>ACE WORK ATTENDANCE · เอกสารสำหรับใช้ภายในองค์กร ห้ามเผยแพร่</span><span>ออกโดย ' + escapeHtml(issuer.name) + ' · ' + escapeHtml(issuer.dateTime) + ' · ' + escapeHtml(docNo) + '</span></div>' +
+        '</main></body></html>';
       const d = mountReportDocument_(w, html);
       const report = d.getElementById('report');
       d.getElementById('printWorkGrid').addEventListener('click', function() { w.print(); });
       const btn = d.getElementById('downloadWorkGrid');
-      const options = { filename: 'ACE_Work_Schedule_' + res.role + '_' + res.month + '.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 1.6, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1120 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'] } };
+      const options = { filename: 'ACE_Work_Schedule_' + res.role + '_' + res.month + '.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 1.6, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1120 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.signs', 'tr'] } };
       btn.addEventListener('click', function() {
         btn.disabled = true;
-        saveBrandedPdf_(d, report, options, { title: title, period: workGridMonthTitle_(res.month) })
+        saveBrandedPdf_(d, report, options, { title: title, period: monthTitle, ownHeader: true })
           .then(function() { btn.disabled = false; btn.textContent = 'ดาวน์โหลด PDF อีกครั้ง'; })
           .catch(function(e) { btn.disabled = false; showModalAlert('ส่งออก PDF ไม่สำเร็จ', (e && e.message) || 'ลองกดดาวน์โหลดอีกครั้ง', 'error'); });
       });
@@ -8535,7 +8832,7 @@ function handleSavePositions() {
         const book = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(book, sheet, 'สรุปเงินเดือน');
         XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(note), 'หมายเหตุ');
-        XLSX.writeFile(book, 'ACE_Payroll_Summary_' + month + '.xlsx');
+        writeReportXlsx_(book, 'ACE_Payroll_Summary_' + month + '.xlsx');
       }, 'กำลังสร้างสรุปเงินเดือน...');
       };
       // Super Admins also get contract, pay and bank details from the employee files.
@@ -8554,7 +8851,7 @@ function handleSavePositions() {
       const book = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(summary), 'สรุป');
       XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(details), 'รายวัน');
-      XLSX.writeFile(book, 'ACE_Attendance_Exceptions_' + $('#excMonth').val() + '.xlsx');
+      writeReportXlsx_(book, 'ACE_Attendance_Exceptions_' + $('#excMonth').val() + '.xlsx');
     }
 
     /* ---------- Time corrections (forgot to scan) ---------- */
@@ -8635,7 +8932,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.13.0';
+    const CLIENT_APP_VERSION = '1.14.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
