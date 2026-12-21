@@ -1,0 +1,579 @@
+<!-- ACE OPERATIONS HUB · LINE OA page module (personal LINE notifications + admin summary).
+     Included through aceHubClientInclude_ only while the feature flag ACE_HUB_FLAGS.line is on.
+     A copy is embedded in AceLine.gs (node tools/embed-line-ui.js), so this HTML file is optional.
+     Note for editors: Apps Script strips line comments from served pages with a parser that
+     is confused by tags inside script strings, so the script below uses only block comments,
+     never writes a double slash, and writes tags in strings with \x3C. -->
+<style>
+  #view-ace-line { --ln-ink: var(--lx-ink, #1b1b1a); --ln-line: var(--lx-line-soft, #ebe9f2); --ln-accent: #7254cc; --ln-green: #06c755; --ln-muted: #77748a; }
+  #view-ace-line .ln-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+  #view-ace-line .ln-head h2 { font-size: 1.35rem; margin: 0; font-weight: 600; }
+  #view-ace-line .ln-sub, #view-ace-line .ln-note, #aceLnModal .ln-note { color: var(--ln-muted); font-size: .82rem; }
+  #view-ace-line .ln-tabs { display: flex; gap: .35rem; flex-wrap: wrap; border-bottom: 1px solid var(--ln-line); margin-bottom: 1rem; }
+  #view-ace-line .ln-tabs button { border: 0; background: transparent; padding: .55rem .85rem; border-bottom: 2px solid transparent; color: var(--ln-muted); font-weight: 500; }
+  #view-ace-line .ln-tabs button.active { color: var(--ln-ink); border-bottom-color: var(--ln-accent); }
+  #view-ace-line button:focus-visible, #view-ace-line a:focus-visible { outline: 2px solid var(--ln-accent); outline-offset: 2px; }
+  #view-ace-line .ln-panel { background: #fff; border: 1px solid var(--ln-line); border-radius: 14px; padding: 1rem; margin-bottom: 1rem; }
+  #view-ace-line .ln-panel h3 { font-size: 1rem; font-weight: 600; margin-bottom: .75rem; }
+  #view-ace-line .ln-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+  #view-ace-line .ln-card { background: #fff; border: 1px solid var(--ln-line); border-radius: 12px; padding: .75rem .9rem; }
+  #view-ace-line .ln-card b { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+  #view-ace-line .ln-card span { font-size: .78rem; color: var(--ln-muted); }
+  #view-ace-line .ln-bar { height: 6px; background: #f0eef5; border-radius: 99px; overflow: hidden; margin-top: .4rem; }
+  #view-ace-line .ln-bar i { display: block; height: 100%; background: var(--ln-green); }
+  #view-ace-line .ln-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }
+  #view-ace-line .ln-toolbar .form-control, #view-ace-line .ln-toolbar .form-select { width: auto; min-width: 9rem; }
+  #view-ace-line table.ln-table { width: 100%; font-size: .85rem; }
+  #view-ace-line table.ln-table th { color: var(--ln-muted); font-weight: 500; border-bottom: 1px solid var(--ln-line); padding: .4rem; white-space: nowrap; }
+  #view-ace-line table.ln-table td { border-bottom: 1px solid var(--ln-line); padding: .45rem .4rem; vertical-align: top; }
+  #view-ace-line table.ln-table td.n, #view-ace-line table.ln-table th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #view-ace-line .ln-msg { max-width: 28rem; white-space: pre-wrap; word-break: break-word; }
+  #view-ace-line .ln-code { font-size: 2.4rem; letter-spacing: .35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #view-ace-line .ln-steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  #view-ace-line .ln-steps li { position: relative; padding: .2rem 0 .7rem 2.2rem; }
+  #view-ace-line .ln-steps li::before { counter-increment: s; content: counter(s); position: absolute; left: 0; top: .1rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #f1edfb; color: var(--ln-accent); font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: .85rem; }
+  #view-ace-line .btn-line { background: var(--ln-green); border-color: var(--ln-green); color: #fff; }
+  #view-ace-line .btn-line:hover { background: #05b04c; color: #fff; }
+  #view-ace-line .ln-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+  #view-ace-line .ln-chip { border: 1px solid var(--ln-line); border-radius: 999px; padding: .15rem .6rem; font-size: .8rem; background: #faf9fd; }
+  #view-ace-line .ln-checks { max-height: 14rem; overflow: auto; border: 1px solid var(--ln-line); border-radius: 8px; padding: .5rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .2rem .8rem; font-size: .85rem; }
+  #view-ace-line .ln-copy { display: flex; gap: .4rem; }
+  #view-ace-line .ln-copy button { white-space: nowrap; flex: 0 0 auto; }
+  #view-ace-line .ln-copy input { font-family: ui-monospace, monospace; font-size: .78rem; }
+  .ln-badge { display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; background: #efeef3; color: #5d5a6e; }
+  .ln-badge.s-ACTIVE, .ln-badge.s-SENT { background: #e2f4e8; color: #17663a; }
+  .ln-badge.s-BLOCKED, .ln-badge.s-FAILED { background: #fbe3e3; color: #8f1d1d; }
+  .ln-badge.s-RECEIVED { background: #e3ebfb; color: #1d3f8f; }
+  .ln-badge.s-NONE { background: #f3f2f6; color: #8a879a; }
+  @media (max-width: 768px) {
+    #view-ace-line .ln-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #view-ace-line .ln-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    #view-ace-line .ln-tabs button { white-space: nowrap; flex: 0 0 auto; }
+    #view-ace-line .ln-toolbar .form-control, #view-ace-line .ln-toolbar .form-select { min-width: 0; flex: 1 1 45%; }
+    #view-ace-line .ln-checks { grid-template-columns: 1fr 1fr; }
+    #view-ace-line .ln-hide-sm { display: none; }
+  }
+</style>
+
+<section id="view-ace-line" class="d-none" aria-labelledby="aceLnTitle">
+  <div class="ln-head">
+    <div>
+      <h2 id="aceLnTitle">LINE แจ้งเตือน</h2>
+      <div class="ln-sub" id="aceLnSub">รับแจ้งเตือนส่วนตัวผ่าน LINE OA ของบริษัท</div>
+    </div>
+  </div>
+  <div class="ln-tabs" id="aceLnTabs" role="tablist"></div>
+  <div data-ln-pane="me" class="d-none" id="aceLnMe"></div>
+  <div data-ln-pane="overview" class="d-none" id="aceLnOverview"></div>
+  <div data-ln-pane="log" class="d-none">
+    <div class="ln-toolbar">
+      <select class="form-select form-select-sm" id="aceLnLogDir" aria-label="ทิศทาง"><option value="ALL">ทั้งหมด</option><option value="OUT">ส่งออก</option><option value="IN">ได้รับจาก LINE</option></select>
+      <select class="form-select form-select-sm" id="aceLnLogStatus" aria-label="สถานะ"><option value="ALL">ทุกสถานะ</option><option value="SENT">ส่งสำเร็จ</option><option value="FAILED">ส่งไม่สำเร็จ</option><option value="RECEIVED">ได้รับ</option></select>
+      <input type="month" class="form-control form-control-sm" id="aceLnLogMonth" aria-label="เดือน">
+      <input class="form-control form-control-sm" id="aceLnLogQ" placeholder="ค้นหาชื่อ / ข้อความ" aria-label="ค้นหา">
+      <button type="button" class="btn btn-sm btn-outline-dark" id="aceLnLogGo">ค้นหา</button>
+    </div>
+    <div class="ln-panel" id="aceLnLog"></div>
+  </div>
+  <div data-ln-pane="send" class="d-none">
+    <div class="ln-panel">
+      <h3>ส่งข้อความถึงพนักงานทาง LINE</h3>
+      <div class="ln-toolbar">
+        <select class="form-select form-select-sm" id="aceLnSendMode" aria-label="ผู้รับ">
+          <option value="EMPLOYEES">พนักงานทุกคนที่เชื่อม LINE</option>
+          <option value="TEAM">เฉพาะทีม</option>
+          <option value="PEOPLE">เลือกรายคน</option>
+          <option value="ADMINS">ผู้ดูแลทุกคนที่เชื่อม LINE</option>
+          <option value="ALL">ทุกคน (พนักงาน + ผู้ดูแล)</option>
+        </select>
+        <select class="form-select form-select-sm d-none" id="aceLnSendTeam" aria-label="ทีม"></select>
+      </div>
+      <div id="aceLnSendPeople" class="d-none mb-2"></div>
+      <textarea class="form-control" id="aceLnSendText" rows="4" maxlength="2000" placeholder="พิมพ์ข้อความ (สูงสุด 2,000 ตัวอักษร)" aria-label="ข้อความ"></textarea>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+        <span class="ln-note" id="aceLnSendCount"></span>
+        <button type="button" class="btn btn-sm btn-line" id="aceLnSendGo"><i class="fa-brands fa-line"></i> ส่งทาง LINE</button>
+      </div>
+      <div class="ln-note mt-2">ข้อความที่ส่งจากหน้านี้ใช้โควตาข้อความรายเดือนของ LINE OA (1 คน = 1 ข้อความ) คำตอบอัตโนมัติในแชทไม่ใช้โควตา</div>
+    </div>
+  </div>
+  <div data-ln-pane="settings" class="d-none" id="aceLnSettings"></div>
+</section>
+
+<div class="modal fade" id="aceLnModal" tabindex="-1" aria-labelledby="aceLnModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="aceLnModalTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
+      <div class="modal-body" id="aceLnModalBody"></div>
+      <div class="modal-footer" id="aceLnModalFoot"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function aceLineModule() {
+  'use strict';
+  if (window.aceLineLoaded) return;
+  window.aceLineLoaded = true;
+
+  var st = { boot: null, sum: null, tab: '', peopleFilter: 'ALL', peopleQ: '', code: null, codeTimer: null };
+  var EVENT_LABEL = { LEAVE_DECIDED: 'ผลการลา', OT_DECIDED: 'ผล OT', CORRECTION_DECIDED: 'ผลแก้เวลา', ADMIN_ALERTS: 'แจ้งผู้ดูแล', ADMIN_DIGEST: 'สรุปรายวัน', ADMIN_MESSAGE: 'ข้อความจากผู้ดูแล',
+    TEST: 'ทดสอบ', LINKED: 'เชื่อมบัญชี', LINK_CODE: 'ส่งรหัสเชื่อม', COMMAND: 'คำสั่ง', TEXT: 'ข้อความ', NON_TEXT: 'รูป/สติกเกอร์', FOLLOW: 'เพิ่มเพื่อน', UNFOLLOW: 'บล็อก' };
+  var STATUS_LABEL = { ACTIVE: 'เชื่อมแล้ว', BLOCKED: 'บล็อก OA', NONE: 'ยังไม่เชื่อม', SENT: 'ส่งแล้ว', FAILED: 'ไม่สำเร็จ', RECEIVED: 'ได้รับ' };
+
+  function T(tag, attrs, inner) { return '\x3C' + tag + (attrs ? ' ' + attrs : '') + '>' + (inner == null ? '' : inner) + '\x3C/' + tag + '>'; }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&\x3C>"']/g, function(c) { return { '&': '&amp;', '\x3C': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function el(id) { return document.getElementById(id); }
+  function val(id) { var n = el(id); return n ? String(n.value || '').trim() : ''; }
+  function toast(title, msg, type) { if (typeof showModalAlert === 'function') showModalAlert(title, msg, type || 'info'); }
+  function isAdmin() { return !!(st.boot && st.boot.me.type === 'ADMIN'); }
+  function can(p) { return !!(st.boot && st.boot.me.perms.indexOf(p) >= 0); }
+  function badge(s) { return T('span', 'class="ln-badge s-' + esc(s) + '"', esc(STATUS_LABEL[s] || s)); }
+  function eventLabel(e) { if (!e) return ''; if (e.indexOf('WORK:') === 0) return 'แจ้งเตือน · ' + e.slice(5).toLowerCase().replace(/_/g, ' '); return EVENT_LABEL[e] || e; }
+  function empty(text) { return T('div', 'class="text-center text-muted py-4"', esc(text)); }
+  function num(n) { return Number(n || 0).toLocaleString('th-TH'); }
+  function thisMonth() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function busy(btn, on) { if (btn) btn.disabled = !!on; }
+
+  function rpc(method, args, onOk, onErr) {
+    var runner = google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.ok) { onOk(res.data, res.meta); return; }
+        var e = res && res.error ? res.error : { code: 'UNKNOWN', message: 'ไม่ได้รับข้อมูลจากเซิร์ฟเวอร์' };
+        if (onErr) onErr(e); else toast('ทำรายการไม่สำเร็จ', e.message, 'error');
+      })
+      .withFailureHandler(function(err) {
+        var e = { code: 'NETWORK', message: (err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' };
+        if (onErr) onErr(e); else toast('ระบบขัดข้อง', e.message, 'error');
+      });
+    runner[method].apply(runner, [currentUser].concat(args || []));
+  }
+
+  function modal(title, body, foot) {
+    el('aceLnModalTitle').textContent = title;
+    el('aceLnModalBody').innerHTML = body;
+    el('aceLnModalFoot').innerHTML = foot || T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal"', 'ปิด');
+    bootstrap.Modal.getOrCreateInstance(el('aceLnModal')).show();
+  }
+  function closeModal() { var m = bootstrap.Modal.getInstance(el('aceLnModal')); if (m) m.hide(); }
+  function ask(title, text, okLabel, onOk) {
+    modal(title, T('p', 'class="mb-0"', esc(text)), T('button', 'type="button" class="btn btn-sm btn-outline-secondary me-auto" data-bs-dismiss="modal"', 'ยกเลิก') + T('button', 'type="button" class="btn btn-sm btn-dark" id="aceLnAskOk"', esc(okLabel)));
+    el('aceLnAskOk').addEventListener('click', function() { onOk(el('aceLnAskOk')); });
+  }
+
+  /* ---------- Navigation (no change to existing tabs) ---------- */
+  function installNav() {
+    if (el('aceLnNavLink')) return;
+    var view = el('view-ace-line');
+    var login = el('view-login');
+    var host = login ? login.parentNode : el('main-content');
+    if (!view || !host) return;
+    host.appendChild(view);
+    var modalNode = el('aceLnModal');
+    if (modalNode && modalNode.parentNode !== document.body) document.body.appendChild(modalNode);
+    var link = document.createElement('a');
+    link.className = 'nav-link';
+    link.id = 'aceLnNavLink';
+    link.setAttribute('role', 'button');
+    link.setAttribute('tabindex', '0');
+    link.innerHTML = T('i', 'class="fa-brands fa-line"', '') + ' ' + T('span', '', isAdmin() ? 'LINE OA' : 'LINE แจ้งเตือน');
+    if (isAdmin()) {
+      var nav = el('navAdmin');
+      if (!nav) return;
+      var title = el('aceNavTitle') || el('aceSchNavTitle') || el('aceWkNavTitle') || el('acePyNavTitle');
+      if (!title) {
+        title = document.createElement('div');
+        title.className = 'nav-section-title';
+        title.id = 'aceLnNavTitle';
+        title.textContent = 'ACE Operations Hub';
+        nav.insertBefore(title, nav.firstChild);
+      }
+      var after = el('acePyNavLink') || el('aceWkNavLink') || el('aceSchNavLink') || el('aceNavLink') || title;
+      nav.insertBefore(link, after.nextSibling);
+    } else {
+      var navE = el('navEmployee');
+      if (!navE) return;
+      navE.appendChild(link);
+    }
+    var open = function() {
+      document.querySelectorAll('.nav-link[data-tab], .mobile-nav-item').forEach(function(n) { n.classList.remove('active'); });
+      if (window.innerWidth <= 768 && window.$) { $('#sidebar').removeClass('active'); $('#sidebarOverlay').removeClass('active'); $('body').removeClass('sidebar-open'); }
+      openPage();
+    };
+    link.addEventListener('click', open);
+    link.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    if (!window.aceLineShowViewWrapped) {
+      window.aceLineShowViewWrapped = true;
+      var originalShowView = window.showView;
+      window.showView = function() {
+        var v = el('view-ace-line'); if (v) v.classList.add('d-none');
+        var l = el('aceLnNavLink'); if (l) l.classList.remove('active');
+        return originalShowView.apply(this, arguments);
+      };
+    }
+  }
+
+  function removeUi() {
+    ['aceLnNavLink', 'aceLnNavTitle'].forEach(function(id) { var n = el(id); if (n) n.parentNode.removeChild(n); });
+    var v = el('view-ace-line'); if (v) v.classList.add('d-none');
+  }
+
+  function tabsFor() {
+    if (!isAdmin()) return [['me', 'LINE ของฉัน']];
+    var t = [['overview', 'ภาพรวม'], ['log', 'ประวัติข้อความ']];
+    if (can('line.send')) t.push(['send', 'ส่งข้อความ']);
+    t.push(['me', 'LINE ของฉัน']);
+    if (can('line.settings')) t.push(['settings', 'ตั้งค่า']);
+    return t;
+  }
+
+  function openPage(tab) {
+    window.showView('view-login');
+    el('view-login').classList.add('d-none');
+    el('view-ace-line').classList.remove('d-none');
+    el('aceLnNavLink').classList.add('active');
+    window.aceCurrentTab = 'ace-line';
+    window.scrollTo({ top: 0 });
+    setTab(tab || st.tab || (isAdmin() ? 'overview' : 'me'));
+  }
+
+  function setTab(tab) {
+    st.tab = tab;
+    document.querySelectorAll('#aceLnTabs button').forEach(function(b) { var on = b.getAttribute('data-ln-tab') === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+    document.querySelectorAll('#view-ace-line [data-ln-pane]').forEach(function(p) { p.classList.toggle('d-none', p.getAttribute('data-ln-pane') !== tab); });
+    if (tab === 'me') loadMe();
+    if (tab === 'overview') loadSummary(false);
+    if (tab === 'log') loadLog();
+    if (tab === 'send') renderSend();
+    if (tab === 'settings') renderSettings();
+  }
+
+  function setup() {
+    el('aceLnTabs').innerHTML = tabsFor().map(function(t) { return T('button', 'type="button" role="tab" data-ln-tab="' + t[0] + '"', esc(t[1])); }).join('');
+    el('aceLnTitle').textContent = isAdmin() ? 'LINE OA' : 'LINE แจ้งเตือน';
+    el('aceLnSub').textContent = isAdmin() ? 'สรุปการเชื่อม LINE รายบุคคล ข้อความที่ส่งและได้รับ และโควตา' : 'เชื่อม LINE ของคุณเพื่อรับแจ้งเตือนส่วนตัวจากระบบ';
+    el('aceLnLogMonth').value = thisMonth();
+  }
+
+  /* ---------- My LINE (everyone) ---------- */
+  function loadMe() {
+    var box = el('aceLnMe');
+    box.innerHTML = empty('กำลังโหลด…');
+    rpc('aceLineBootstrap', [], function(d) { st.boot = Object.assign(st.boot, d); renderMe(); });
+  }
+
+  function renderMe() {
+    var b = st.boot, box = el('aceLnMe'), html = '';
+    if (!b.configured) {
+      box.innerHTML = T('div', 'class="ln-panel"', T('h3', '', 'ยังไม่พร้อมใช้งาน') + T('div', 'class="ln-note"', isAdmin() && can('line.settings') ? 'ใส่ Channel access token ของ LINE OA ที่แท็บ "ตั้งค่า" ก่อน' : 'ผู้ดูแลยังไม่ได้ตั้งค่า LINE OA ของบริษัท'));
+      return;
+    }
+    if (b.link && b.link.status === 'ACTIVE') {
+      html += T('div', 'class="ln-panel"',
+        T('div', 'class="d-flex flex-wrap justify-content-between align-items-start gap-2"',
+          T('div', '', T('h3', 'class="mb-1"', T('i', 'class="fa-brands fa-line" style="color:#06c755"', '') + ' เชื่อม LINE แล้ว') +
+            T('div', '', esc(b.link.lineName || 'บัญชี LINE ของคุณ') + T('span', 'class="ln-note"', ' · ตั้งแต่ ' + esc(b.link.linkedAt)))) +
+          T('div', 'class="d-flex gap-2"', (isAdmin() ? T('button', 'type="button" class="btn btn-sm btn-outline-dark" id="aceLnTest"', 'ส่งข้อความทดสอบ') : '') +
+            T('button', 'type="button" class="btn btn-sm btn-outline-danger" id="aceLnUnlink"', 'ยกเลิกการเชื่อม'))) +
+        T('div', 'class="mt-3"', T('div', 'class="ln-note mb-1"', 'คุณจะได้รับแจ้งเตือนเหล่านี้ทาง LINE') + T('div', 'class="ln-chips"', b.events.map(function(e) { return T('span', 'class="ln-chip"', esc(e)); }).join(''))) +
+        T('div', 'class="mt-3"', T('div', 'class="ln-note mb-1"', 'พิมพ์คำสั่งในแชท LINE ได้ทุกเมื่อ') + T('div', 'class="ln-chips"', b.commands.map(function(c) { return T('span', 'class="ln-chip"', esc(c)); }).join(''))));
+    } else {
+      var blocked = b.link && b.link.status === 'BLOCKED';
+      html += T('div', 'class="ln-panel"', T('h3', '', blocked ? 'คุณบล็อก LINE OA อยู่' : 'เชื่อม LINE เพื่อรับแจ้งเตือนส่วนตัว') +
+        T('ol', 'class="ln-steps"',
+          T('li', '', 'เพิ่ม LINE OA ของบริษัทเป็นเพื่อน' + (b.basicId ? ' (' + esc(b.basicId) + ')' : '') + (b.addFriendUrl ? T('div', 'class="mt-1"', T('a', 'class="btn btn-sm btn-line" target="_blank" rel="noopener" href="' + esc(b.addFriendUrl) + '"', T('i', 'class="fa-brands fa-line"', '') + ' เพิ่มเพื่อน')) : '')) +
+          (blocked ? T('li', '', 'เลิกบล็อก แล้วระบบจะส่งแจ้งเตือนต่อตามเดิม') :
+          T('li', '', 'กดขอรหัส แล้วส่งรหัส 6 หลักในแชท LINE OA (รหัสใช้ได้ 15 นาที)' + T('div', 'class="mt-2"', T('button', 'type="button" class="btn btn-sm btn-dark" id="aceLnCode"', 'ขอรหัสเชื่อม LINE')) + T('div', 'id="aceLnCodeBox" class="mt-2"', ''))) +
+          T('li', '', 'เมื่อ LINE ตอบว่า "เชื่อมสำเร็จ" กดรีเฟรชหน้านี้' + T('div', 'class="mt-1"', T('button', 'type="button" class="btn btn-sm btn-outline-dark" id="aceLnRefresh"', 'รีเฟรชสถานะ')))));
+    }
+    html += T('div', 'class="ln-panel"', T('h3', '', 'ข้อความล่าสุดที่ส่งถึงคุณ') + (b.history && b.history.length ? T('table', 'class="ln-table"',
+      T('thead', '', T('tr', '', T('th', '', 'เวลา') + T('th', '', 'เรื่อง') + T('th', '', 'สถานะ'))) +
+      T('tbody', '', b.history.map(function(h) { return T('tr', '', T('td', 'class="n"', esc(h.at)) + T('td', '', T('div', 'class="ln-msg"', esc(h.text))) + T('td', '', badge(h.status))); }).join(''))) : empty('ยังไม่มีข้อความ')));
+    box.innerHTML = html;
+    if (st.code && el('aceLnCodeBox')) showCode(st.code);
+  }
+
+  function showCode(d) {
+    st.code = d;
+    var box = el('aceLnCodeBox');
+    if (!box) return;
+    var left = Math.max(0, Math.round((d.until - Date.now()) / 1000));
+    if (!left) { box.innerHTML = T('div', 'class="ln-note"', 'รหัสหมดอายุแล้ว กดขอรหัสใหม่'); st.code = null; return; }
+    box.innerHTML = T('div', 'class="ln-code"', esc(d.code)) + T('div', 'class="ln-note mb-2"', 'หมดอายุใน ' + Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) + ' นาที · ใช้ได้ครั้งเดียว อย่าส่งรหัสให้คนอื่น') +
+      (d.sendCodeUrl ? T('a', 'class="btn btn-sm btn-line" target="_blank" rel="noopener" href="' + esc(d.sendCodeUrl) + '"', T('i', 'class="fa-brands fa-line"', '') + ' เปิด LINE แล้วส่งรหัสนี้') : T('div', 'class="ln-note"', 'เปิดแชท LINE OA แล้วพิมพ์รหัสนี้'));
+  }
+
+  function requestCode(btn) {
+    busy(btn, true);
+    rpc('aceLineCreateLinkCode', [], function(d) {
+      busy(btn, false);
+      d.until = Date.now() + d.expiresInMin * 60000;
+      showCode(d);
+      if (st.codeTimer) window.clearInterval(st.codeTimer);
+      st.codeTimer = window.setInterval(function() { if (!st.code || !el('aceLnCodeBox')) { window.clearInterval(st.codeTimer); return; } showCode(st.code); }, 1000);
+    }, function(e) { busy(btn, false); toast('ขอรหัสไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  /* ---------- Overview (admins) ---------- */
+  function loadSummary(refreshQuota) {
+    var box = el('aceLnOverview');
+    if (!st.sum) box.innerHTML = empty('กำลังโหลด…');
+    rpc('aceLineAdminSummary', [!!refreshQuota], function(d) { st.sum = d; renderOverview(); });
+  }
+
+  function renderOverview() {
+    var d = st.sum, s = d.stats, q = d.quota;
+    var pct = s.employees ? Math.round(s.employeesLinked * 100 / s.employees) : 0;
+    var quotaText = !d.configured ? 'ยังไม่ตั้งค่า' : !q ? '-' : q.error ? 'อ่านไม่ได้' : (q.limit === null ? num(q.used) + ' (ไม่จำกัด)' : num(q.used) + ' / ' + num(q.limit));
+    var quotaPct = q && q.limit ? Math.min(100, Math.round(q.used * 100 / q.limit)) : 0;
+    var cards = T('div', 'class="ln-card"', T('span', '', 'พนักงานที่เชื่อม LINE') + T('b', '', num(s.employeesLinked) + ' / ' + num(s.employees)) + T('div', 'class="ln-bar"', T('i', 'style="width:' + pct + '%"', ''))) +
+      T('div', 'class="ln-card"', T('span', '', 'ส่งแจ้งเตือนเดือนนี้') + T('b', '', num(s.sentMonth)) + T('span', '', s.failedMonth ? 'ไม่สำเร็จ ' + num(s.failedMonth) : 'ไม่มีที่ล้มเหลว')) +
+      T('div', 'class="ln-card"', T('span', '', 'ข้อความจากพนักงานเดือนนี้') + T('b', '', num(s.receivedMonth)) + T('span', '', 'ผู้ดูแลที่เชื่อม ' + num(s.adminsLinked) + ' คน')) +
+      T('div', 'class="ln-card"', T('span', '', 'โควตา LINE เดือนนี้') + T('b', '', esc(quotaText)) + (quotaPct ? T('div', 'class="ln-bar"', T('i', 'style="width:' + quotaPct + '%;background:' + (quotaPct > 85 ? '#d64545' : '#06c755') + '"', '')) : '') +
+        T('button', 'type="button" class="btn btn-link btn-sm p-0" id="aceLnQuota"', 'อัปเดต'));
+    var warn = !d.configured ? T('div', 'class="alert alert-warning py-2"', 'ยังไม่ได้เชื่อมกับ LINE OA ' + (can('line.settings') ? 'ไปที่แท็บ "ตั้งค่า" เพื่อใส่ token' : 'กรุณาแจ้ง Super Admin')) : '';
+    var teams = d.teams.length ? T('div', 'class="ln-panel"', T('h3', '', 'แยกตามทีม') + T('div', 'class="ln-chips"', d.teams.map(function(t) { return T('span', 'class="ln-chip"', esc(t.team) + ' ' + t.linked + '/' + t.total); }).join(''))) : '';
+    var events = Object.keys(s.byEvent || {});
+    var evPanel = events.length ? T('div', 'class="ln-panel"', T('h3', '', 'ส่งเดือนนี้ตามประเภท') + T('div', 'class="ln-chips"', events.map(function(k) { return T('span', 'class="ln-chip"', esc(eventLabel(k)) + ' ' + num(s.byEvent[k])); }).join(''))) : '';
+    var people = T('div', 'class="ln-panel"',
+      T('div', 'class="ln-toolbar"', T('h3', 'class="mb-0 me-auto"', 'รายบุคคล') +
+        T('select', 'class="form-select form-select-sm" id="aceLnPFilter" aria-label="ตัวกรอง"', [['ALL', 'ทั้งหมด'], ['ACTIVE', 'เชื่อมแล้ว'], ['NONE', 'ยังไม่เชื่อม'], ['BLOCKED', 'บล็อก OA'], ['ADMIN', 'ผู้ดูแล']].map(function(o) { return T('option', 'value="' + o[0] + '"' + (st.peopleFilter === o[0] ? ' selected' : ''), o[1]); }).join('')) +
+        T('input', 'class="form-control form-control-sm" id="aceLnPQ" placeholder="ค้นหาชื่อ / ทีม" aria-label="ค้นหา" value="' + esc(st.peopleQ) + '"', null).replace('\x3C/input>', '')) +
+      T('div', 'class="table-responsive"', T('table', 'class="ln-table"', T('thead', '', T('tr', '', T('th', '', 'ชื่อ') + T('th', '', 'ทีม / บทบาท') + T('th', '', 'สถานะ') + T('th', 'class="ln-hide-sm"', 'ชื่อ LINE') +
+        T('th', 'class="n"', 'ส่ง') + T('th', 'class="n"', 'ไม่สำเร็จ') + T('th', 'class="n"', 'ได้รับ') + T('th', 'class="ln-hide-sm"', 'ล่าสุด') + T('th', '', ''))) + T('tbody', 'id="aceLnPBody"', peopleRows()))));
+    el('aceLnOverview').innerHTML = warn + T('div', 'class="ln-cards"', cards) + teams + evPanel + people +
+      (d.unknownSenders ? T('div', 'class="ln-note"', 'มีข้อความจากบัญชี LINE ที่ยังไม่เชื่อม ' + num(d.unknownSenders) + ' ข้อความ (ดูได้ที่แท็บประวัติข้อความ)') : '');
+  }
+
+  function peopleRows() {
+    var d = st.sum, f = st.peopleFilter, q = st.peopleQ.toLowerCase();
+    var list = (f === 'ADMIN' ? d.admins : d.people.concat(f === 'ALL' ? d.admins : [])).filter(function(p) {
+      if (f !== 'ALL' && f !== 'ADMIN' && p.status !== f) return false;
+      return !q || (p.name + ' ' + p.team + ' ' + p.lineName + ' ' + (p.employeeId || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    if (!list.length) return T('tr', '', T('td', 'colspan="9"', empty('ไม่มีรายชื่อตามตัวกรอง')));
+    return list.map(function(p) {
+      var acts = '';
+      if (p.status === 'ACTIVE' && can('line.send')) acts += T('button', 'type="button" class="btn btn-sm btn-outline-dark me-1" data-ln-msg="' + esc(p.type + '|' + p.key) + '" data-ln-name="' + esc(p.name) + '"', 'ส่งข้อความ');
+      if (p.linkId && can('line.unlink')) acts += T('button', 'type="button" class="btn btn-sm btn-outline-danger" data-ln-unlink="' + esc(p.linkId) + '" data-ln-name="' + esc(p.name) + '"', 'ยกเลิก');
+      return T('tr', '', T('td', '', T('a', 'href="#" data-ln-hist="' + esc(p.key) + '"', esc(p.name)) + (p.employeeId ? T('div', 'class="ln-note"', esc(p.employeeId)) : '')) +
+        T('td', '', esc(p.type === 'ADMIN' ? p.role : p.team + (p.role ? ' · ' + p.role : ''))) + T('td', '', badge(p.status) + (p.linkedAt ? T('div', 'class="ln-note"', esc(p.linkedAt.slice(0, 10))) : '')) +
+        T('td', 'class="ln-hide-sm"', esc(p.lineName)) + T('td', 'class="n"', num(p.sent)) + T('td', 'class="n"', p.failed ? T('span', 'class="text-danger"', num(p.failed)) : '0') + T('td', 'class="n"', num(p.received)) +
+        T('td', 'class="ln-hide-sm ln-note"', esc([p.lastOut, p.lastIn].sort().pop() || '')) + T('td', 'class="text-nowrap"', acts));
+    }).join('');
+  }
+
+  /* ---------- Log (admins) ---------- */
+  function loadLog(key) {
+    var box = el('aceLnLog');
+    box.innerHTML = empty('กำลังโหลด…');
+    var filter = { direction: val('aceLnLogDir'), status: val('aceLnLogStatus'), month: val('aceLnLogMonth'), q: val('aceLnLogQ'), key: key || '' };
+    rpc('aceLineAdminLog', [filter], function(d) {
+      box.innerHTML = (key ? T('div', 'class="ln-note mb-2"', 'แสดงเฉพาะคนที่เลือก · ' + T('a', 'href="#" id="aceLnLogAll"', 'แสดงทั้งหมด')) : '') + (d.rows.length ? T('div', 'class="ln-note mb-2"', 'พบ ' + num(d.total) + ' รายการ' + (d.total > d.rows.length ? ' (แสดงล่าสุด ' + d.rows.length + ')' : '')) +
+        T('div', 'class="table-responsive"', T('table', 'class="ln-table"', T('thead', '', T('tr', '', T('th', '', 'เวลา') + T('th', '', '') + T('th', '', 'ชื่อ') + T('th', '', 'ประเภท') + T('th', '', 'ข้อความ') + T('th', '', 'สถานะ'))) +
+        T('tbody', '', d.rows.map(function(r) {
+          return T('tr', '', T('td', 'class="n"', esc(r.at)) + T('td', '', r.direction === 'IN' ? T('i', 'class="fa-solid fa-arrow-down text-primary" title="ได้รับ"', '') : T('i', 'class="fa-solid fa-arrow-up text-success" title="ส่งออก"', '')) +
+            T('td', '', esc(r.name) + (r.type === 'ADMIN' ? T('div', 'class="ln-note"', 'ผู้ดูแล') : '')) + T('td', '', esc(eventLabel(r.event)) + (r.by && r.by !== 'system' ? T('div', 'class="ln-note"', 'โดย ' + esc(r.by)) : '')) +
+            T('td', '', T('div', 'class="ln-msg"', esc(r.text))) + T('td', '', badge(r.status) + (r.error ? T('div', 'class="ln-note text-danger"', esc(r.error)) : '')));
+        }).join('')))) : empty('ไม่มีรายการ'));
+    });
+  }
+
+  /* ---------- Send (admins) ---------- */
+  function renderSend() {
+    var go = function() {
+      var d = st.sum;
+      var teams = d.teams.map(function(t) { return T('option', 'value="' + esc(t.team) + '"', esc(t.team) + ' (' + t.linked + ' คนเชื่อมแล้ว)'); }).join('');
+      el('aceLnSendTeam').innerHTML = teams;
+      var linked = d.people.concat(d.admins).filter(function(p) { return p.status === 'ACTIVE'; });
+      el('aceLnSendPeople').innerHTML = linked.length ? T('div', 'class="ln-checks"', linked.map(function(p) {
+        return T('label', 'class="d-flex gap-1 align-items-center"', '\x3Cinput type="checkbox" data-ln-pick="' + esc(p.type + '|' + p.key) + '">' + esc(p.name) + T('span', 'class="ln-note"', esc(p.type === 'ADMIN' ? 'ผู้ดูแล' : p.team)));
+      }).join('')) : empty('ยังไม่มีใครเชื่อม LINE');
+      syncSend();
+    };
+    if (st.sum) go(); else rpc('aceLineAdminSummary', [false], function(d) { st.sum = d; go(); });
+  }
+
+  function sendTarget() {
+    var mode = val('aceLnSendMode');
+    var t = { mode: mode };
+    if (mode === 'TEAM') t.team = val('aceLnSendTeam');
+    if (mode === 'PEOPLE') t.keys = Array.prototype.map.call(document.querySelectorAll('#aceLnSendPeople [data-ln-pick]:checked'), function(n) { return n.getAttribute('data-ln-pick'); });
+    return t;
+  }
+
+  function countTarget(t) {
+    if (!st.sum) return 0;
+    var all = st.sum.people.concat(st.sum.admins).filter(function(p) { return p.status === 'ACTIVE'; });
+    if (t.mode === 'ALL') return all.length;
+    if (t.mode === 'EMPLOYEES') return all.filter(function(p) { return p.type === 'EMPLOYEE'; }).length;
+    if (t.mode === 'ADMINS') return all.filter(function(p) { return p.type === 'ADMIN'; }).length;
+    if (t.mode === 'TEAM') return all.filter(function(p) { return p.type === 'EMPLOYEE' && p.team === t.team; }).length;
+    return (t.keys || []).length;
+  }
+
+  function syncSend() {
+    var mode = val('aceLnSendMode');
+    el('aceLnSendTeam').classList.toggle('d-none', mode !== 'TEAM');
+    el('aceLnSendPeople').classList.toggle('d-none', mode !== 'PEOPLE');
+    el('aceLnSendCount').textContent = 'จะส่งถึง ' + countTarget(sendTarget()) + ' คน';
+  }
+
+  function doSend(target, text, btn, after) {
+    var n = countTarget(target);
+    if (!text) { toast('ข้อมูลไม่ครบ', 'กรุณาพิมพ์ข้อความ', 'warning'); return; }
+    if (!n) { toast('ไม่มีผู้รับ', 'ไม่มีผู้รับที่เชื่อม LINE ไว้ในกลุ่มที่เลือก', 'warning'); return; }
+    ask('ยืนยันการส่ง', 'ส่งข้อความนี้ทาง LINE ถึง ' + n + ' คน (ใช้โควตา ' + n + ' ข้อความ) ส่งแล้วยกเลิกไม่ได้', 'ส่งเลย', function(okBtn) {
+      busy(okBtn, true); busy(btn, true);
+      rpc('aceLineAdminSend', [target, text], function(d) {
+        busy(btn, false); closeModal();
+        toast('ส่งแล้ว', 'ส่งสำเร็จ ' + d.sent + ' คน' + (d.failed ? ' · ไม่สำเร็จ ' + d.failed + ' คน (' + d.error + ')' : ''), d.failed ? 'warning' : 'success');
+        st.sum = null;
+        if (after) after();
+      }, function(e) { busy(okBtn, false); busy(btn, false); closeModal(); toast('ส่งไม่สำเร็จ', e.message, 'error'); });
+    });
+  }
+
+  function messageOne(key, name) {
+    modal('ส่งข้อความถึง ' + name, T('textarea', 'class="form-control" id="aceLnOneText" rows="4" maxlength="2000" aria-label="ข้อความ"', '') + T('div', 'class="ln-note mt-1"', 'ใช้โควตา 1 ข้อความ'),
+      T('button', 'type="button" class="btn btn-sm btn-outline-secondary me-auto" data-bs-dismiss="modal"', 'ยกเลิก') + T('button', 'type="button" class="btn btn-sm btn-dark" id="aceLnOneGo"', 'ส่ง'));
+    el('aceLnOneGo').addEventListener('click', function() {
+      var text = val('aceLnOneText');
+      if (!text) { toast('ข้อมูลไม่ครบ', 'กรุณาพิมพ์ข้อความ', 'warning'); return; }
+      var b = el('aceLnOneGo'); busy(b, true);
+      rpc('aceLineAdminSend', [{ mode: 'PEOPLE', keys: [key] }, text], function() { closeModal(); toast('ส่งแล้ว', 'ส่งถึง ' + name + ' แล้ว', 'success'); loadSummary(false); }, function(e) { busy(b, false); toast('ส่งไม่สำเร็จ', e.message, 'error'); });
+    });
+  }
+
+  /* ---------- Settings (Super Admin) ---------- */
+  function renderSettings() {
+    var go = function() {
+      var d = st.sum, s = d.settings;
+      var flag = d.flag === true ? 'all' : Array.isArray(d.flag) && d.flag.length ? 'pilot' : 'off';
+      el('aceLnSettings').innerHTML =
+        T('div', 'class="ln-panel"', T('h3', '', '1. เชื่อมกับ LINE OA') +
+          T('div', 'class="ln-note mb-2"', 'LINE Developers → Provider → ช่อง Messaging API ของ OA → แท็บ Messaging API → Channel access token (long-lived) → Issue แล้วคัดลอกมาวาง ระบบเก็บไว้ใน Script Properties เท่านั้น ไม่แสดงซ้ำ') +
+          T('div', 'class="ln-toolbar"', '\x3Cinput type="password" class="form-control form-control-sm" id="aceLnToken" autocomplete="off" placeholder="' + (d.configured ? 'ตั้งไว้แล้ว (ใส่ใหม่เพื่อเปลี่ยน)' : 'วาง Channel access token') + '" style="min-width:18rem" aria-label="Channel access token">' +
+            T('button', 'type="button" class="btn btn-sm btn-dark" id="aceLnSaveToken"', 'บันทึก & ตรวจสอบ')) +
+          T('div', 'id="aceLnConn" class="ln-note"', d.configured ? 'เชื่อมแล้ว' + (s.botName ? ' กับ OA "' + esc(s.botName) + '"' : '') + (s.basicId ? ' (' + esc(s.basicId) + ')' : '') : 'ยังไม่ได้ใส่ token')) +
+        T('div', 'class="ln-panel"', T('h3', '', '2. Webhook (ให้ LINE ส่งข้อความเข้าระบบ)') +
+          T('div', 'class="ln-copy mb-2"', '\x3Cinput class="form-control form-control-sm" id="aceLnHook" readonly value="' + esc(d.webhookUrl) + '" aria-label="Webhook URL">' + T('button', 'type="button" class="btn btn-sm btn-outline-dark" id="aceLnCopy"', 'คัดลอก')) +
+          T('div', 'class="ln-toolbar"', T('button', 'type="button" class="btn btn-sm btn-dark" id="aceLnSetHook"', 'ตั้ง Webhook ให้อัตโนมัติ') + T('button', 'type="button" class="btn btn-sm btn-outline-dark" id="aceLnCheck"', 'ตรวจสอบการเชื่อมต่อ')) +
+          T('div', 'class="ln-note"', 'จากนั้นใน LINE Developers เปิด "Use webhook" และใน LINE Official Account Manager ปิด "ข้อความตอบกลับอัตโนมัติ" (Auto-reply) เพื่อให้ระบบตอบแทน · ปุ่ม Verify ใน LINE Developers อาจขึ้นว่าไม่สำเร็จเพราะ Google ส่งต่อ (302) แต่ข้อความยังเข้าระบบปกติ ให้ทดสอบโดยส่งข้อความจริง')) +
+        T('div', 'class="ln-panel"', T('h3', '', '3. แจ้งเตือนที่ส่งทาง LINE') +
+          Object.keys(d.eventLabels).map(function(k) { return T('label', 'class="d-flex gap-2 align-items-center mb-1"', '\x3Cinput type="checkbox" data-ln-ev="' + k + '"' + (s.events[k] ? ' checked' : '') + '>' + esc(d.eventLabels[k])); }).join('') +
+          T('label', 'class="d-flex gap-2 align-items-center mt-2"', '\x3Cinput type="checkbox" id="aceLnAck"' + (s.incomingAck ? ' checked' : '') + '>ตอบรับอัตโนมัติเมื่อพนักงานพิมพ์ข้อความทั่วไป (ไม่ใช้โควตา)') +
+          T('label', 'class="d-flex gap-2 align-items-center"', '\x3Cinput type="checkbox" id="aceLnApprove"' + (s.adminApprove ? ' checked' : '') + '>ผู้ดูแลกดอนุมัติ / ไม่อนุมัติ วันลา OT แก้เวลา และคำขอ จากในแชท LINE ได้') +
+          T('label', 'class="d-flex gap-2 align-items-center"', '\x3Cinput type="checkbox" id="aceLnEmpKpi"' + (s.employeeKpi ? ' checked' : '') + '>พนักงานพิมพ์ "ยอด" เพื่อดูยอด KPI ของตัวเองได้') +
+          T('div', 'class="ln-toolbar mt-2"', 'LINE ID ของ OA ' + '\x3Cinput class="form-control form-control-sm" id="aceLnBasic" value="' + esc(s.basicId) + '" placeholder="@123abcde" aria-label="LINE ID ของ OA">' + T('button', 'type="button" class="btn btn-sm btn-dark" id="aceLnSaveEv"', 'บันทึก')) +
+          T('div', 'class="ln-note"', 'แต่ละแจ้งเตือนที่ส่งใช้โควตา 1 ข้อความต่อคน (แพ็กเกจฟรีของ LINE OA ประเทศไทยได้ 300 ข้อความต่อเดือน) คำตอบคำสั่งในแชทไม่ใช้โควตา')) +
+        T('div', 'class="ln-panel"', T('h3', '', '4. เมนูลัดใต้แชท LINE (Rich menu)') +
+          T('div', 'class="ln-note mb-2"', 'พนักงานเห็นปุ่ม เวลา · ลา · ตาราง · สลิป · เมนูทั้งหมด · เปิดระบบ ส่วนผู้ดูแลที่เชื่อม LINE เห็นปุ่ม รออนุมัติ · สรุปวันนี้ · KPI · คิววันนี้ · ประกาศ · เปิดระบบ ทุกปุ่มตอบด้วยคำตอบอัตโนมัติ ไม่ใช้โควตา') +
+          T('div', 'class="ln-toolbar mb-0"', T('button', 'type="button" class="btn btn-sm btn-dark" id="aceLnMenuSet"', s.richMenu ? 'ติดตั้งเมนูใหม่' : 'ติดตั้งเมนู') +
+            (s.richMenu ? T('button', 'type="button" class="btn btn-sm btn-outline-danger" id="aceLnMenuDel"', 'เอาเมนูออก') : '') + T('span', 'class="ln-note"', s.richMenu ? 'ติดตั้งแล้ว' : 'ยังไม่ได้ติดตั้ง'))) +
+        T('div', 'class="ln-panel"', T('h3', '', 'เปิด / ปิดหน้านี้') +
+          T('div', 'class="ln-toolbar mb-0"', T('select', 'class="form-select form-select-sm" id="aceLnFlagMode" aria-label="โหมด"', [['all', 'เปิดให้ทุกคน (ผู้ดูแล + พนักงาน)'], ['pilot', 'ทดลองเฉพาะรายชื่อ'], ['off', 'ปิด']].map(function(o) { return T('option', 'value="' + o[0] + '"' + (flag === o[0] ? ' selected' : ''), o[1]); }).join('')) +
+            '\x3Cinput class="form-control form-control-sm" id="aceLnFlagNames" placeholder="ชื่อผู้ใช้ / ชื่อในวงการ คั่นด้วย ," value="' + esc(Array.isArray(d.flag) ? d.flag.join(', ') : '') + '" aria-label="รายชื่อ">' +
+            T('button', 'type="button" class="btn btn-sm btn-outline-dark" id="aceLnSaveFlag"', 'บันทึก')));
+    };
+    rpc('aceLineAdminSummary', [false], function(d) { st.sum = d; go(); });
+  }
+
+  function saveToken(btn) {
+    var tok = val('aceLnToken');
+    if (!tok) { toast('ข้อมูลไม่ครบ', 'กรุณาวาง Channel access token', 'warning'); return; }
+    busy(btn, true);
+    rpc('aceLineSaveConfig', [{ token: tok }], function() { el('aceLnToken').value = ''; checkConn(btn); }, function(e) { busy(btn, false); toast('บันทึกไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  function checkConn(btn) {
+    busy(btn, true);
+    rpc('aceLineTestConnection', [], function(d) {
+      busy(btn, false);
+      var hook = d.webhookMatches === true ? (d.webhookActive ? 'Webhook ตั้งถูกต้องและเปิดใช้งานแล้ว' : 'Webhook ตั้งถูกแล้ว แต่ยังไม่ได้เปิด "Use webhook"') : d.webhookMatches === false ? 'Webhook ยังไม่ใช่ของระบบนี้ กด "ตั้ง Webhook ให้อัตโนมัติ"' : '';
+      var q = d.quota && !d.quota.error ? ' · โควตาใช้ไป ' + num(d.quota.used) + (d.quota.limit !== null ? ' / ' + num(d.quota.limit) : '') : '';
+      toast('เชื่อมต่อ LINE ได้', 'OA "' + d.botName + '" ' + (d.basicId || '') + '\n' + hook + q, 'success');
+      st.sum = null; renderSettings();
+    }, function(e) { busy(btn, false); toast('ตรวจสอบไม่ผ่าน', e.message, 'error'); });
+  }
+
+  function saveEvents(btn) {
+    var events = {};
+    document.querySelectorAll('#aceLnSettings [data-ln-ev]').forEach(function(n) { events[n.getAttribute('data-ln-ev')] = n.checked; });
+    busy(btn, true);
+    rpc('aceLineSaveConfig', [{ events: events, basicId: val('aceLnBasic'), incomingAck: el('aceLnAck').checked, adminApprove: el('aceLnApprove').checked, employeeKpi: el('aceLnEmpKpi').checked }], function() { busy(btn, false); toast('บันทึกแล้ว', 'การตั้งค่าแจ้งเตือนมีผลทันที', 'success'); st.sum = null; }, function(e) { busy(btn, false); toast('บันทึกไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  function saveFlag(btn) {
+    var mode = val('aceLnFlagMode');
+    var names = val('aceLnFlagNames').split(',').map(function(x) { return x.trim(); }).filter(Boolean);
+    if (mode === 'pilot' && !names.length) { toast('ข้อมูลไม่ครบ', 'กรุณาใส่รายชื่อสำหรับทดลอง', 'warning'); return; }
+    busy(btn, true);
+    rpc('aceLineSetFlag', [mode === 'all' ? true : mode === 'pilot' ? names : false], function() { busy(btn, false); toast('บันทึกแล้ว', 'มีผลหลังผู้ใช้โหลดหน้าใหม่', 'success'); }, function(e) { busy(btn, false); toast('บันทึกไม่สำเร็จ', e.message, 'error'); });
+  }
+
+  /* ---------- Events ---------- */
+  function bind() {
+    var root = el('view-ace-line');
+    if (!root) return;
+    root.addEventListener('click', function(e) {
+      var t = e.target;
+      var tab = t.closest('[data-ln-tab]'); if (tab) { setTab(tab.getAttribute('data-ln-tab')); return; }
+      if (t.closest('#aceLnCode')) { requestCode(t.closest('#aceLnCode')); return; }
+      if (t.closest('#aceLnRefresh')) { st.code = null; loadMe(); return; }
+      if (t.closest('#aceLnUnlink')) { ask('ยกเลิกการเชื่อม LINE', 'จะไม่ได้รับแจ้งเตือนทาง LINE อีก เชื่อมใหม่ได้ทุกเมื่อ', 'ยกเลิกการเชื่อม', function(b) { busy(b, true); rpc('aceLineUnlinkMe', [], function() { closeModal(); loadMe(); }); }); return; }
+      if (t.closest('#aceLnTest')) { var tb = t.closest('#aceLnTest'); busy(tb, true); rpc('aceLineSendTest', [], function() { busy(tb, false); toast('ส่งแล้ว', 'ดูข้อความทดสอบใน LINE ของคุณ', 'success'); }, function(er) { busy(tb, false); toast('ส่งไม่สำเร็จ', er.message, 'error'); }); return; }
+      if (t.closest('#aceLnQuota')) { loadSummary(true); return; }
+      if (t.closest('#aceLnLogGo')) { loadLog(); return; }
+      if (t.closest('#aceLnLogAll')) { e.preventDefault(); loadLog(); return; }
+      var hist = t.closest('[data-ln-hist]'); if (hist) { e.preventDefault(); setTab('log'); el('aceLnLogMonth').value = ''; loadLog(hist.getAttribute('data-ln-hist')); return; }
+      var msg = t.closest('[data-ln-msg]'); if (msg) { messageOne(msg.getAttribute('data-ln-msg'), msg.getAttribute('data-ln-name')); return; }
+      var un = t.closest('[data-ln-unlink]');
+      if (un) { var id = un.getAttribute('data-ln-unlink'); ask('ยกเลิกการเชื่อม LINE', 'ยกเลิกการเชื่อมของ ' + un.getAttribute('data-ln-name') + ' (เจ้าตัวเชื่อมใหม่ได้เอง)', 'ยกเลิกการเชื่อม', function(b) { busy(b, true); rpc('aceLineAdminUnlink', [id], function() { closeModal(); loadSummary(false); }); }); return; }
+      if (t.closest('#aceLnSendGo')) { var sb = t.closest('#aceLnSendGo'); doSend(sendTarget(), val('aceLnSendText'), sb, function() { el('aceLnSendText').value = ''; renderSend(); }); return; }
+      if (t.closest('#aceLnSaveToken')) { saveToken(t.closest('#aceLnSaveToken')); return; }
+      if (t.closest('#aceLnCheck')) { checkConn(t.closest('#aceLnCheck')); return; }
+      if (t.closest('#aceLnSetHook')) { var hb = t.closest('#aceLnSetHook'); busy(hb, true); rpc('aceLineSetWebhook', [], function() { busy(hb, false); toast('ตั้ง Webhook แล้ว', 'อย่าลืมเปิด "Use webhook" ใน LINE Developers และปิดข้อความตอบกลับอัตโนมัติใน LINE OA Manager', 'success'); }, function(er) { busy(hb, false); toast('ตั้งไม่สำเร็จ', er.message, 'error'); }); return; }
+      if (t.closest('#aceLnCopy')) { var inp = el('aceLnHook'); inp.select(); try { navigator.clipboard.writeText(inp.value); } catch (x) { document.execCommand('copy'); } toast('คัดลอกแล้ว', 'นำไปวางในช่อง Webhook URL ของ LINE Developers', 'success'); return; }
+      if (t.closest('#aceLnSaveEv')) { saveEvents(t.closest('#aceLnSaveEv')); return; }
+      if (t.closest('#aceLnMenuSet') || t.closest('#aceLnMenuDel')) {
+        var del = !!t.closest('#aceLnMenuDel'), mb = t.closest('#aceLnMenuSet') || t.closest('#aceLnMenuDel');
+        busy(mb, true);
+        rpc('aceLineSetupRichMenu', [del], function() { busy(mb, false); toast(del ? 'เอาเมนูออกแล้ว' : 'ติดตั้งเมนูแล้ว', del ? 'เมนูใต้แชทจะหายไป' : 'เปิดแชท LINE OA แล้วจะเห็นเมนูด้านล่าง (อาจต้องปิดแล้วเปิดแชทใหม่)', 'success'); renderSettings(); }, function(er) { busy(mb, false); toast('ทำไม่สำเร็จ', er.message, 'error'); });
+        return;
+      }
+      if (t.closest('#aceLnSaveFlag')) { saveFlag(t.closest('#aceLnSaveFlag')); }
+    });
+    root.addEventListener('change', function(e) {
+      if (e.target.id === 'aceLnPFilter') { st.peopleFilter = e.target.value; el('aceLnPBody').innerHTML = peopleRows(); }
+      if (e.target.id === 'aceLnSendMode' || e.target.id === 'aceLnSendTeam' || e.target.hasAttribute('data-ln-pick')) syncSend();
+    });
+    root.addEventListener('input', function(e) { if (e.target.id === 'aceLnPQ') { st.peopleQ = e.target.value; el('aceLnPBody').innerHTML = peopleRows(); } });
+  }
+
+  function boot() {
+    if (!currentUser || !currentUser.sessionToken) { removeUi(); return; }
+    rpc('aceLineBootstrap', [], function(d) {
+      st.boot = d; st.sum = null; st.tab = ''; st.code = null;
+      removeUi();
+      installNav();
+      setup();
+    }, function() { removeUi(); });
+  }
+
+  function start() {
+    bind();
+    var original = window.setupUserProfileUI;
+    if (typeof original === 'function') {
+      window.setupUserProfileUI = function() {
+        var out = original.apply(this, arguments);
+        try { window.setTimeout(boot, 1100); } catch (e) {}
+        return out;
+      };
+    }
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.sessionToken) window.setTimeout(boot, 1500);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>

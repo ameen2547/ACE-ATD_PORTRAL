@@ -560,6 +560,8 @@ function aceWorkNotify_(recipients, eventType, title, body, targetRef, idemBase)
         Body: aceWorkCleanText_(body, 300), TargetRef: targetRef || '', Status: 'UNREAD', CreatedAt: nowText_(), ReadAt: '', IdempotencyKey: idem });
     });
     if (rows.length) aceHubAppendRows_(ACE_WORK_SHEETS.NOTIFICATIONS, rows);
+    // The same notice also goes to each recipient's own LINE when AceLine.gs is installed and on.
+    if (rows.length && typeof aceLineFromNotifications_ === 'function') aceLineFromNotifications_(rows);
     return rows.length;
   } catch (e) {
     try { console.warn('ACE notify failed: ' + e); } catch (ignore) {}
@@ -570,7 +572,9 @@ function aceWorkNotify_(recipients, eventType, title, body, targetRef, idemBase)
 // Called by AceSchedule.gs after queues are published (when this module is installed and on).
 function aceWorkNotifySchedulePublished_(ss, queues, assignments) {
   try {
-    if (!aceHubFlagAnyOn_('hr')) return 0;
+    // With the notification center off, the same notice still reaches each MC's LINE (AceLine.gs).
+    var viaBell = aceHubFlagAnyOn_('hr');
+    if (!viaBell && typeof aceLineNotifyRecipients_ !== 'function') return 0;
     var mcs = typeof aceSchedMcPeople_ === 'function' ? aceSchedMcPeople_(ss) : [];
     var byPerson = {};
     mcs.forEach(function(m) { byPerson[m.personId] = m; });
@@ -586,7 +590,8 @@ function aceWorkNotifySchedulePublished_(ss, queues, assignments) {
       var m = byPerson[pid];
       var recips = m.members.map(function(p) { return { type: 'EMPLOYEE', key: aceHubPersonId_(p) }; });
       var list = perPerson[pid].sort();
-      count += aceWorkNotify_(recips, 'SCHEDULE_PUBLISHED', 'ตารางคิวใหม่ ' + list.length + ' คิว', list.slice(0, 4).join(' · ') + (list.length > 4 ? ' …' : ''), 'SCHED', 'SCHED|' + pid + '|' + list.join(','));
+      var title = 'ตารางคิวใหม่ ' + list.length + ' คิว', body = list.slice(0, 4).join(' · ') + (list.length > 4 ? ' …' : '');
+      count += viaBell ? aceWorkNotify_(recips, 'SCHEDULE_PUBLISHED', title, body, 'SCHED', 'SCHED|' + pid + '|' + list.join(',')) : aceLineNotifyRecipients_(recips, 'SCHEDULE', title, body);
     });
     return count;
   } catch (e) { return 0; }
@@ -1097,6 +1102,7 @@ function aceWorkSaveAnnouncement(clientUser, input) {
       aceHubAppendRows_(ACE_WORK_SHEETS.ANNOUNCEMENTS, [{ AnnouncementID: id, Title: title, Body: body, Audience: audience, RequireAck: inp.requireAck ? 'TRUE' : 'FALSE',
         Status: 'PUBLISHED', PublishedAt: now, PublishedBy: actor.name, ExpiresAt: expires, UpdatedAt: now }]);
       aceHubAudit_(aceWorkAuditActor_(actor), 'ANNOUNCEMENT_PUBLISH', 'Announcement', id, { audience: audience, requireAck: !!inp.requireAck }, cid);
+      if (typeof aceLineAnnouncement_ === 'function') aceLineAnnouncement_(audience, title, body);
       return { announcementId: id };
     });
   });

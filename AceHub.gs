@@ -87,7 +87,7 @@ function aceHubReadJsonProp_(key, fallback) {
 
 // One flag per module: kpi (Phase 1), sched (Phase 2 scheduling & queue confirmation),
 // later phases add their own keys. Each is true (all admins), a list of usernames, or false.
-var ACE_HUB_MODULE_KEYS = ['kpi', 'sched', 'hr', 'pay', 'ops', 'ai'];
+var ACE_HUB_MODULE_KEYS = ['kpi', 'sched', 'hr', 'pay', 'ops', 'ai', 'line'];
 
 function aceHubFlags_() {
   var flags = aceHubReadJsonProp_(ACE_HUB_FLAGS_KEY, {});
@@ -1505,6 +1505,7 @@ function aceHubClientInclude_() {
   try { if (typeof aceSchedClientInclude_ === 'function') html += aceSchedClientInclude_(); } catch (e) {}
   try { if (typeof aceWorkClientInclude_ === 'function') html += aceWorkClientInclude_(); } catch (e) {}
   try { if (typeof acePayClientInclude_ === 'function') html += acePayClientInclude_(); } catch (e) {}
+  try { if (typeof aceLineClientInclude_ === 'function') html += aceLineClientInclude_(); } catch (e) {}
   return html;
 }
 
