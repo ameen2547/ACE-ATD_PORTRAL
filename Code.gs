@@ -22,9 +22,18 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.14.0';
+const APP_VERSION = '1.15.0';
 const APP_RELEASE_DATE = '2026-12-21';
 const APP_CHANGELOG_ = [
+  { version: '1.15.0', date: '2026-12-21', title: 'ตารางงาน: นับ OT แก้ไขรายวันได้เอง จัดการวันหยุด และ VJ ดึงจากชีตรายเดือน',
+    notes: ['ตารางงานรายเดือนมีคอลัมน์ วันหยุด และ OT (วันและชั่วโมง) ทำงานในวันหยุดนับเป็นวัน OT และรวม OT ที่อนุมัติจากหน้า OT ตามชื่อ ไม่ผูกกับทีม',
+      'แตะช่องวันเพื่อดูรายละเอียดและแก้สถานะ (ทำงาน / หยุด / วันหยุด / ลา) ใส่ชั่วโมง OT และหมายเหตุได้เอง ไม่แก้ไฟล์ต้นทาง',
+      'ปุ่ม "วันหยุด" หรือแตะหัววันที่เพื่อเพิ่ม/ลบวันหยุด วันหยุด (H) สีแดงอมชมพู แยกจากวันหยุดปกติ OFF (–) สีเทา',
+      'ตารางงาน VJ ใช้สแกนนิ้วก่อน ถ้ายังไม่มีไฟล์สแกนหรือวันที่ยังไม่สแกน ดึงจากแผ่นงานรายเดือนในไฟล์ ACE Content (ยอดรายวัน = ทำงาน, OFF, HOLIDAY)'] },
+  { version: '1.15.0', date: '2026-12-21', title: 'จัดคิว MC อัตโนมัติตามทีมประจำ และแก้คิวเมื่อมีคนลา',
+    notes: ['ตารางคิว MC แท็บใหม่ "จัดคิวตามทีมประจำ": MC แต่ละคนลงคิวของทีมที่ประจำอยู่ในวันทำงานของตัวเอง (ข้ามวันหยุด) ใช้ห้องและเวลาของทีม ดูตัวอย่างก่อนบันทึกเป็นฉบับร่าง',
+      'เลือกใช้วันทำงานจากระบบ หรือจากตารางงาน MC รายเดือนในชีต ACE Content ได้ กดซ้ำได้ วันที่มีคิวอยู่แล้วจะไม่ถูกแตะ',
+      'คนที่ลา: คิวเหลือที่ว่างพร้อมหมายเหตุ และในตารางคิวมีกล่อง "คิวที่ต้องแก้เพราะมีคนลา" กดหาคนแทน เปลี่ยนตัว หรือนำออกได้ทันที'] },
   { version: '1.14.0', date: '2026-12-21', title: 'ลายน้ำในไฟล์รายงานทุกไฟล์ และตารางงานรายเดือนแบบมีหัวรายงานและช่องลายเซ็น',
     notes: ['ไฟล์ PDF, Excel และ Word ที่ส่งออกจากระบบมีลายน้ำ ACE WORK ATTENDANCE พร้อมชื่อผู้ออกรายงานและเวลา (หน้าพิมพ์ก็มีลายน้ำ)',
       'Excel: ลายน้ำเป็นภาพพื้นหลังของชีตและพิมพ์ออกทุกหน้า ท้ายกระดาษบอกผู้ออกรายงาน · Word เปลี่ยนเป็นไฟล์ .docx จริง มีโลโก้ รายละเอียดรายงาน และช่องลายเซ็น',
@@ -2251,6 +2260,7 @@ function saveOvertimeLog(item, currentUser, clientIp) {
     const recordedBy = safeImportCellText_(employeeSession ? (employeeSession.stgeName || employeeSession.name) : (authUser.name || authUser.username));
     const otId = 'OT-' + Utilities.getUuid().substring(0, 8).toUpperCase();
     sheet.appendRow([otId, date, name, team, startTime, endTime, breakMinutes, hours.toFixed(2), reason, 'Pending', recordedBy, recordedAt, safeImportCellText_(person.role || ''), coverTeam]);
+    bumpDataVersion_();
     logSystemAction_(employeeSession ? 'Employee' : 'Admin', recordedBy, 'CREATE_OVERTIME_LOG', clientIp, otId + ' ' + name + ' ' + date + ' ' + hours.toFixed(2) + ' ชม.');
     if (employeeSession) notify = { name: name, team: team, date: date, startTime: startTime, endTime: endTime, hours: hours.toFixed(2), reason: reason };
     return { success: true, message: 'บันทึก OT ' + hours.toFixed(2) + ' ชั่วโมงแล้ว (รออนุมัติ)', otId: otId };
@@ -2276,6 +2286,7 @@ function updateOvertimeStatus(otId, status, currentUser, clientIp) {
     for (let i = 1; i < rows.length; i++) {
       if (String(rows[i][0]) === id) {
         sheet.getRange(i + 1, 10).setValue(status);
+        bumpDataVersion_();
         logSystemAction_('Admin', authUser.name || authUser.username, 'UPDATE_OVERTIME_STATUS', clientIp, id + ' -> ' + status);
         if (status !== 'Pending' && String(rows[i][9] || '') !== status) {
           lineNotice = { person: { stgeName: String(rows[i][2] || '').trim(), team: String(rows[i][3] || '').trim() }, title: 'รายการ OT ของคุณ' + (status === 'Approved' ? 'ได้รับอนุมัติ ✅' : 'ไม่ได้รับอนุมัติ'),
@@ -2306,6 +2317,7 @@ function deleteOvertimeLog(otId, currentUser, clientIp) {
     for (let i = 1; i < rows.length; i++) {
       if (String(rows[i][0]) === id) {
         sheet.deleteRow(i + 1);
+        bumpDataVersion_();
         logSystemAction_('Admin', authUser.name || authUser.username, 'DELETE_OVERTIME_LOG', clientIp, id);
         return { success: true, message: 'ลบรายการ OT แล้ว' };
       }
@@ -3480,6 +3492,7 @@ function deleteHoliday(date, team, currentUser, clientIp) {
     const matches = readHolidays_(ss).filter(h => h.date === key && h.team.toUpperCase() === group.toUpperCase());
     if (!sheet || !matches.length) return { success: false, message: 'ไม่พบวันหยุดที่เลือก' };
     matches.sort((a, b) => b.row - a.row).forEach(h => sheet.deleteRow(h.row));
+    bumpDataVersion_();
     logSystemAction_('Admin', authUser.name, 'DELETE_HOLIDAY', clientIp, key + ' (' + group + ')');
     return { success: true, message: 'ลบวันหยุดแล้ว' };
   } catch (e) {
@@ -3982,23 +3995,44 @@ function getMonthlyWorkGrid(yearMonth, role, team, currentUser, source) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือนในรูปแบบ YYYY-MM' };
   const roleText = String(role || 'ALL').trim().toUpperCase().slice(0, 40);
   const teamText = String(team || 'ALL').trim().slice(0, 80);
-  const sourceText = String(source || (roleText === 'MC' ? 'SHEET' : 'SCAN')).trim().toUpperCase();
-  if (roleText === 'MC' && sourceText === 'SHEET') {
+  const defaultSource = roleText === 'MC' ? 'SHEET' : roleText === 'VJ' ? 'AUTO' : 'SCAN';
+  let sourceText = String(source || defaultSource).trim().toUpperCase();
+  if (['SHEET', 'SCAN', 'AUTO'].indexOf(sourceText) < 0 || (roleText === 'ALL' && sourceText !== 'SCAN')) sourceText = defaultSource;
+  // The workbook is edited outside the portal, so sheet results also turn over every 5 minutes.
+  const sheetBucket = Math.floor(Date.now() / 300000);
+  if (roleText === 'MC' && sourceText !== 'SCAN') {
     try {
-      // The workbook is edited outside the portal, so the cache also turns over every 5 minutes.
-      return cachedResult_('workgrid-sheet', [month, teamText, todayKey_(), Math.floor(Date.now() / 300000)], function() {
-        return computeSheetWorkGrid_(getDatabase(), month, teamText);
+      return cachedResult_('workgrid-sheet', [month, teamText, todayKey_(), sheetBucket], function() {
+        const ss = getDatabase();
+        return finishWorkGrid_(ss, computeSheetWorkGrid_(ss, month, teamText));
       });
     } catch (e) {
       return { success: false, message: 'อ่านตารางงานจากชีตไม่สำเร็จ: ' + e.toString() };
     }
   }
+  if (roleText === 'VJ' && sourceText === 'SHEET') {
+    try {
+      return cachedResult_('workgrid-vjsheet', [month, teamText, todayKey_(), sheetBucket], function() {
+        const ss = getDatabase();
+        return finishWorkGrid_(ss, computeSheetVjGrid_(ss, month, teamText));
+      });
+    } catch (e) {
+      return { success: false, message: 'อ่านตารางงาน VJ จากชีตไม่สำเร็จ: ' + e.toString() };
+    }
+  }
   try {
-    return cachedResult_('workgrid', [month, roleText, teamText, todayKey_()], function() {
-      const result = computeMonthlyWorkGrid_(getDatabase(), month, roleText, teamText);
+    return cachedResult_('workgrid', [month, roleText, teamText, todayKey_(), sourceText, sourceText === 'AUTO' ? sheetBucket : 0], function() {
+      const ss = getDatabase();
+      let result = computeMonthlyWorkGrid_(ss, month, roleText, teamText);
       result.success = true;
       result.source = 'SCAN';
-      return result;
+      if (sourceText === 'AUTO') {
+        let sheet = null;
+        try { sheet = computeSheetVjGrid_(ss, month, teamText); } catch (e) { sheet = { success: false, message: String(e) }; }
+        if (sheet && sheet.success) result = mergeScanWithSheetGrid_(result, sheet);
+        else result.sheetError = (sheet && sheet.message) || 'อ่านชีตรายเดือนไม่ได้';
+      }
+      return finishWorkGrid_(ss, result);
     });
   } catch (e) {
     return { success: false, message: 'สร้างตารางงานไม่สำเร็จ: ' + e.toString() };
@@ -4066,6 +4100,7 @@ function parseMonthlyScheduleSheet_(values, daysInMonth) {
   }
   if (nameCol < 0) nameCol = Math.max(0, firstDayCol - 2);
   const assignments = [];
+  const vjRows = [];
   let blockTeam = '';
   for (let r = dayRow + 1; r < rows.length; r++) {
     const row = rows[r] || [];
@@ -4073,7 +4108,15 @@ function parseMonthlyScheduleSheet_(values, daysInMonth) {
     const nameCell = String(row[nameCol] || '').trim();
     if (/^total$/i.test(nameCell)) { blockTeam = ''; continue; }
     if (teamCell && !/^total$/i.test(teamCell)) blockTeam = teamCell;
-    if (nameCell) continue; // a VJ row
+    if (nameCell) {
+      // A VJ row: day cells hold revenue (worked), OFF, HOLIDAY or leave.
+      if (!/^name$/i.test(nameCell) && !workGridIsDayMark_(nameCell)) {
+        const marks = {};
+        Object.keys(dayCols).forEach(function(d) { marks[d] = workGridCellStatus_(row[dayCols[d]]); });
+        vjRows.push({ name: nameCell, team: teamCell || blockTeam, marks: marks });
+      }
+      continue;
+    }
     const texts = Object.keys(dayCols).filter(d => !workGridIsDayMark_(row[dayCols[d]]));
     if (!texts.length) continue;
     const team = teamCell || blockTeam;
@@ -4083,7 +4126,45 @@ function parseMonthlyScheduleSheet_(values, daysInMonth) {
       });
     });
   }
-  return { ok: true, assignments: assignments, dayCols: dayCols, nameCol: nameCol, firstDayCol: firstDayCol };
+  // Days the sheet marks as a holiday for most VJs (the HOLIDAY columns) count as holidays for everyone.
+  const holidayDays = [];
+  Object.keys(dayCols).forEach(function(d) {
+    let marked = 0, hol = 0;
+    vjRows.forEach(function(v) { if (v.marks[d]) { marked++; if (v.marks[d] === 'H') hol++; } });
+    if (hol >= 3 && hol * 2 >= marked) holidayDays.push(Number(d));
+  });
+  return { ok: true, assignments: assignments, vjRows: vjRows, holidayDays: holidayDays, dayCols: dayCols, nameCol: nameCol, firstDayCol: firstDayCol };
+}
+
+// One day cell of the monthly sheet → W (worked), O (OFF), H (holiday), L (leave) or '' (empty).
+function workGridCellStatus_(text) {
+  const t = String(text == null ? '' : text).trim();
+  if (!t) return '';
+  const u = t.toUpperCase();
+  if (/HOLIDAY|HOLIDY|วันหยุด|นักขัต/.test(u)) return 'H';
+  if (/LEAVE|SICK|ลา|ป่วย/.test(u)) return 'L';
+  if (u === 'OFF' || u === '-' || u === '–' || /หยุด/.test(u)) return 'O';
+  if (/^[\d,.\s]+$/.test(u)) return Number(u.replace(/[,\s]/g, '')) > 0 ? 'W' : 'O';
+  return 'W';
+}
+
+// Opens the month tab of the ACE Content workbook once per server call.
+var WORKGRID_TAB_MEMO_ = {};
+function readWorkGridMonthTab_(yearMonth) {
+  if (WORKGRID_TAB_MEMO_[yearMonth]) return WORKGRID_TAB_MEMO_[yearMonth];
+  const daysInMonth = Number(monthLastDay_(yearMonth).slice(8, 10));
+  const sourceId = workGridSourceId_();
+  let book;
+  try { book = SpreadsheetApp.openById(sourceId); } catch (e) {
+    return { error: { success: false, message: 'เปิดไฟล์ตารางงานต้นทางไม่ได้ (ตรวจสิทธิ์ของบัญชีที่รันระบบ หรือ Script Property ' + WORKGRID_SOURCE_KEY_ + ')' } };
+  }
+  const tab = book.getSheets().filter(s => workGridMonthSheetMatch_(s.getName(), yearMonth))[0];
+  const tabName = WORKGRID_MONTH_NAMES_[Number(yearMonth.slice(5, 7)) - 1] + ' ' + yearMonth.slice(0, 4);
+  if (!tab) return { error: { success: false, notFound: true, message: 'ไม่พบแผ่นงาน "' + tabName + '" ในไฟล์ตารางงาน ACE Content' } };
+  const parsed = parseMonthlyScheduleSheet_(tab.getDataRange().getDisplayValues(), daysInMonth);
+  if (!parsed.ok) return { error: { success: false, message: 'อ่านแผ่นงาน "' + tab.getName() + '" ไม่ได้: ไม่พบแถวหัวตารางที่มีวันที่ 1, 2, 3 ...' } };
+  WORKGRID_TAB_MEMO_[yearMonth] = { sourceId: sourceId, tab: tab, parsed: parsed };
+  return WORKGRID_TAB_MEMO_[yearMonth];
 }
 
 function computeSheetWorkGrid_(ss, yearMonth, teamFilter) {
@@ -4092,16 +4173,9 @@ function computeSheetWorkGrid_(ss, yearMonth, teamFilter) {
   const monthStart = yearMonth + '-01';
   const monthEnd = monthLastDay_(yearMonth);
   const daysInMonth = Number(monthEnd.slice(8, 10));
-  const sourceId = workGridSourceId_();
-  let book;
-  try { book = SpreadsheetApp.openById(sourceId); } catch (e) {
-    return { success: false, message: 'เปิดไฟล์ตารางงานต้นทางไม่ได้ (ตรวจสิทธิ์ของบัญชีที่รันระบบ หรือ Script Property ' + WORKGRID_SOURCE_KEY_ + ')' };
-  }
-  const tab = book.getSheets().filter(s => workGridMonthSheetMatch_(s.getName(), yearMonth))[0];
-  const tabName = WORKGRID_MONTH_NAMES_[Number(yearMonth.slice(5, 7)) - 1] + ' ' + yearMonth.slice(0, 4);
-  if (!tab) return { success: false, notFound: true, message: 'ไม่พบแผ่นงาน "' + tabName + '" ในไฟล์ตารางงาน ACE Content' };
-  const parsed = parseMonthlyScheduleSheet_(tab.getDataRange().getDisplayValues(), daysInMonth);
-  if (!parsed.ok) return { success: false, message: 'อ่านแผ่นงาน "' + tab.getName() + '" ไม่ได้: ไม่พบแถวหัวตารางที่มีวันที่ 1, 2, 3 ...' };
+  const opened = readWorkGridMonthTab_(yearMonth);
+  if (opened.error) return opened.error;
+  const sourceId = opened.sourceId, tab = opened.tab, parsed = opened.parsed;
 
   // Match sheet names to the roster's MCs (one row per MC, like the scan-based grid).
   const roster = readActiveRoster_(ss, true).filter(p => String(p.role || '').toUpperCase() === 'MC' || String(p.team || '').toUpperCase() === 'MC');
@@ -4164,8 +4238,260 @@ function computeSheetWorkGrid_(ss, yearMonth, teamFilter) {
   const weekdays = [];
   for (let d = 1; d <= daysInMonth; d++) weekdays.push(isoWeekday_(yearMonth + '-' + String(d).padStart(2, '0')));
   return { success: true, source: 'SHEET', sheetName: tab.getName(), sourceUrl: 'https:\/\/docs.google.com/spreadsheets/d/' + sourceId + '/edit#gid=' + tab.getSheetId(),
-    month: yearMonth, role: 'MC', team: team, daysInMonth: daysInMonth, weekdays: weekdays, countedDays: lastDay, judgeUntil: judgeUntil, lastScanDate: '', rows: rows,
+    month: yearMonth, role: 'MC', team: team, daysInMonth: daysInMonth, weekdays: weekdays, countedDays: lastDay, judgeUntil: judgeUntil, lastScanDate: '', rows: rows, sheetHolidayDays: parsed.holidayDays || [],
     readAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') };
+}
+
+/* ---------- Work schedule: VJ from the monthly sheet, holidays, OT and admin edits ---------- */
+// VJ rows of the month tab: a revenue number = worked, OFF = off, HOLIDAY = holiday, leave text = leave.
+// Days after the last day that has any mark in the sheet are not counted yet.
+function computeSheetVjGrid_(ss, yearMonth, teamFilter) {
+  const team = String(teamFilter || 'ALL').trim();
+  const teamLower = team.toLowerCase();
+  const monthStart = yearMonth + '-01';
+  const monthEnd = monthLastDay_(yearMonth);
+  const daysInMonth = Number(monthEnd.slice(8, 10));
+  const opened = readWorkGridMonthTab_(yearMonth);
+  if (opened.error) return opened.error;
+  const parsed = opened.parsed, tab = opened.tab;
+  const isMc = p => String(p.role || '').toUpperCase() === 'MC' || String(p.team || '').toUpperCase() === 'MC';
+  const roster = readActiveRoster_(ss, true).filter(p => !isMc(p));
+  const byNameTeam = {}, byName = {};
+  roster.forEach(function(p) {
+    const k = workGridNameKey_(p.stgeName);
+    if (!k) return;
+    byNameTeam[k + '|' + String(p.team || '').trim().toLowerCase()] = p;
+    if (!byName[k]) byName[k] = [];
+    byName[k].push(p);
+  });
+  let lastDay = 0;
+  parsed.vjRows.forEach(function(v) { Object.keys(v.marks).forEach(function(d) { if (v.marks[d] && Number(d) > lastDay) lastDay = Number(d); }); });
+  const leaves = readLeaves_(ss).filter(l => l.status === 'Approved' && l.startDate <= monthEnd && l.endDate >= monthStart);
+  const rows = [];
+  const seen = {};
+  parsed.vjRows.forEach(function(v) {
+    if (team !== 'ALL' && String(v.team || '').toLowerCase() !== teamLower) return;
+    const key = workGridNameKey_(v.name);
+    const person = byNameTeam[key + '|' + String(v.team || '').trim().toLowerCase()] || (byName[key] && byName[key].length === 1 ? byName[key][0] : null);
+    const rowKey = key + '|' + String(v.team || '').toLowerCase();
+    if (seen[rowKey]) return; // same VJ listed twice in one team block
+    seen[rowKey] = true;
+    const myLeaves = person ? leaves.filter(l => leaveBelongsTo_(l, person)) : [];
+    const cells = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      const date = yearMonth + '-' + String(d).padStart(2, '0');
+      let mark = v.marks[d] || '';
+      if (!mark && d <= lastDay && !(person && person.startDate && date < person.startDate)) mark = 'O';
+      if (mark === 'O' && myLeaves.some(l => l.startDate <= date && l.endDate >= date)) mark = 'L';
+      cells.push(mark);
+    }
+    rows.push({ stgeName: person ? person.stgeName : v.name, fullName: person ? (person.fullName || '') : '', employeeId: person ? (person.employeeId || '') : '', role: 'VJ',
+      teams: v.team ? [v.team] : (person && person.team ? [person.team] : []), resigned: person ? !!person.resigned : false, notOnRoster: !person, days: cells.join(',') });
+  });
+  const weekdays = [];
+  for (let d = 1; d <= daysInMonth; d++) weekdays.push(isoWeekday_(yearMonth + '-' + String(d).padStart(2, '0')));
+  return { success: true, source: 'SHEET', sheetName: tab.getName(), sourceUrl: 'https:\/\/docs.google.com/spreadsheets/d/' + opened.sourceId + '/edit#gid=' + tab.getSheetId(),
+    month: yearMonth, role: 'VJ', team: team, daysInMonth: daysInMonth, weekdays: weekdays, countedDays: lastDay,
+    judgeUntil: lastDay ? yearMonth + '-' + String(lastDay).padStart(2, '0') : '', lastScanDate: '', rows: rows, sheetHolidayDays: parsed.holidayDays || [],
+    readAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') };
+}
+
+// Fingerprint scans first; days the scans do not cover yet (or the whole month when there is no
+// scan file) come from the monthly sheet. Sheet VJs that are not on the roster get their own row.
+function mergeScanWithSheetGrid_(scan, sheet) {
+  if (!sheet || !sheet.success) return scan;
+  const byNameTeam = {}, byName = {};
+  sheet.rows.forEach(function(r, i) {
+    const k = workGridNameKey_(r.stgeName);
+    byNameTeam[k + '|' + String(r.teams[0] || '').toLowerCase()] = i;
+    if (!byName[k]) byName[k] = [];
+    byName[k].push(i);
+  });
+  const used = {};
+  let filled = 0;
+  scan.rows.forEach(function(r) {
+    const k = workGridNameKey_(r.stgeName);
+    let idx = byNameTeam[k + '|' + String(r.teams[0] || '').toLowerCase()];
+    if (idx == null && byName[k] && byName[k].length === 1) idx = byName[k][0];
+    if (idx == null) return;
+    used[idx] = true;
+    const marks = String(r.days || '').split(',');
+    const sheetMarks = String(sheet.rows[idx].days || '').split(',');
+    for (let d = 0; d < scan.daysInMonth; d++) {
+      if (!marks[d] && sheetMarks[d]) { marks[d] = sheetMarks[d]; filled++; }
+    }
+    r.days = marks.join(',');
+  });
+  sheet.rows.forEach(function(r, i) { if (!used[i]) { scan.rows.push(r); filled += String(r.days || '').split(',').filter(Boolean).length; } });
+  scan.source = scan.lastScanDate ? 'AUTO' : 'SHEET';
+  scan.noScan = !scan.lastScanDate;
+  scan.sheetName = sheet.sheetName;
+  scan.sourceUrl = sheet.sourceUrl;
+  scan.readAt = sheet.readAt;
+  scan.sheetHolidayDays = sheet.sheetHolidayDays || [];
+  scan.sheetFilledCells = filled;
+  scan.sheetUntil = sheet.countedDays;
+  if (sheet.countedDays > scan.countedDays) { scan.countedDays = sheet.countedDays; scan.judgeUntil = sheet.judgeUntil; }
+  return scan;
+}
+
+const WORKGRID_EDIT_SHEET_ = 'Workgrid_Edits';
+const WORKGRID_EDIT_HEADERS_ = ['PERIOD', 'ROLE', 'NAME_KEY', 'STAGE_NAME', 'DAY', 'STATUS', 'OT_HOURS', 'NOTE', 'UPDATED_BY', 'UPDATED_AT'];
+const WORKGRID_EDIT_STATUSES_ = ['W', 'O', 'L', 'H'];
+
+function workGridPeriodText_(value) {
+  return value instanceof Date ? Utilities.formatDate(value, 'Asia/Bangkok', 'yyyy-MM') : String(value || '').trim().replace(/^'/, '').slice(0, 7);
+}
+
+// Edits of one month: { 'ROLE|namekey|day': { status, ot, note, by, at, row } }. Not tied to a team.
+function readWorkGridEdits_(ss, yearMonth) {
+  const sheet = ss.getSheetByName(WORKGRID_EDIT_SHEET_);
+  const map = {};
+  if (!sheet || sheet.getLastRow() < 2) return map;
+  sheet.getDataRange().getValues().slice(1).forEach(function(r, i) {
+    if (workGridPeriodText_(r[0]) !== yearMonth) return;
+    const day = Number(r[4]);
+    if (!day) return;
+    map[String(r[1] || '').trim().toUpperCase() + '|' + String(r[2] || '').trim() + '|' + day] = {
+      status: String(r[5] || '').trim().toUpperCase(), ot: Number(r[6]) || 0, note: String(r[7] || ''), by: String(r[8] || ''),
+      at: r[9] instanceof Date ? Utilities.formatDate(r[9], 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') : String(r[9] || '').slice(0, 16), row: i + 2 };
+  });
+  return map;
+}
+
+// OT from the OT page (Overtime_Logs), matched by stage name only: { 'namekey|day': { approved, pending } }.
+function readWorkGridOvertime_(ss, yearMonth) {
+  const map = {};
+  const sheet = ss.getSheetByName('Overtime_Logs');
+  if (!sheet || sheet.getLastRow() < 2) return map;
+  sheet.getDataRange().getValues().slice(1).forEach(function(r) {
+    const date = attendanceDateKey_(r[1]);
+    if (date.slice(0, 7) !== yearMonth) return;
+    const status = String(r[9] || 'Pending').trim();
+    if (status === 'Rejected') return;
+    const key = workGridNameKey_(r[2]) + '|' + Number(date.slice(8, 10));
+    if (!map[key]) map[key] = { approved: 0, pending: 0 };
+    map[key][status === 'Approved' ? 'approved' : 'pending'] += parseFloat(r[7]) || 0;
+  });
+  return map;
+}
+
+// Adds holidays, OT and admin edits to a grid and recounts every row.
+// Marks: W worked, O off, L leave, H holiday, '' not counted. Per-day flags: e edited, h worked on a holiday.
+function finishWorkGrid_(ss, grid) {
+  if (!grid || !grid.rows) return grid;
+  const month = grid.month;
+  const holidays = readHolidays_(ss).filter(h => h.date.slice(0, 7) === month);
+  const sheetHol = {};
+  (grid.sheetHolidayDays || []).forEach(d => { sheetHol[d] = true; });
+  grid.holidays = holidays.map(h => ({ day: Number(h.date.slice(8, 10)), date: h.date, name: h.name, team: h.team }));
+  (grid.sheetHolidayDays || []).forEach(function(d) {
+    if (!grid.holidays.some(h => h.day === d && h.team.toUpperCase() === 'ALL')) grid.holidays.push({ day: d, date: month + '-' + String(d).padStart(2, '0'), name: 'HOLIDAY (ชีตรายเดือน)', team: 'ALL', fromSheet: true });
+  });
+  grid.holidays.sort((a, b) => a.day - b.day || a.team.localeCompare(b.team));
+  const holidayFor = function(day, teams) {
+    for (let i = 0; i < grid.holidays.length; i++) {
+      const h = grid.holidays[i];
+      if (h.day !== day) continue;
+      if (h.team.toUpperCase() === 'ALL' || teams.some(t => t.toLowerCase() === h.team.toLowerCase())) return h;
+    }
+    return null;
+  };
+  const edits = readWorkGridEdits_(ss, month);
+  const overtime = readWorkGridOvertime_(ss, month);
+  grid.rows.forEach(function(r) {
+    const key = workGridNameKey_(r.stgeName);
+    const role = String(r.role || grid.role || '').toUpperCase();
+    const marks = String(r.days || '').split(',');
+    const ot = [], flags = [], rowEdits = {}, otLogs = {};
+    let worked = 0, off = 0, leave = 0, hol = 0, otDays = 0, otHours = 0, holidayWork = 0;
+    for (let d = 1; d <= grid.daysInMonth; d++) {
+      let m = marks[d - 1] || '';
+      const holiday = holidayFor(d, r.teams || []);
+      if (m === 'O' && holiday) m = 'H';
+      const edit = edits[role + '|' + key + '|' + d];
+      let flag = '';
+      if (edit) {
+        rowEdits[d] = { status: edit.status, ot: edit.ot, note: edit.note, by: edit.by, at: edit.at, base: m };
+        if (WORKGRID_EDIT_STATUSES_.indexOf(edit.status) >= 0) m = edit.status;
+        flag += 'e';
+      }
+      const log = overtime[key + '|' + d];
+      if (log) otLogs[d] = log;
+      const hours = (edit ? edit.ot : 0) + (log ? log.approved : 0);
+      if (m === 'W' && holiday) { flag += 'h'; holidayWork++; }
+      if (hours > 0 || (m === 'W' && holiday)) otDays++;
+      otHours += hours;
+      if (m === 'W') worked++;
+      else if (m === 'O') off++;
+      else if (m === 'L') { leave++; off++; }
+      else if (m === 'H') hol++;
+      marks[d - 1] = m;
+      ot.push(hours ? Math.round(hours * 100) / 100 : '');
+      flags.push(flag);
+    }
+    r.days = marks.join(',');
+    r.ot = ot.join(',');
+    r.flags = flags.join(',');
+    r.edits = rowEdits;
+    r.otLogs = otLogs;
+    r.workedDays = worked; r.offDays = off; r.leaveDays = leave; r.holidayDays = hol;
+    r.otDays = otDays; r.otHours = Math.round(otHours * 100) / 100; r.holidayWorkDays = holidayWork;
+  });
+  grid.rows.sort((a, b) => b.workedDays - a.workedDays || a.offDays - b.offDays || a.stgeName.localeCompare(b.stgeName));
+  return grid;
+}
+
+// Admin edits one day of one person (any team): status W/O/L/H or '' = as the source says, OT hours, note.
+function saveWorkGridCell(yearMonth, role, stgeName, day, change, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  const month = String(yearMonth || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'เดือนไม่ถูกต้อง' };
+  const roleText = String(role || '').trim().toUpperCase().slice(0, 40);
+  const name = String(stgeName || '').trim();
+  const key = workGridNameKey_(name);
+  const d = Number(day);
+  const daysInMonth = Number(monthLastDay_(month).slice(8, 10));
+  if (!roleText || !key || name.length > 150) return { success: false, message: 'ไม่พบชื่อพนักงาน' };
+  if (!Number.isInteger(d) || d < 1 || d > daysInMonth) return { success: false, message: 'วันที่ไม่ถูกต้อง' };
+  change = change || {};
+  const status = String(change.status || '').trim().toUpperCase();
+  if (status && WORKGRID_EDIT_STATUSES_.indexOf(status) < 0) return { success: false, message: 'สถานะไม่ถูกต้อง' };
+  const ot = change.otHours === '' || change.otHours == null ? 0 : Number(change.otHours);
+  if (!isFinite(ot) || ot < 0 || ot > 24) return { success: false, message: 'ชั่วโมง OT ต้องอยู่ระหว่าง 0 ถึง 24' };
+  const note = String(change.note || '').trim();
+  if (note.length > 300) return { success: false, message: 'หมายเหตุยาวเกิน 300 ตัวอักษร' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    const sheet = ensureSheetWithHeaders_(ss, WORKGRID_EDIT_SHEET_, WORKGRID_EDIT_HEADERS_);
+    const existing = readWorkGridEdits_(ss, month)[roleText + '|' + key + '|' + d];
+    const by = authUser.name || authUser.username;
+    const otText = String(Math.round(ot * 100) / 100);
+    const detail = month + '-' + String(d).padStart(2, '0') + ' ' + name + ' (' + roleText + ') ' + (status || 'ตามข้อมูล') + (ot ? ' OT ' + otText + ' ชม.' : '');
+    if (!status && !ot && !note) {
+      if (existing) { sheet.deleteRow(existing.row); bumpDataVersion_(); }
+      logSystemAction_('Admin', by, 'WORKGRID_EDIT_CLEAR', clientIp, detail);
+      return { success: true, message: 'ล้างการแก้ไขแล้ว' };
+    }
+    const values = [month, roleText, key, name, String(d), status, otText, note, by, nowText_()];
+    if (existing) {
+      const range = sheet.getRange(existing.row, 1, 1, values.length);
+      range.setNumberFormat('@');
+      range.setValues([values.map(v => safeImportCellText_(v))]);
+      bumpDataVersion_();
+    } else {
+      appendTextRow_(sheet, values);
+    }
+    logSystemAction_('Admin', by, 'WORKGRID_EDIT', clientIp, detail);
+    return { success: true, message: 'บันทึกแล้ว' };
+  } catch (e) {
+    return { success: false, message: 'บันทึกไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* ---------- Working-day calculation with manual overrides ---------- */

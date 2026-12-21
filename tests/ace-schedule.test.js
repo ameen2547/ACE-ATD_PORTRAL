@@ -51,5 +51,26 @@ check('QA23', 'Lower workload preferred', sg.assignments[0].personId === 'P4');
 check('QA24', 'Missing scan needs reason', S.aceSchedConfirmState_({ businessDate: '2026-12-01', scanState: 'MISSING', kpiState: 'OK' }, { today: '2026-12-20', requireScan: true }) === 'NEEDS_REASON');
 check('QA24', 'Complete row ready', S.aceSchedConfirmState_({ businessDate: '2026-12-01', scanState: 'OK', kpiState: 'MISSING' }, { today: '2026-12-20', requireScan: true, requireKpi: false }) === 'READY');
 check('QA24', 'Future row not confirmable', S.aceSchedConfirmState_({ businessDate: '2026-12-30', scanState: 'OK' }, { today: '2026-12-20', requireScan: true }) === 'FUTURE');
+
+/* Auto queues by home team */
+const setup = { t1: { team: 'T1', roomId: 'R1', roomName: 'Room 1', start: '20:00', end: '02:00' }, t2: { team: 'T2', roomId: '', roomName: 'T2', start: '21:00', end: '23:00' }, t3: { team: 'T3', skipReason: 'no times' } };
+const ents = [
+  { date: '2026-12-02', team: 'T1', personId: 'A', stgeName: 'A', state: 'AVAILABLE' },
+  { date: '2026-12-02', team: 'T2', personId: 'A', stgeName: 'A', state: 'AVAILABLE' },
+  { date: '2026-12-02', team: 'T2', personId: 'B', stgeName: 'B', state: 'LEAVE', reason: 'ลาป่วย' },
+  { date: '2026-12-01', team: 'T1', personId: 'C', stgeName: 'C', state: 'HALF_LEAVE' },
+  { date: '2026-12-03', team: 'T1', personId: 'A', stgeName: 'A', state: 'AVAILABLE' },
+  { date: '2026-12-03', team: 'T3', personId: 'D', stgeName: 'D', state: 'AVAILABLE' }
+];
+const plan = S.aceSchedPlanHome_(ents, setup, [{ businessDate: '2026-12-03', team: 'T1', status: 'DRAFT' }], [], { breakMin: 0 });
+const pk = (d, t) => plan.plans.find(p => p.date === d && p.team === t);
+check('HOME', 'Plans sorted by date and overnight end kept', plan.plans[0].date === '2026-12-01' && pk('2026-12-02', 'T1').endAt === '2026-12-03 02:00');
+check('HOME', 'Main team first, overlapping second team dropped', pk('2026-12-02', 'T1').people[0].personId === 'A' && pk('2026-12-02', 'T2').people.length === 0 && plan.dropped.length === 1);
+check('HOME', 'Leave keeps open seat', pk('2026-12-02', 'T2').leave[0].personId === 'B' && pk('2026-12-02', 'T2').needed === 1 && pk('2026-12-02', 'T2').newRoom);
+check('HOME', 'Half-day leave still assigned and flagged', pk('2026-12-01', 'T1').people[0].half === true);
+check('HOME', 'Existing queue day skipped', pk('2026-12-03', 'T1').action === 'SKIP');
+check('HOME', 'Team without times skipped with reason', pk('2026-12-03', 'T3').action === 'SKIP' && pk('2026-12-03', 'T3').reason === 'no times');
+const locked = S.aceSchedPlanHome_(ents.slice(0, 1), setup, [], [], { isLocked: () => true });
+check('HOME', 'Locked period skipped', locked.plans[0].action === 'SKIP');
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
