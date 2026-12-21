@@ -24,8 +24,13 @@ const calls = [];
 let pushFail = false;
 s.UrlFetchApp = {
   fetch(url, opts) {
-    const path = url.replace('https://api.line.me/v2/bot', '');
-    const body = opts.payload ? JSON.parse(opts.payload) : null;
+    if (url.indexOf('https://raw.githubusercontent.com/') === 0) {
+      calls.push({ path: 'IMG ' + url, method: 'get' });
+      const blob = { getBytes: () => [1, 2, 3], getContentType: () => 'image/png', setContentType() { return blob; } };
+      return { getResponseCode: () => 200, getBlob: () => blob };
+    }
+    const path = url.replace('https://api.line.me/v2/bot', '').replace('https://api-data.line.me/v2/bot', 'DATA');
+    const body = typeof opts.payload === 'string' ? JSON.parse(opts.payload) : (opts.payload ? { blob: true } : null);
     calls.push({ path, method: opts.method, body, auth: opts.headers && opts.headers.Authorization });
     const reply = (code, data) => ({ getResponseCode: () => code, getContentText: () => JSON.stringify(data || {}) });
     if (opts.headers.Authorization !== 'Bearer ' + TOKEN) return reply(401, { message: 'Authentication failed' });
@@ -36,6 +41,8 @@ s.UrlFetchApp = {
     if (path === '/channel/webhook/endpoint') return opts.method === 'put' ? reply(200, {}) : reply(200, { endpoint: 'x', active: true });
     if ((path === '/message/push' || path === '/message/multicast') && pushFail) return reply(429, { message: 'You have reached your monthly limit.' });
     if (path === '/message/push' || path === '/message/multicast' || path === '/message/reply') return reply(200, {});
+    if (path === '/richmenu' && opts.method === 'post') return reply(200, { richMenuId: 'rm-' + calls.filter(c => c.path === '/richmenu').length });
+    if (/^DATA\/richmenu\/.+\/content$/.test(path) || /^\/user\//.test(path) || /^\/richmenu\//.test(path)) return reply(200, {});
     return reply(404, { message: 'not found' });
   }
 };
@@ -128,7 +135,7 @@ check('CMD', 'OT → OT summary', lastReply().indexOf('OT เดือน 2026-1
 hook([textEv(U_ADMIN, 'สรุป')]);
 check('CMD', 'Admin สรุป → daily digest', lastReply().indexOf('สรุปการลงเวลาวันที่') >= 0);
 hook([textEv(U_ADMIN, 'รออนุมัติ')]);
-check('CMD', 'Admin รออนุมัติ → pending counts', lastReply().indexOf('รออนุมัติตอนนี้') >= 0);
+check('CMD', 'Admin รออนุมัติ with nothing pending', lastReply().indexOf('ไม่มีคำขอที่รออนุมัติ') >= 0, lastReply());
 hook([textEv(U_MINT, 'สรุป')]);
 check('CMD', 'Employee cannot use admin command (gets ack instead)', lastReply().indexOf('ได้รับข้อความแล้ว') >= 0);
 check('CMD', 'Commands use reply only (no push)', calls.slice(n).every(c => c.path === '/message/reply'));
@@ -193,6 +200,97 @@ check('SEND', 'Employee cannot broadcast', !r.ok && r.error.code === 'FORBIDDEN'
 r = s.aceLineAdminSend(sa, { mode: 'PEOPLE', keys: ['EMPLOYEE|EMP0001'] }, '');
 check('SEND', 'Empty text refused', !r.ok && r.error.code === 'VALIDATION');
 
+// ---- v1.1: every module through the same LINE OA ----
+const lastReplyMsgs = () => { const c = calls.filter(x => x.path === '/message/reply').pop(); return c ? c.body.messages : []; };
+const pb = (uid, data) => hook([{ type: 'postback', replyToken: 'rp' + Math.random(), source: { type: 'user', userId: uid }, postback: { data } }]);
+let lv = s.submitLeaveRequest({ type: 'PERSONAL', startDate: '2026-12-31', endDate: '2026-12-31', portion: 'FULL', reason: 'ธุระ' }, mint, '');
+hook([textEv(U_ADMIN, 'รออนุมัติ')]);
+let msgs = lastReplyMsgs();
+const bubble = msgs[0] && msgs[0].type === 'flex' ? msgs[0].contents.contents.find(b => JSON.stringify(b).indexOf(lv.leaveId) >= 0) : null;
+check('APPROVE', 'รออนุมัติ → flex cards with approve / reject buttons', !!bubble && bubble.footer.contents.length === 2 && msgs[1].type === 'text', JSON.stringify(msgs).slice(0, 200));
+n = calls.length;
+pb(U_MINT, 'a=OK&k=LEAVE&id=' + lv.leaveId);
+check('APPROVE', 'Employee cannot press approve', lastReply().indexOf('สำหรับผู้ดูแล') >= 0 && s.readLeaves_(env.db).find(l => l.leaveId === lv.leaveId).status === 'Pending');
+pb(U_STRANGER, 'a=OK&k=LEAVE&id=' + lv.leaveId);
+check('APPROVE', 'Unlinked LINE cannot approve', s.readLeaves_(env.db).find(l => l.leaveId === lv.leaveId).status === 'Pending');
+n = calls.length;
+pb(U_ADMIN, bubble.footer.contents[0].action.data);
+check('APPROVE', 'Admin approves leave from LINE', s.readLeaves_(env.db).find(l => l.leaveId === lv.leaveId).status === 'Approved' && lastReply().indexOf('✅') === 0, lastReply());
+check('APPROVE', '…and the employee gets the result on LINE', pushesTo(U_MINT, n).length === 1);
+pb(U_ADMIN, bubble.footer.contents[0].action.data);
+check('APPROVE', 'Pressing again is refused (already decided)', lastReply().indexOf('⚠️') === 0 && lastReply().indexOf('พิจารณาไปแล้ว') >= 0, lastReply());
+check('APPROVE', 'Temporary LINE admin session is removed after use', !Object.keys(env.cache).some(k => k.indexOf('AUTH_SESSION_') === 0 && JSON.parse(env.cache[k]).sessionId.indexOf('LINE') === 0));
+const lv2 = s.submitLeaveRequest({ type: 'PERSONAL', startDate: '2027-01-04', endDate: '2027-01-04', portion: 'FULL', reason: 'x' }, mint, '');
+pb(U_ADMIN, 'a=NO&k=LEAVE&id=' + lv2.leaveId);
+check('APPROVE', 'Admin rejects from LINE', s.readLeaves_(env.db).find(l => l.leaveId === lv2.leaveId).status === 'Rejected');
+env.db.getSheetByName('Admin_Users').data = env.db.getSheetByName('Admin_Users').data.filter(r => r[0] !== 'admin').concat([['admin', 'x', 'Owner', 'Viewer', '', '']]);
+const lv3 = s.submitLeaveRequest({ type: 'PERSONAL', startDate: '2027-01-05', endDate: '2027-01-05', portion: 'FULL', reason: 'x' }, mint, '');
+pb(U_ADMIN, 'a=OK&k=LEAVE&id=' + lv3.leaveId);
+check('APPROVE', 'Admin who lost the role cannot approve from LINE', s.readLeaves_(env.db).find(l => l.leaveId === lv3.leaveId).status === 'Pending' && lastReply().indexOf('ไม่มีสิทธิ์') >= 0);
+env.db.getSheetByName('Admin_Users').data = env.db.getSheetByName('Admin_Users').data.filter(r => r[0] !== 'admin').concat([['admin', 'admin123', 'Owner', 'Super Admin', '', '']]);
+s.aceLineSaveConfig(sa, { adminApprove: false });
+hook([textEv(U_ADMIN, 'รออนุมัติ')]);
+check('APPROVE', 'Approve-in-LINE can be turned off (text only)', lastReplyMsgs().length === 1 && lastReply().indexOf('อนุมัติได้ในระบบ') >= 0);
+s.aceLineSaveConfig(sa, { adminApprove: true });
+// Requests module (AceWork) approvals + announcements
+s.aceSetupWork();
+r = s.aceWorkSubmitRequest(mint, { type: 'GENERAL', payload: { subject: 'ขอเปลี่ยนชุด', detail: 'ชุดธีม' }, idempotencyKey: 'line-req-1' });
+const reqId = r.ok ? r.data.request.requestId : '';
+hook([textEv(U_ADMIN, 'รออนุมัติ')]);
+msgs = lastReplyMsgs();
+const reqBubble = msgs[0] && msgs[0].type === 'flex' ? msgs[0].contents.contents.find(b => JSON.stringify(b).indexOf(reqId) >= 0) : null;
+check('APPROVE', 'Requests-module item appears with approve button', !!reqId && !!reqBubble, err(r));
+if (reqBubble) pb(U_ADMIN, reqBubble.footer.contents[0].action.data);
+const reqRow = s.aceWorkRequests_().find(x => x.requestId === reqId);
+check('APPROVE', 'Request approved (step) from LINE', reqRow && reqRow.status !== 'SUBMITTED' && lastReply().indexOf('✅') === 0, lastReply());
+n = calls.length;
+r = s.aceWorkSaveAnnouncement(sa, { title: 'ปิดปรับปรุงห้องไลฟ์', body: 'วันเสาร์นี้งดใช้ห้อง B', audience: 'TEAM:T-ACE' });
+check('NOTIFY', 'Announcement to team T-ACE → linked T-ACE people only', r.ok && pushesTo(U_MINT, n).length === 1 && pushesTo(U_ADMIN, n).length === 0, err(r));
+hook([textEv(U_MINT, 'ประกาศ')]);
+check('CMD', 'ประกาศ → latest announcements for me', lastReply().indexOf('ปิดปรับปรุงห้องไลฟ์') >= 0);
+hook([textEv(U_MINT, 'คำขอ')]);
+check('CMD', 'คำขอ → my requests incl. leave', lastReply().indexOf('คำขอของฉัน') >= 0 && lastReply().indexOf('ลา ') >= 0);
+hook([textEv(U_MINT, 'ตาราง')]);
+check('CMD', 'ตาราง (VJ) → work days + upcoming leave', lastReply().indexOf('วันทำงานประจำ') >= 0 && lastReply().indexOf('วันลาที่จะถึง') >= 0, lastReply().slice(0, 120));
+hook([textEv(U_MINT, 'สลิป')]);
+check('CMD', 'สลิป with none published', lastReply().indexOf('ยังไม่มีสลิป') >= 0);
+hook([textEv(U_MINT, 'ยอด')]);
+check('CMD', 'ยอด is off by default for employees', lastReply().indexOf('ยังไม่เปิด') >= 0);
+hook([textEv(U_ADMIN, 'KPI')]);
+check('CMD', 'Admin KPI without data', lastReply().indexOf('KPI') >= 0);
+hook([textEv(U_ADMIN, 'คิว')]);
+check('CMD', 'Admin คิว without schedule module set up', lastReply().indexOf('คิว') >= 0);
+// MC schedule notice while the notification center (hr) is off
+s.aceDisableWork();
+const U_NOK = 'U' + '6'.repeat(32);
+hook([textEv(U_NOK, s.aceLineCreateLinkCode(employeeSession(env, 'Nok', 'MC', 'EMP0007', 'MC')).data.code)]);
+n = calls.length;
+s.aceWorkNotifySchedulePublished_(env.db, [{ queueId: 'Q1', businessDate: '2026-12-22', startAt: '2026-12-22T18:00', roomName: 'ห้อง A' }], [{ queueId: 'Q1', personId: 'MC:EMP0007' }]);
+const nokPush = pushesTo(U_NOK, n);
+check('NOTIFY', 'Queue published with notification center off → MC still gets LINE', nokPush.length === 1 && nokPush[0].body.messages[0].text.indexOf('ตารางคิวใหม่ 1 คิว') >= 0);
+hook([textEv(U_NOK, 'ตาราง')]);
+check('CMD', 'ตาราง (MC) → MC schedule path', lastReply().indexOf('ตารางงาน') >= 0 && lastReply().indexOf('วันทำงานประจำ') < 0, lastReply().slice(0, 120));
+s.aceHubAppendRows_('ACE_KPI_DAILY', ['2026-12-01', '2026-12-02', '2026-12-03'].map((d, i) => ({ FactID: 'F' + i, ImportKey: 'k' + i, BusinessDate: d, PersonID: 'EMP0001', StageName: 'Mint', Team: 'T-ACE', Unit: 'COINS', Value: 1000 * (i + 1), RowStatus: 'ACTIVE' })));
+hook([textEv(U_ADMIN, 'KPI')]);
+check('CMD', 'Admin KPI with data → company + team lines', lastReply().indexOf('ทั้งบริษัท: 6,000') >= 0 && lastReply().indexOf('T-ACE: 6,000') >= 0, lastReply());
+s.aceLineSaveConfig(sa, { employeeKpi: true });
+hook([textEv(U_MINT, 'ยอด')]);
+check('CMD', 'Employee ยอด (when allowed) → own KPI', lastReply().indexOf('ยอดของฉัน') >= 0 && lastReply().indexOf('6,000') >= 0, lastReply());
+// Rich menu
+r = s.aceLineSetupRichMenu(ad);
+check('MENU', 'Admin (not Super) cannot set the LINE menu', !r.ok && r.error.code === 'FORBIDDEN');
+n = calls.length;
+r = s.aceLineSetupRichMenu(sa);
+const rm = calls.slice(n);
+check('MENU', 'Rich menus created, pictures uploaded, employee menu default, admin menu linked',
+  r.ok && rm.filter(c => c.path === '/richmenu' && c.method === 'post').length === 2 && rm.filter(c => /^DATA\/richmenu\/rm-\d\/content$/.test(c.path)).length === 2 &&
+  rm.some(c => c.path === '/user/all/richmenu/' + r.data.employee) && rm.some(c => c.path === '/user/' + U_ADMIN + '/richmenu/' + r.data.admin), err(r));
+const menuBody = rm.find(c => c.path === '/richmenu').body;
+check('MENU', 'Menu areas: 6 buttons, last opens the portal', menuBody.areas.length === 6 && menuBody.areas[5].action.type === 'uri' && menuBody.areas[0].action.text === 'เวลา');
+n = calls.length;
+s.aceLineSetupRichMenu(sa);
+check('MENU', 'Re-running replaces the old menus', calls.slice(n).filter(c => c.method === 'delete' && /^\/richmenu\/rm-/.test(c.path)).length === 2);
+
 // Unfollow / unlink
 hook([{ type: 'unfollow', source: { type: 'user', userId: U_MINT } }]);
 check('LIFE', 'Unfollow marks link BLOCKED', s.aceLineReadLinks_().some(l => l.lineUserId === U_MINT && l.status === 'BLOCKED') && !s.aceLineActiveLinks_().some(l => l.lineUserId === U_MINT));
@@ -209,7 +307,7 @@ const adminLink = s.aceLineActiveLinks_().find(l => l.type === 'ADMIN');
 r = s.aceLineAdminUnlink(ad, adminLink.linkId);
 check('PERM', 'Admin (not Super) cannot unlink others', !r.ok && r.error.code === 'FORBIDDEN');
 r = s.aceLineAdminUnlink(sa, adminLink.linkId);
-check('LIFE', 'Super Admin unlinks', r.ok && !s.aceLineActiveLinks_().length);
+check('LIFE', 'Super Admin unlinks (admin LINE also gets its menu reset)', r.ok && !s.aceLineActiveLinks_().some(l => l.type === 'ADMIN') && calls.some(c => c.method === 'delete' && c.path === '/user/' + U_ADMIN + '/richmenu'));
 
 // Flag pilot + disable
 r = s.aceLineSetFlag(sa, ['Bow']);
