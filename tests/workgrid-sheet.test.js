@@ -53,18 +53,62 @@ check('TAB', 'Tab name variants', s.workGridMonthSheetMatch_('DECEMBER 2026', '2
 let r = s.getMonthlyWorkGrid('2026-12', 'MC', 'ALL', sa);
 const row = n => r.rows.find(x => x.stgeName === n);
 check('RPC', 'MC defaults to the sheet source', r.success && r.source === 'SHEET' && r.sheetName === 'DECEMBER 2026', r.message);
-check('RPC', 'Cherlyn: worked days 1,2,3,12(Z),19 → 5, off until last filled day', row('Cherlyn') && row('Cherlyn').workedDays === 5 && row('Cherlyn').offDays === 14, JSON.stringify(row('Cherlyn')));
+check('RPC', 'Cherlyn: worked days 1,2,3,12(Z),19 → 5, off until last filled day (2 of them holidays)', row('Cherlyn') && row('Cherlyn').workedDays === 5 && row('Cherlyn').offDays === 12 && row('Cherlyn').holidayDays === 2, JSON.stringify(row('Cherlyn')));
+check('HOL', 'Holiday from the Holidays sheet (5th) and from the sheet HOLIDAY column (6th) shown as H', row('Cherlyn').days.split(',')[4] === 'H' && row('Cherlyn').days.split(',')[5] === 'H' && r.holidays.some(h => h.day === 6 && h.fromSheet) && r.holidays.some(h => h.day === 5 && h.name === 'วันพ่อ'));
 check('RPC', 'Days after the last filled day are blank (not off)', row('Cherlyn') && row('Cherlyn').days.split(',')[19] === '' && r.countedDays === 19 && r.judgeUntil === '2026-12-19');
 check('RPC', 'Per-day team shown', row('Cherlyn') && row('Cherlyn').dayTeams[0] === 'A - ACE' && row('Cherlyn').dayTeams[11] === 'Z-ACE');
 check('RPC', 'Roster name used for MC_naphat, JyA merged across both spellings', row('Naphat') && row('Naphat').workedDays === 1 && row('JyA') && row('JyA').workedDays === 2 && !r.rows.some(x => /mc_/i.test(x.stgeName)));
 check('RPC', 'Name not on roster still shown and flagged', row('Meen') && row('Meen').notOnRoster === true);
-check('RPC', 'Roster MC with no assignment gets an all-off row', row('Nok') && row('Nok').workedDays === 0 && row('Nok').offDays === 19);
+check('RPC', 'Roster MC with no assignment gets an all-off row', row('Nok') && row('Nok').workedDays === 0 && row('Nok').offDays + row('Nok').holidayDays === 19);
 r = s.getMonthlyWorkGrid('2026-12', 'MC', 'Z-ACE', sa);
 check('RPC', 'Team filter counts only that team\'s days', r.success && r.rows.find(x => x.stgeName === 'Cherlyn').workedDays === 1 && !r.rows.some(x => x.stgeName === 'Nok'));
 r = s.getMonthlyWorkGrid('2026-12', 'MC', 'ALL', sa, 'SCAN');
 check('RPC', 'Scan source still available for MC', r.success && r.source === 'SCAN');
 r = s.getMonthlyWorkGrid('2026-12', 'VJ', 'ALL', sa);
-check('RPC', 'VJ keeps the scan source (unchanged)', r.success && r.source === 'SCAN' && r.rows.length > 0);
+check('VJ', 'VJ defaults to scans + monthly sheet (AUTO)', r.success && r.source === 'AUTO' && r.rows.length > 0 && r.sheetName === 'DECEMBER 2026', r.message || r.source);
+check('VJ', 'Sheet VJs not on the roster still listed (Kim, Achi)', r.rows.some(x => x.stgeName === 'Kim' && x.notOnRoster) && r.rows.some(x => x.stgeName === 'Achi'));
+const kim = r.rows.find(x => x.stgeName === 'Kim');
+check('VJ', 'Sheet VJ marks: revenue = W, OFF = O, HOLIDAY = H', kim && kim.days.split(',')[0] === 'W' && kim.days.split(',')[7] === 'O' && kim.days.split(',')[5] === 'H' && kim.days.split(',')[19] === '', kim && kim.days);
+r = s.getMonthlyWorkGrid('2026-12', 'VJ', 'ALL', sa, 'SCAN');
+check('VJ', 'Scan-only source still available', r.success && r.source === 'SCAN' && !r.rows.some(x => x.stgeName === 'Kim'));
+r = s.getMonthlyWorkGrid('2026-12', 'VJ', 'A - ACE', sa, 'SHEET');
+check('VJ', 'Sheet-only VJ with team filter', r.success && r.source === 'SHEET' && r.rows.length === 2 && r.rows.every(x => x.teams[0] === 'A - ACE'), r.message);
+// No scan file for the month → everything from the sheet
+const logsSheet = env.db.getSheetByName('Attendance_Logs');
+const savedLogs = logsSheet.data.slice();
+logsSheet.data = logsSheet.data.slice(0, 1);
+s.bumpDataVersion_();
+r = s.getMonthlyWorkGrid('2026-12', 'VJ', 'ALL', sa);
+check('VJ', 'No scans this month → falls back to the monthly sheet', r.success && r.source === 'SHEET' && r.noScan && r.rows.find(x => x.stgeName === 'Kim').workedDays > 0, r.source);
+logsSheet.data = savedLogs;
+s.bumpDataVersion_();
+
+// Edits and OT (not tied to a team)
+let e = s.saveWorkGridCell('2026-12', 'MC', 'Cherlyn', 4, { status: 'W', otHours: 3, note: 'ช่วยทีม C' }, sa, '1.1.1.1');
+check('EDIT', 'Admin saves a cell edit', e.success, e.message);
+r = s.getMonthlyWorkGrid('2026-12', 'MC', 'ALL', sa);
+let ch = r.rows.find(x => x.stgeName === 'Cherlyn');
+check('EDIT', 'Edit applied: day 4 worked, OT 3 h counted, flagged edited', ch.days.split(',')[3] === 'W' && ch.workedDays === 6 && ch.otHours === 3 && ch.otDays === 1 && ch.flags.split(',')[3] === 'e' && ch.edits[4].note === 'ช่วยทีม C' && ch.edits[4].base === 'O');
+e = s.saveWorkGridCell('2026-12', 'MC', 'cherlyn', 4, { status: 'H', otHours: 0, note: '' }, sa, '1.1.1.1');
+r = s.getMonthlyWorkGrid('2026-12', 'MC', 'ALL', sa);
+ch = r.rows.find(x => x.stgeName === 'Cherlyn');
+check('EDIT', 'Same person/day updated in place (one row in the sheet)', env.db.getSheetByName('Workgrid_Edits').data.length === 2 && ch.days.split(',')[3] === 'H' && ch.otHours === 0);
+e = s.saveWorkGridCell('2026-12', 'MC', 'Cherlyn', 4, { status: '', otHours: 0, note: '' }, sa, '1.1.1.1');
+r = s.getMonthlyWorkGrid('2026-12', 'MC', 'ALL', sa);
+check('EDIT', 'Clearing removes the edit', env.db.getSheetByName('Workgrid_Edits').data.length === 1 && r.rows.find(x => x.stgeName === 'Cherlyn').days.split(',')[3] === 'O');
+check('EDIT', 'Bad input refused', !s.saveWorkGridCell('2026-12', 'MC', 'Cherlyn', 40, {}, sa).success && !s.saveWorkGridCell('2026-12', 'MC', 'Cherlyn', 4, { status: 'X' }, sa).success && !s.saveWorkGridCell('2026-12', 'MC', 'Cherlyn', 4, { otHours: 30 }, sa).success);
+check('EDIT', 'Employee cannot edit', !s.saveWorkGridCell('2026-12', 'MC', 'Cherlyn', 4, { status: 'W' }, emp).success);
+// OT from the OT page counts by name in any team
+env.db.sheets.push(new Sheet('Overtime_Logs', [['OTID', 'Date', 'Name', 'Team', 'StartTime', 'EndTime', 'BreakMinutes', 'Hours', 'Reason', 'Status', 'RecordedBy', 'RecordedAt', 'Role', 'CoverTeam'],
+  ['OT-1', '2026-12-02', 'Cherlyn', 'MC', '08:00:00', '10:00:00', 0, '2.00', '', 'Approved', 'a', '', 'MC', ''],
+  ['OT-2', '2026-12-03', 'Cherlyn', 'Other', '08:00:00', '09:00:00', 0, '1.00', '', 'Pending', 'a', '', 'MC', '']]));
+s.bumpDataVersion_();
+r = s.getMonthlyWorkGrid('2026-12', 'MC', 'ALL', sa);
+ch = r.rows.find(x => x.stgeName === 'Cherlyn');
+check('OT', 'Approved OT log counted, pending shown but not counted', ch.otHours === 2 && ch.ot.split(',')[1] === '2' && ch.otLogs[3].pending === 1 && ch.otLogs[3].approved === 0);
+r = s.getMonthlyWorkGrid('2026-12', 'VJ', 'ALL', sa, 'SCAN');
+const bow = r.rows.find(x => x.stgeName === 'Bow');
+check('OT', 'Work on a holiday counts as an OT day', bow && bow.flags.split(',')[4] === 'h' && bow.holidayWorkDays === 1 && bow.otDays >= 1);
 r = s.getMonthlyWorkGrid('2026-05', 'MC', 'ALL', sa);
 check('RPC', 'May layout works through the RPC', r.success && r.rows.find(x => x.stgeName === 'Naphat').workedDays === 2);
 r = s.getMonthlyWorkGrid('2026-07', 'MC', 'ALL', sa);
