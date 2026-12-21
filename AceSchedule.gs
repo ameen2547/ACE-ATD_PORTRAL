@@ -23,7 +23,7 @@
 
 /* ------------------------------ Constants ------------------------------ */
 
-var ACE_SCHED_VERSION = '1.0.0';
+var ACE_SCHED_VERSION = '1.1.0';
 var ACE_SCHED_SETTINGS_KEY = 'ACE_SCHED_SETTINGS';
 var ACE_SCHED_SHEETS = {
   ROOMS: 'ACE_ROOMS',
@@ -224,6 +224,57 @@ function aceSchedConfirmState_(row, opts) {
   if (o.requireScan && row.scanState !== 'OK') missing.push('SCAN');
   if (o.requireKpi && row.kpiState !== 'OK') missing.push('KPI');
   return missing.length ? 'NEEDS_REASON' : 'READY';
+}
+
+// Plan of queues by home team (จัดคิวอัตโนมัติตามทีมประจำ). entries: [{date, team, personId, stgeName,
+// state: AVAILABLE|HALF_LEAVE|LEAVE, reason}] in priority order (a person's main team first).
+// teamSetup: {teamLower: {team, roomId, roomName, start, end, skipReason}}. existingQueues: queues that
+// are not cancelled; a team that already has a queue on a date is left alone, so running it again only
+// fills the missing days. existingActive: active assignments with times. opts: {breakMin, isLocked(date, team)}.
+// A person on leave keeps an open seat in the queue (to be filled by a replacement); a person whose
+// queue would overlap another queue of theirs is dropped from it and reported.
+function aceSchedPlanHome_(entries, teamSetup, existingQueues, existingActive, opts) {
+  var o = opts || {};
+  var has = {};
+  (existingQueues || []).forEach(function(q) { if (String(q.status) !== 'CANCELLED') has[q.businessDate + '|' + String(q.team || '').toLowerCase()] = true; });
+  var taken = (existingActive || []).slice();
+  var plans = {}, keys = [], dropped = [];
+  var list = (entries || []).map(function(e, i) { return { e: e, i: i }; }).sort(function(a, b) { return a.e.date < b.e.date ? -1 : a.e.date > b.e.date ? 1 : a.i - b.i; });
+  list.forEach(function(x) {
+    var e = x.e;
+    var tl = String(e.team || '').toLowerCase();
+    if (!tl || !aceSchedValidDate_(e.date)) return;
+    var key = e.date + '|' + tl;
+    var p = plans[key];
+    if (!p) {
+      var setup = (teamSetup || {})[tl] || { team: e.team };
+      var times = setup.skipReason ? null : aceSchedQueueTimes_(e.date, setup.start, setup.end, false);
+      var reason = '';
+      if (has[key]) reason = 'มีคิวของทีมนี้ในวันนี้แล้ว (ไม่แตะคิวเดิม)';
+      else if (o.isLocked && o.isLocked(e.date, setup.team || e.team)) reason = 'งวดปิดแล้ว';
+      else if (setup.skipReason) reason = setup.skipReason;
+      else if (!times) reason = 'เวลาเริ่ม/เลิกของทีมไม่ถูกต้อง';
+      p = plans[key] = { date: e.date, team: setup.team || e.team, roomId: setup.roomId || '', roomName: setup.roomName || setup.team || e.team, newRoom: !setup.roomId,
+        startAt: times ? times.startAt : '', endAt: times ? times.endAt : '', action: reason ? 'SKIP' : 'CREATE', reason: reason, people: [], leave: [] };
+      keys.push(key);
+    }
+    var dup = p.people.concat(p.leave).some(function(y) { return y.personId === e.personId; });
+    if (dup) return;
+    if (e.state === 'LEAVE') { p.leave.push({ personId: e.personId, stgeName: e.stgeName, reason: e.reason || '' }); return; }
+    if (p.action === 'CREATE') {
+      var clash = taken.filter(function(a) { return a.personId === e.personId && aceSchedOverlaps_(p.startAt, p.endAt, a.startAt, a.endAt, o.breakMin || 0); })[0];
+      if (clash) {
+        dropped.push({ date: e.date, team: p.team, personId: e.personId, stgeName: e.stgeName, reason: 'ชนกับคิว ' + (clash.team || clash.roomName || '') + ' ' + String(clash.startAt).slice(11) + '–' + String(clash.endAt).slice(11) });
+        return;
+      }
+      taken.push({ personId: e.personId, startAt: p.startAt, endAt: p.endAt, team: p.team, roomName: p.roomName, businessDate: e.date });
+    }
+    p.people.push({ personId: e.personId, stgeName: e.stgeName, half: e.state === 'HALF_LEAVE', reason: e.reason || '' });
+  });
+  var out = keys.map(function(k) { return plans[k]; }).filter(function(p) { return p.people.length || p.leave.length; });
+  out.forEach(function(p) { p.needed = Math.max(1, p.people.length + p.leave.length); });
+  out.sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.team).localeCompare(String(b.team)); });
+  return { plans: out, dropped: dropped };
 }
 
 /* ================================ END PURE ================================ */
@@ -462,7 +513,7 @@ function aceGetSchedule(clientUser, from, to, team, roomId) {
       var locked = aceSchedIsLocked_(ctx.locks, q.businessDate, q.team);
       var warnings = [];
       active.forEach(function(a) {
-        aceSchedConflictsFor_(ctx, q, a.personId, a.assignmentId, avail).forEach(function(c) { if (c.code !== 'PERIOD_LOCKED') warnings.push({ person: a.stgeName, code: c.code, severity: c.severity, message: c.message }); });
+        aceSchedConflictsFor_(ctx, q, a.personId, a.assignmentId, avail).forEach(function(c) { if (c.code !== 'PERIOD_LOCKED') warnings.push({ assignmentId: a.assignmentId, personId: a.personId, person: a.stgeName, code: c.code, severity: c.severity, message: c.message }); });
       });
       return { queueId: q.queueId, businessDate: q.businessDate, roomId: q.roomId, roomName: q.roomName, team: q.team, startAt: q.startAt, endAt: q.endAt, needed: q.needed,
         status: q.status, displayStatus: aceSchedDisplayStatus_(q, rows, locked, today), version: q.version, note: q.note, locked: locked,
@@ -807,6 +858,267 @@ function aceApplySuggestion(clientUser, proposalId, acceptedKeys) {
   });
 }
 
+/* ---------------------- Auto queues by home team ---------------------- */
+
+// Who should work which team on which day. ROSTER: every MC on their home team(s) from the roster
+// ('vj mc all' rows of that MC whose team is not "MC"), on the work days of that row
+// (Employee_Schedules, else the team's Shift_Settings WORK_DAYS), minus holidays; approved leave
+// turns the day into LEAVE / HALF_LEAVE. SHEET: the MC row of each team in the monthly tab of the
+// ACE Content workbook (same reader as the monthly work grid), with approved leave applied.
+function aceSchedHomeEntries_(ss, mcs, dates, source, teamFilter) {
+  var tf = String(teamFilter || 'ALL').toLowerCase();
+  var entries = [], noHomeTeam = [], unmatched = [], notes = [], teamTimes = {};
+  var leaves = readLeaves_(ss).filter(function(l) { return l.status === 'Approved'; });
+  var leaveOf = function(g, date) {
+    return leaves.filter(function(l) { return l.startDate <= date && l.endDate >= date && g.members.some(function(m) { return leaveBelongsTo_(l, m); }); })[0] || null;
+  };
+  if (String(source || 'ROSTER').toUpperCase() === 'SHEET') {
+    var byKey = {};
+    mcs.forEach(function(g) { byKey[workGridNameKey_(g.stgeName)] = g; });
+    var months = {};
+    dates.forEach(function(d) { months[d.slice(0, 7)] = true; });
+    var book;
+    try { book = SpreadsheetApp.openById(workGridSourceId_()); } catch (e) {
+      return { error: 'เปิดไฟล์ตารางงาน ACE Content ไม่ได้ (ตรวจสิทธิ์ หรือ Script Property ' + WORKGRID_SOURCE_KEY_ + ')' };
+    }
+    var sheets = book.getSheets();
+    Object.keys(months).sort().forEach(function(ym) {
+      var tab = sheets.filter(function(s) { return workGridMonthSheetMatch_(s.getName(), ym); })[0];
+      if (!tab) { notes.push('ไม่พบแผ่นงานเดือน ' + ym + ' ในไฟล์ ACE Content'); return; }
+      var dim = Number(monthLastDay_(ym).slice(8, 10));
+      var values = tab.getDataRange().getDisplayValues();
+      var parsed = parseMonthlyScheduleSheet_(values, dim);
+      if (!parsed.ok) { notes.push('อ่านแผ่นงาน "' + tab.getName() + '" ไม่ได้'); return; }
+      aceSchedSheetShifts_(values, teamTimes);
+      parsed.assignments.forEach(function(a) {
+        var date = ym + '-' + ('0' + a.day).slice(-2);
+        if (dates.indexOf(date) < 0 || !a.team) return;
+        if (tf !== 'all' && a.team.toLowerCase() !== tf) return;
+        var g = byKey[workGridNameKey_(a.name)];
+        if (!g) { if (unmatched.indexOf(a.name) < 0) unmatched.push(a.name); return; }
+        var lv = leaveOf(g, date);
+        entries.push({ date: date, team: a.team, personId: g.personId, stgeName: g.stgeName, state: lv ? (lv.portion === 'FULL' ? 'LEAVE' : 'HALF_LEAVE') : 'AVAILABLE', reason: lv ? lv.typeLabel : '' });
+      });
+    });
+    return { entries: entries, noHomeTeam: noHomeTeam, unmatched: unmatched, notes: notes, teamTimes: teamTimes };
+  }
+  var ctx = leaveContext_(ss);
+  mcs.forEach(function(g) {
+    var homes = g.members.filter(function(m) { return m.team && String(m.team).toUpperCase() !== 'MC' && !m.resigned; });
+    if (!homes.length) { noHomeTeam.push(g.stgeName); return; }
+    var seen = {};
+    homes.forEach(function(m) {
+      var tl = String(m.team).toLowerCase();
+      if (seen[tl] || (tf !== 'all' && tl !== tf)) return;
+      seen[tl] = true;
+      var workDays = resolveWorkDays_(m, ctx.teamMap, ctx.scheduleMap).split(',');
+      dates.forEach(function(date) {
+        if (m.startDate && date < m.startDate) return;
+        if (ctx.isHoliday(date, m.team)) return;
+        if (workDays.indexOf(String(isoWeekday_(date))) < 0) return;
+        var lv = leaveOf(g, date);
+        entries.push({ date: date, team: m.team, personId: g.personId, stgeName: g.stgeName, state: lv ? (lv.portion === 'FULL' ? 'LEAVE' : 'HALF_LEAVE') : 'AVAILABLE', reason: lv ? lv.typeLabel : '' });
+      });
+    });
+  });
+  return { entries: entries, noHomeTeam: noHomeTeam, unmatched: unmatched, notes: notes, teamTimes: teamTimes };
+}
+
+// Shift of each team from column B of the monthly tab ("23:00-08:00"), first one found per team.
+function aceSchedSheetShifts_(values, out) {
+  var team = '';
+  (values || []).forEach(function(row) {
+    var t = String(row[0] || '').trim();
+    if (t && !/^total$/i.test(t)) team = t;
+    var m = String(row[1] || '').match(/(\d{1,2})[:.](\d{2})\s*-\s*(\d{1,2})[:.](\d{2})/);
+    if (!team || !m || out[team.toLowerCase()]) return;
+    var a = ('0' + m[1]).slice(-2) + ':' + m[2], b = ('0' + m[3]).slice(-2) + ':' + m[4];
+    if (aceSchedValidTime_(a) && aceSchedValidTime_(b)) out[team.toLowerCase()] = { start: a, end: b };
+  });
+  return out;
+}
+
+// Room and times of each team: the team's first active room (by name), its default times, else the
+// shift written in the monthly tab (SHEET source), else the team's shift times in Shift_Settings,
+// else the times typed on the page. A team without a room gets
+// a new room named after the team when the plan is saved.
+function aceSchedTeamSetup_(ss, ctx, teams, fallbackStart, fallbackEnd, sheetTimes) {
+  var teamMap = getTeamWorkDaysMap_(ss);
+  var out = {};
+  teams.forEach(function(team) {
+    var tl = String(team).toLowerCase();
+    if (out[tl]) return;
+    var rooms = ctx.rooms.filter(function(r) { return r.status === 'ACTIVE' && r.team.toLowerCase() === tl; }).sort(function(a, b) { return a.name.localeCompare(b.name); });
+    var room = rooms[0] || null;
+    var shift = teamMap[String(team).toUpperCase()] || {};
+    var hhmm = function(v) { var m = String(v || '').match(/^(\d{1,2}):(\d{2})/); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; };
+    var shiftStart = hhmm(shift.workStart), shiftEnd = hhmm(shift.workEnd);
+    var sheet = (sheetTimes || {})[tl] || {};
+    var start = (room && room.defaultStart) || sheet.start || (aceSchedValidTime_(shiftStart) ? shiftStart : '') || fallbackStart || '';
+    var end = (room && room.defaultEnd) || sheet.end || (aceSchedValidTime_(shiftEnd) ? shiftEnd : '') || fallbackEnd || '';
+    var skip = '';
+    if (!aceSchedValidTime_(start) || !aceSchedValidTime_(end)) skip = 'ยังไม่มีเวลาเริ่ม/เลิกของทีมนี้ (ตั้งในแท็บห้อง หรือกรอกเวลาสำรองด้านบน)';
+    else if (!room && ctx.rooms.some(function(r) { return r.name.toLowerCase() === tl; })) skip = 'มีห้องชื่อ "' + team + '" แต่เป็นของทีมอื่นหรือปิดอยู่';
+    out[tl] = { team: team, roomId: room ? room.roomId : '', roomName: room ? room.name : team, start: start, end: end, skipReason: skip };
+  });
+  return out;
+}
+
+function aceSchedHomePlan_(ss, ctx, input) {
+  var r = input || {};
+  var bad = aceSchedValidRange_(r.from, r.to, 62);
+  if (bad) return aceHubFail_('BAD_INPUT', bad);
+  if (r.defaultStart && !aceSchedValidTime_(r.defaultStart)) return aceHubFail_('BAD_INPUT', 'เวลาเริ่มสำรองไม่ถูกต้อง (HH:mm)');
+  if (r.defaultEnd && !aceSchedValidTime_(r.defaultEnd)) return aceHubFail_('BAD_INPUT', 'เวลาเลิกสำรองไม่ถูกต้อง (HH:mm)');
+  var source = String(r.source || 'ROSTER').toUpperCase() === 'SHEET' ? 'SHEET' : 'ROSTER';
+  var dates = aceSchedDates_(r.from, r.to);
+  var mcs = aceSchedMcPeople_(ss);
+  var found = aceSchedHomeEntries_(ss, mcs, dates, source, r.team);
+  if (found.error) return aceHubFail_('SOURCE_ERROR', found.error);
+  var teams = [];
+  found.entries.forEach(function(e) { if (teams.indexOf(e.team) < 0) teams.push(e.team); });
+  var setup = aceSchedTeamSetup_(ss, ctx, teams, r.defaultStart, r.defaultEnd, found.teamTimes);
+  var res = aceSchedPlanHome_(found.entries, setup, ctx.queues, ctx.active, {
+    breakMin: ctx.settings.minBreakMinutes, isLocked: function(date, team) { return aceSchedIsLocked_(ctx.locks, date, team); } });
+  res.source = source; res.from = r.from; res.to = r.to;
+  res.noHomeTeam = found.noHomeTeam; res.unmatched = found.unmatched; res.notes = found.notes;
+  res.mcs = mcs;
+  return res;
+}
+
+function aceSchedHomeSummary_(res) {
+  var create = res.plans.filter(function(p) { return p.action === 'CREATE'; });
+  return {
+    source: res.source, from: res.from, to: res.to,
+    toCreate: create.length, skipped: res.plans.length - create.length,
+    people: create.reduce(function(s, p) { return s + p.people.length; }, 0),
+    leaveSeats: create.reduce(function(s, p) { return s + p.leave.length; }, 0),
+    newRooms: create.filter(function(p) { return p.newRoom; }).map(function(p) { return p.team; }).filter(function(t, i, a) { return a.indexOf(t) === i; }),
+    plans: res.plans.slice(0, 600).map(function(p) {
+      return { date: p.date, team: p.team, room: p.roomName, newRoom: p.newRoom, start: p.startAt.slice(11), end: p.endAt.slice(11), overnight: p.endAt.slice(0, 10) > p.date,
+        action: p.action, reason: p.reason, needed: p.needed,
+        people: p.people.map(function(x) { return { stgeName: x.stgeName, half: x.half, reason: x.reason }; }),
+        leave: p.leave.map(function(x) { return { stgeName: x.stgeName, reason: x.reason }; }) };
+    }),
+    dropped: res.dropped.slice(0, 200), noHomeTeam: res.noHomeTeam, unmatched: res.unmatched, notes: res.notes
+  };
+}
+
+// Preview: nothing is written.
+function acePreviewHomeSchedule(clientUser, input) {
+  return aceSchedRun_(clientUser, 'sched.edit', function() {
+    var ss = getDatabase();
+    var res = aceSchedHomePlan_(ss, aceSchedContext_(ss), input);
+    if (res.__aceError) return res;
+    return aceSchedHomeSummary_(res);
+  });
+}
+
+// Saves the plan as draft queues (the plan is worked out again on the server under the lock).
+// Leave seats stay open with a note, so the admin picks a replacement in the calendar.
+function aceApplyHomeSchedule(clientUser, input) {
+  return aceSchedRun_(clientUser, 'sched.edit', function(session, cid) {
+    return aceSchedWithLock_(function() {
+      var ss = getDatabase();
+      var ctx = aceSchedContext_(ss);
+      var res = aceSchedHomePlan_(ss, ctx, input);
+      if (res.__aceError) return res;
+      var byPid = {};
+      res.mcs.forEach(function(m) { byPid[m.personId] = m; });
+      var now = nowText_();
+      var roomRows = [], queueRows = [], asgRows = [], newRoomIds = {};
+      var created = 0, people = 0, leaveSeats = 0;
+      res.plans.forEach(function(p) {
+        if (p.action !== 'CREATE') return;
+        var tl = String(p.team).toLowerCase();
+        if (p.newRoom) {
+          if (!newRoomIds[tl]) {
+            newRoomIds[tl] = aceSchedNewId_('RM');
+            roomRows.push({ RoomID: newRoomIds[tl], Name: p.roomName, Team: p.team, Capacity: 1, DefaultStart: p.startAt.slice(11), DefaultEnd: p.endAt.slice(11),
+              Status: 'ACTIVE', Version: 1, Note: 'สร้างอัตโนมัติจากการจัดคิวตามทีมประจำ', UpdatedAt: now, UpdatedBy: session.username });
+            ctx.rooms.push({ roomId: newRoomIds[tl], name: p.roomName, team: p.team, capacity: 1, status: 'ACTIVE' });
+          }
+          p.roomId = newRoomIds[tl];
+        }
+        var qid = aceSchedNewId_('Q');
+        var q = { queueId: qid, businessDate: p.date, roomId: p.roomId, roomName: p.roomName, team: p.team, startAt: p.startAt, endAt: p.endAt, needed: p.needed, status: 'DRAFT', version: 1 };
+        var errs = aceSchedConflictsFor_(ctx, q, '', '', null).filter(function(c) { return c.severity === 'ERROR'; });
+        if (errs.length) { p.action = 'SKIP'; p.reason = errs[0].message; return; }
+        ctx.queues.push(q);
+        var note = 'จัดอัตโนมัติตามทีมประจำ';
+        if (p.leave.length) note += ' · ลา: ' + p.leave.map(function(x) { return x.stgeName + (x.reason ? ' (' + x.reason + ')' : ''); }).join(', ') + ' — เลือกคนแทน';
+        queueRows.push({ QueueID: qid, BusinessDate: p.date, RoomID: p.roomId, RoomName: p.roomName, Team: p.team, StartAt: p.startAt, EndAt: p.endAt, Needed: p.needed,
+          Status: 'DRAFT', Version: 1, Note: note.slice(0, 300), CreatedAt: now, CreatedBy: session.username, UpdatedAt: now, UpdatedBy: session.username });
+        p.people.forEach(function(x) {
+          var g = byPid[x.personId] || { stgeName: x.stgeName, teams: [] };
+          asgRows.push({ AssignmentID: aceSchedNewId_('AS'), QueueID: qid, PersonID: x.personId, StageName: g.stgeName, Team: g.teams.join(', '), Type: 'FIXED',
+            ReplacesID: '', Status: 'ACTIVE', Reason: x.half ? 'ลาครึ่งวัน' + (x.reason ? ' (' + x.reason + ')' : '') : '', CreatedAt: now, CreatedBy: session.username, UpdatedAt: now, UpdatedBy: session.username });
+          people++;
+        });
+        leaveSeats += p.leave.length;
+        created++;
+      });
+      if (roomRows.length) aceHubAppendRows_(ACE_SCHED_SHEETS.ROOMS, roomRows);
+      if (queueRows.length) aceHubAppendRows_(ACE_SCHED_SHEETS.QUEUES, queueRows);
+      if (asgRows.length) aceHubAppendRows_(ACE_SCHED_SHEETS.ASSIGNMENTS, asgRows);
+      aceHubAudit_(session, 'SCHEDULE_AUTO_HOME', 'Schedule', input.from + '..' + input.to,
+        { source: res.source, team: input.team || 'ALL', queues: created, people: people, leaveSeats: leaveSeats, rooms: roomRows.length }, cid);
+      var sum = aceSchedHomeSummary_(res);
+      sum.created = created; sum.assigned = people; sum.leaveSeatsOpen = leaveSeats; sum.roomsCreated = roomRows.map(function(x) { return x.Name; });
+      return sum;
+    });
+  });
+}
+
+// Takes one MC out of a queue (for example after a leave), leaving the seat open. The row stays as REMOVED.
+function aceRemoveAssignment(clientUser, assignmentId, reason) {
+  return aceSchedRun_(clientUser, 'sched.edit', function(session, cid) {
+    var why = String(reason || '').trim().slice(0, 300);
+    if (!why) return aceHubFail_('BAD_INPUT', 'กรุณาระบุเหตุผล');
+    return aceSchedWithLock_(function() {
+      var ctx = aceSchedContext_(getDatabase());
+      var a = ctx.assignments.filter(function(x) { return x.assignmentId === String(assignmentId) && x.status === 'ACTIVE'; })[0];
+      if (!a) return aceHubFail_('NOT_FOUND', 'ไม่พบรายการนี้ หรือถูกแก้ไปแล้ว');
+      var q = ctx.queues.filter(function(x) { return x.queueId === a.queueId; })[0];
+      if (q && aceSchedIsLocked_(ctx.locks, q.businessDate, q.team)) return aceHubFail_('PERIOD_LOCKED', 'งวดปิดแล้ว');
+      var now = nowText_();
+      aceHubUpdateById_(ACE_SCHED_SHEETS.ASSIGNMENTS, 'AssignmentID', a.assignmentId, { Status: 'REMOVED', Reason: why, UpdatedAt: now, UpdatedBy: session.username });
+      if (q) aceHubUpdateById_(ACE_SCHED_SHEETS.QUEUES, 'QueueID', q.queueId, { Version: q.version + 1, UpdatedAt: now, UpdatedBy: session.username });
+      aceHubAudit_(session, 'QUEUE_REMOVE_PERSON', 'Assignment', a.assignmentId, { queue: a.queueId, person: a.stgeName, reason: why }, cid);
+      return { assignmentId: a.assignmentId };
+    });
+  });
+}
+
+// Puts an MC into an open seat of a queue as a replacement (type MC แทน), with a reason.
+function aceFillOpenSeat(clientUser, queueId, personId, reason) {
+  return aceSchedRun_(clientUser, 'sched.edit', function(session, cid) {
+    var why = String(reason || '').trim().slice(0, 300);
+    if (!why) return aceHubFail_('BAD_INPUT', 'กรุณาระบุเหตุผล');
+    return aceSchedWithLock_(function() {
+      var ss = getDatabase();
+      var ctx = aceSchedContext_(ss);
+      var q = ctx.queues.filter(function(x) { return x.queueId === String(queueId) && x.status !== 'CANCELLED'; })[0];
+      if (!q) return aceHubFail_('NOT_FOUND', 'ไม่พบคิว');
+      var have = ctx.active.filter(function(a) { return a.queueId === q.queueId; }).length;
+      if (have >= q.needed) return aceHubFail_('FULL', 'คิวนี้มี MC ครบแล้ว ใช้ "เปลี่ยนตัว" แทน');
+      var mcs = aceSchedMcPeople_(ss);
+      var g = mcs.filter(function(m) { return m.personId === String(personId); })[0];
+      if (!g) return aceHubFail_('BAD_INPUT', 'ไม่พบ MC');
+      var avail = aceSchedAvailability_(ss, mcs, [q.businessDate]);
+      var errs = aceSchedConflictsFor_(ctx, q, g.personId, '', avail).filter(function(c) { return c.severity === 'ERROR'; });
+      if (errs.length) return aceHubFail_('SCHEDULE_CONFLICT', g.stgeName + ': ' + errs.map(function(c) { return c.message; }).join(' · '));
+      var now = nowText_();
+      var id = aceSchedNewId_('AS');
+      aceHubAppendRows_(ACE_SCHED_SHEETS.ASSIGNMENTS, [{ AssignmentID: id, QueueID: q.queueId, PersonID: g.personId, StageName: g.stgeName, Team: g.teams.join(', '), Type: 'REPLACEMENT',
+        ReplacesID: '', Status: 'ACTIVE', Reason: why, CreatedAt: now, CreatedBy: session.username, UpdatedAt: now, UpdatedBy: session.username }]);
+      aceHubUpdateById_(ACE_SCHED_SHEETS.QUEUES, 'QueueID', q.queueId, { Version: q.version + 1, UpdatedAt: now, UpdatedBy: session.username });
+      aceHubAudit_(session, 'QUEUE_FILL_SEAT', 'Assignment', id, { queue: q.queueId, person: g.stgeName, reason: why }, cid);
+      return { assignmentId: id };
+    });
+  });
+}
+
 /* --------------------------- Queue confirmation --------------------------- */
 
 function aceSchedConfirmIndex_() {
@@ -1072,5 +1384,6 @@ function aceSchedSelfTest() {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { aceSchedMinutes_: aceSchedMinutes_, aceSchedAddDays_: aceSchedAddDays_, aceSchedQueueTimes_: aceSchedQueueTimes_, aceSchedOverlaps_: aceSchedOverlaps_,
-    aceSchedDuration_: aceSchedDuration_, aceSchedConflicts_: aceSchedConflicts_, aceSchedHasError_: aceSchedHasError_, aceSchedSuggest_: aceSchedSuggest_, aceSchedConfirmState_: aceSchedConfirmState_ };
+    aceSchedDuration_: aceSchedDuration_, aceSchedConflicts_: aceSchedConflicts_, aceSchedHasError_: aceSchedHasError_, aceSchedSuggest_: aceSchedSuggest_, aceSchedConfirmState_: aceSchedConfirmState_,
+    aceSchedPlanHome_: aceSchedPlanHome_, aceSchedValidDate_: aceSchedValidDate_ };
 }

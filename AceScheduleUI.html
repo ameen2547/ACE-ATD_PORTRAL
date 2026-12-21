@@ -54,6 +54,7 @@
   #view-ace-sched .sc-form, #aceSchModal .sc-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; }
   #view-ace-sched .sc-form label, #aceSchModal label { font-size: .78rem; color: var(--sc-muted, #77748a); display: block; margin-bottom: .15rem; }
   #view-ace-sched .sc-legend span { margin-right: .6rem; }
+  #aceSchLeaveBox .btn { white-space: nowrap; }
   #aceSchModal .sc-conf { font-size: .82rem; border-radius: 10px; padding: .5rem .7rem; margin-top: .5rem; }
   #aceSchModal .sc-conf.ok { background: #e6f4ec; color: #1f6b43; }
   #aceSchModal .sc-conf.err { background: #fbe0e6; color: #8a1030; }
@@ -75,11 +76,12 @@
   <div class="sc-head">
     <div>
       <h2 id="aceSchTitle">ตารางคิว MC</h2>
-      <div class="sc-sub">ACE Operations Hub · จัดคิวตามห้อง ตรวจคิวชน เสนอการจัดคิว ยืนยันคิว และปิดงวด</div>
+      <div class="sc-sub">ACE Operations Hub · จัดคิวตามห้อง จัดคิวอัตโนมัติตามทีมประจำ ตรวจคิวชน เสนอการจัดคิว ยืนยันคิว และปิดงวด</div>
     </div>
   </div>
   <div class="sc-tabs" id="aceSchTabs" role="tablist">
     <button type="button" class="active" data-sc-tab="cal" role="tab">ตารางคิว</button>
+    <button type="button" data-sc-tab="home" role="tab">จัดคิวตามทีมประจำ</button>
     <button type="button" data-sc-tab="auto" role="tab">เสนอการจัดคิว</button>
     <button type="button" data-sc-tab="confirm" role="tab">ยืนยันคิว &amp; ปิดงวด</button>
     <button type="button" data-sc-tab="rooms" role="tab">ห้อง</button>
@@ -101,7 +103,25 @@
       <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchExport">Export CSV</button>
     </div>
     <div class="sc-note sc-legend mb-2"><span class="sc-badge b-DRAFT">ฉบับร่าง</span><span class="sc-badge b-PUBLISHED">เผยแพร่แล้ว</span><span class="sc-badge b-WORKED">ทำงานแล้ว รอยืนยัน</span><span class="sc-badge b-REVIEW">ต้องตรวจ</span><span class="sc-badge b-CONFIRMED">ยืนยันแล้ว</span><span class="sc-badge b-LOCKED">ปิดงวด</span> · ลากคิวไปวัน/ห้องอื่นได้ ระบบจะตรวจคิวชนก่อนบันทึก</div>
+    <div id="aceSchLeaveBox"></div>
     <div class="sc-panel p-0"><div class="sc-scroll" id="aceSchGrid"></div></div>
+  </div>
+
+  <div data-sc-pane="home" class="d-none">
+    <div class="sc-panel">
+      <h3>จัดคิวอัตโนมัติตามทีมประจำ</h3>
+      <div class="sc-form">
+        <div><label for="aceSchHmFrom">ตั้งแต่</label><input type="date" class="form-control form-control-sm" id="aceSchHmFrom"></div>
+        <div><label for="aceSchHmTo">ถึง</label><input type="date" class="form-control form-control-sm" id="aceSchHmTo"></div>
+        <div><label for="aceSchHmTeam">ทีม</label><select class="form-select form-select-sm" id="aceSchHmTeam"></select></div>
+        <div><label for="aceSchHmSource">ใช้วันทำงานจาก</label><select class="form-select form-select-sm" id="aceSchHmSource"><option value="ROSTER">ทีมประจำ + วันทำงานในระบบ</option><option value="SHEET">ตารางงาน MC รายเดือน (ชีต ACE Content)</option></select></div>
+        <div><label for="aceSchHmStart">เวลาเริ่มสำรอง (ถ้าทีมยังไม่มีเวลา)</label><input type="time" class="form-control form-control-sm" id="aceSchHmStart"></div>
+        <div><label for="aceSchHmEnd">เวลาเลิกสำรอง</label><input type="time" class="form-control form-control-sm" id="aceSchHmEnd"></div>
+      </div>
+      <div class="mt-3 d-flex flex-wrap gap-2"><button type="button" class="btn btn-sm btn-outline-dark" id="aceSchHmPreview">ดูตัวอย่าง</button><button type="button" class="btn btn-sm btn-dark" id="aceSchHmApply" disabled>สร้างคิวฉบับร่างตามตัวอย่าง</button></div>
+      <div class="sc-note mt-2">MC แต่ละคนลงคิวของทีมที่ตัวเองประจำอยู่ ในวันทำงานของตัวเอง (วันหยุดของทีมและวันหยุดพิเศษจะข้าม) ใช้ห้องและเวลาของทีมนั้น ถ้าทีมยังไม่มีห้อง ระบบสร้างห้องชื่อทีมให้ · คนที่ลาจะเหลือเป็นที่ว่างในคิวพร้อมหมายเหตุ ให้เลือกคนแทนในแท็บตารางคิว · วันที่ทีมมีคิวอยู่แล้วจะไม่ถูกแตะ จึงกดซ้ำได้ · คิวที่สร้างเป็นฉบับร่าง ตรวจแล้วค่อยกดเผยแพร่</div>
+    </div>
+    <div id="aceSchHmOut"></div>
   </div>
 
   <div data-sc-pane="auto" class="d-none">
@@ -305,6 +325,8 @@
     if (!el('aceSchDate').value) el('aceSchDate').value = today;
     el('aceSchTeam').innerHTML = teamOptions(true);
     el('aceSchAutoTeam').innerHTML = teamOptions(true);
+    el('aceSchHmTeam').innerHTML = teamOptions(true);
+    if (!el('aceSchHmFrom').value) { el('aceSchHmFrom').value = today; el('aceSchHmTo').value = monthEnd(today); }
     el('aceSchCfTeam').innerHTML = teamOptions(true);
     el('aceSchRmTeam').innerHTML = teamOptions(false);
     el('aceSchRoom').innerHTML = roomOptions(true);
@@ -313,6 +335,7 @@
     var show = function(id, ok) { var n = el(id); if (n) n.classList.toggle('d-none', !ok); };
     ['aceSchAdd', 'aceSchCopy'].forEach(function(id) { show(id, can('sched.edit')); });
     show('aceSchPublish', can('sched.publish'));
+    document.querySelector('#aceSchTabs [data-sc-tab="home"]').classList.toggle('d-none', !can('sched.edit'));
     ['aceSchCfReady', 'aceSchCfSel'].forEach(function(id) { show(id, can('sched.confirm')); });
     ['aceSchLock', 'aceSchReopen'].forEach(function(id) { show(id, can('sched.lock')); });
     show('aceSchFlagPanel', can('hub.flags'));
@@ -344,7 +367,7 @@
     var r = range();
     el('aceSchTo').classList.toggle('d-none', el('aceSchMode').value !== 'custom');
     el('aceSchGrid').innerHTML = T('div', 'class="p-3 sc-note"', 'กำลังโหลด…');
-    rpc('aceGetSchedule', [r.from, r.to, el('aceSchTeam').value, el('aceSchRoom').value], function(d) { st.data = d; renderGrid(d); },
+    rpc('aceGetSchedule', [r.from, r.to, el('aceSchTeam').value, el('aceSchRoom').value], function(d) { st.data = d; renderGrid(d); renderLeaveBox(d); },
       function(e) { el('aceSchGrid').innerHTML = T('div', 'class="sc-banner err m-3"', esc(e.message)); });
   }
 
@@ -484,13 +507,16 @@
     });
   }
 
-  function openReplace(q) {
+  function openReplace(q, opt) {
+    var o = opt || {};
     var asg = q.assignments;
+    var fill = o.fill === true;
     var body = T('div', 'class="sc-form"',
-      T('div', '', T('label', 'for="aceRpOld"', 'MC ที่จะถูกแทน') + T('select', 'class="form-select form-select-sm" id="aceRpOld"', asg.map(function(a) { return T('option', 'value="' + esc(a.assignmentId) + '"', esc(a.stgeName)); }).join(''))) +
-      T('div', '', T('label', 'for="aceRpReason"', 'เหตุผล (บังคับ)') + '\x3Cinput class="form-control form-control-sm" id="aceRpReason" maxlength="300">')) +
+      (fill ? T('div', '', T('label', '', 'ที่ว่างในคิว') + T('div', 'class="fw-semibold"', 'ว่าง ' + q.open + ' ที่')) :
+        T('div', '', T('label', 'for="aceRpOld"', 'MC ที่จะถูกแทน') + T('select', 'class="form-select form-select-sm" id="aceRpOld"', asg.map(function(a) { return T('option', 'value="' + esc(a.assignmentId) + '"' + (a.assignmentId === o.assignmentId ? ' selected' : ''), esc(a.stgeName)); }).join('')))) +
+      T('div', '', T('label', 'for="aceRpReason"', 'เหตุผล (บังคับ)') + '\x3Cinput class="form-control form-control-sm" id="aceRpReason" maxlength="300" value="' + esc(o.reason || '') + '">')) +
       T('div', 'class="mt-3 fw-semibold"', 'เลือก MC ที่มาแทน') + T('div', 'id="aceRpList"', T('div', 'class="sc-note"', 'กำลังหาคนที่ว่าง…'));
-    modal('เปลี่ยนตัว MC · ' + q.roomName + ' ' + q.businessDate + ' ' + hm(q.startAt) + '–' + hm(q.endAt), body);
+    modal((fill ? 'หาคนแทน · ' : 'เปลี่ยนตัว MC · ') + q.roomName + ' ' + q.businessDate + ' ' + hm(q.startAt) + '–' + hm(q.endAt), body);
     rpc('aceGetReplacementOptions', [q.queueId], function(d) {
       el('aceRpList').innerHTML = table(['MC', 'ทีม', 'คิววันนั้น', 'สถานะ', ''], d.options.filter(function(o) { return !asg.some(function(a) { return a.personId === o.personId; }); }).slice(0, 40).map(function(o) {
         var why = o.conflicts.map(function(c) { return c.message; }).join(' · ');
@@ -504,9 +530,98 @@
         var reason = el('aceRpReason').value.trim();
         if (!reason) { el('aceRpReason').focus(); el('aceRpReason').classList.add('is-invalid'); return; }
         e.target.disabled = true;
-        rpc('aceReplaceAssignment', [el('aceRpOld').value, pid, reason], function() { closeModal(); loadCal(); }, function(err) { e.target.disabled = false; toast('เปลี่ยนตัวไม่ได้', err.message, 'error'); });
+        if (fill) rpc('aceFillOpenSeat', [q.queueId, pid, reason], function() { closeModal(); loadCal(); }, function(err) { e.target.disabled = false; toast('ลงคิวไม่ได้', err.message, 'error'); });
+        else rpc('aceReplaceAssignment', [el('aceRpOld').value, pid, reason], function() { closeModal(); loadCal(); }, function(err) { e.target.disabled = false; toast('เปลี่ยนตัวไม่ได้', err.message, 'error'); });
       });
     });
+  }
+
+  /* ---------- Leave: queues to fix in the shown range ---------- */
+  function renderLeaveBox(d) {
+    var box = el('aceSchLeaveBox');
+    if (!box) return;
+    var rows = [];
+    d.queues.forEach(function(q) {
+      if (q.locked) return;
+      q.warnings.forEach(function(w) {
+        if ((w.code === 'ON_LEAVE' || w.code === 'HALF_LEAVE') && w.assignmentId) rows.push({ q: q, w: w });
+      });
+      if (q.open > 0 && /ลา/.test(q.note || '')) rows.push({ q: q, open: true });
+    });
+    if (!rows.length || !can('sched.edit')) { box.innerHTML = ''; return; }
+    box.innerHTML = T('div', 'class="sc-panel"', T('h3', '', 'คิวที่ต้องแก้เพราะมีคนลา (' + rows.length + ')') + T('div', 'class="sc-scroll"', table(['วันที่', 'ห้อง / ทีม', 'เวลา', 'เรื่อง', ''], rows.map(function(r) {
+      var q = r.q;
+      var what = r.open ? T('span', 'class="sc-badge b-REVIEW"', 'ว่าง ' + q.open + ' ที่') + T('div', 'class="sc-note"', esc(q.note)) : T('b', '', esc(r.w.person)) + ' ' + T('span', 'class="sc-badge b-' + (r.w.code === 'ON_LEAVE' ? 'REVIEW' : 'WORKED') + '"', esc(r.w.message));
+      var act = r.open ? T('button', 'type="button" class="btn btn-sm btn-dark" data-lv-fill="' + esc(q.queueId) + '"', 'หาคนแทน')
+        : T('button', 'type="button" class="btn btn-sm btn-dark me-1" data-lv-rep="' + esc(q.queueId) + '|' + esc(r.w.assignmentId) + '"', 'เปลี่ยนตัว') +
+          T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-lv-rm="' + esc(r.w.assignmentId) + '"', 'นำออก (เปิดที่ว่าง)');
+      return [esc(q.businessDate), esc(q.roomName) + (q.team ? T('div', 'class="sc-note"', esc(q.team)) : ''), esc(hm(q.startAt) + '–' + hm(q.endAt)), what, act];
+    }))));
+  }
+
+  function onLeaveBoxClick(e) {
+    var t = e.target;
+    if (!t.getAttribute) return;
+    var fill = t.getAttribute('data-lv-fill'), rp = t.getAttribute('data-lv-rep'), rm = t.getAttribute('data-lv-rm');
+    if (fill) { var q = queueById(fill); if (q) openReplace(q, { fill: true, reason: 'แทนคนลา' }); return; }
+    if (rp) { var parts = rp.split('|'); var q2 = queueById(parts[0]); if (q2) openReplace(q2, { assignmentId: parts[1], reason: 'ลา' }); return; }
+    if (rm) {
+      askReason('นำออกจากคิว (เปิดที่ว่างไว้หาคนแทนทีหลัง)', 'เหตุผล (บังคับ)', function(reason) {
+        rpc('aceRemoveAssignment', [rm, reason], function() { loadCal(); }, function(err) { toast('นำออกไม่ได้', err.message, 'error'); });
+      });
+    }
+  }
+
+  /* ---------- Auto queues by home team ---------- */
+  function homeInput() {
+    return { from: el('aceSchHmFrom').value, to: el('aceSchHmTo').value, team: el('aceSchHmTeam').value, source: el('aceSchHmSource').value,
+      defaultStart: el('aceSchHmStart').value, defaultEnd: el('aceSchHmEnd').value };
+  }
+
+  function renderHome(d, saved) {
+    var cards = T('div', 'class="sc-cards"',
+      T('div', 'class="sc-card"', T('div', 'class="k"', saved ? 'สร้างคิวแล้ว' : 'คิวที่จะสร้าง') + T('div', 'class="v"', saved ? d.created : d.toCreate)) +
+      T('div', 'class="sc-card"', T('div', 'class="k"', 'MC ที่ลงคิว') + T('div', 'class="v"', saved ? d.assigned : d.people)) +
+      T('div', 'class="sc-card"', T('div', 'class="k"', 'ที่ว่างเพราะลา') + T('div', 'class="v"', saved ? d.leaveSeatsOpen : d.leaveSeats)) +
+      T('div', 'class="sc-card"', T('div', 'class="k"', 'ข้าม') + T('div', 'class="v"', d.skipped)));
+    var html = cards;
+    var info = [];
+    if (saved) info.push(T('div', 'class="sc-banner info"', 'บันทึกเป็นฉบับร่างแล้ว ตรวจในแท็บตารางคิว แล้วกด "เผยแพร่ฉบับร่างในช่วงนี้"' + (d.roomsCreated && d.roomsCreated.length ? ' · สร้างห้องใหม่: ' + esc(d.roomsCreated.join(', ')) : '')));
+    else if (d.newRooms.length) info.push(T('div', 'class="sc-banner info"', 'ทีมที่ยังไม่มีห้อง ระบบจะสร้างห้องชื่อทีมให้: ' + esc(d.newRooms.join(', '))));
+    if (d.noHomeTeam.length) info.push(T('div', 'class="sc-banner"', 'MC ที่ยังไม่มีทีมประจำในรายชื่อ (ไม่ได้จัดคิว): ' + esc(d.noHomeTeam.join(', '))));
+    if (d.unmatched.length) info.push(T('div', 'class="sc-banner"', 'ชื่อในชีตที่ไม่พบในรายชื่อ MC: ' + esc(d.unmatched.join(', '))));
+    d.notes.forEach(function(n) { info.push(T('div', 'class="sc-banner err"', esc(n))); });
+    html += info.join('');
+    if (!d.plans.length) html += T('div', 'class="sc-banner info"', 'ไม่พบวันทำงานของ MC ในช่วงนี้');
+    else html += T('div', 'class="sc-panel"', T('h3', '', 'รายการคิว') + T('div', 'class="sc-scroll"', table(['วันที่', 'ทีม / ห้อง', 'เวลา', 'MC', 'ลา (ที่ว่าง)', 'ผล'], d.plans.map(function(p) {
+      var people = p.people.map(function(x) { return esc(x.stgeName) + (x.half ? ' ' + T('span', 'class="sc-badge b-WORKED"', 'ลาครึ่งวัน') : ''); }).join(', ');
+      var leave = p.leave.map(function(x) { return esc(x.stgeName) + (x.reason ? T('span', 'class="sc-note"', ' ' + esc(x.reason)) : ''); }).join(', ');
+      var res = p.action === 'CREATE' ? T('span', 'class="sc-badge b-' + (p.leave.length ? 'REVIEW' : 'PUBLISHED') + '"', p.leave.length ? 'สร้าง (ต้องหาคนแทน)' : 'สร้าง') : T('span', 'class="sc-badge"', 'ข้าม') + T('div', 'class="sc-note"', esc(p.reason));
+      return [esc(p.date) + ' ' + T('span', 'class="sc-note"', DOW[dow(p.date)]), esc(p.team) + (p.room !== p.team || p.newRoom ? T('div', 'class="sc-note"', esc(p.room) + (p.newRoom ? ' (ห้องใหม่)' : '')) : ''),
+        p.start ? esc(p.start + '–' + p.end) + (p.overnight ? ' +1' : '') : '–', people || T('span', 'class="text-muted"', '–'), leave || '', res];
+    }))));
+    if (d.dropped.length) html += T('div', 'class="sc-panel"', T('h3', '', 'ไม่ได้ลงคิวเพราะเวลาชน') + table(['วันที่', 'ทีม', 'MC', 'สาเหตุ'], d.dropped.map(function(x) { return [esc(x.date), esc(x.team), esc(x.stgeName), esc(x.reason)]; })));
+    el('aceSchHmOut').innerHTML = html;
+  }
+
+  function previewHome() {
+    var btn = el('aceSchHmPreview'); btn.disabled = true; el('aceSchHmApply').disabled = true;
+    el('aceSchHmOut').innerHTML = T('div', 'class="sc-note"', 'กำลังคำนวณ…');
+    rpc('acePreviewHomeSchedule', [homeInput()], function(d) {
+      btn.disabled = false; st.homeKey = JSON.stringify(homeInput());
+      renderHome(d, false);
+      el('aceSchHmApply').disabled = !d.toCreate;
+    }, function(e) { btn.disabled = false; el('aceSchHmOut').innerHTML = T('div', 'class="sc-banner err"', esc(e.message)); });
+  }
+
+  function applyHome() {
+    if (st.homeKey !== JSON.stringify(homeInput())) { previewHome(); return; }
+    var btn = el('aceSchHmApply'); btn.disabled = true;
+    rpc('aceApplyHomeSchedule', [homeInput()], function(d) {
+      renderHome(d, true);
+      st.homeKey = '';
+      rpc('aceSchedBootstrap', [], function(b) { st.boot = b; });
+    }, function(e) { btn.disabled = false; toast('สร้างคิวไม่ได้', e.message, 'error'); });
   }
 
   /* ---------- Drag & drop: move a queue to another day / room ---------- */
@@ -740,6 +855,10 @@
     el('aceSchCopy').addEventListener('click', openCopy);
     el('aceSchExport').addEventListener('click', exportCsv);
     el('aceSchAutoRun').addEventListener('click', runAuto);
+    el('aceSchHmPreview').addEventListener('click', previewHome);
+    el('aceSchHmApply').addEventListener('click', applyHome);
+    ['aceSchHmFrom', 'aceSchHmTo', 'aceSchHmTeam', 'aceSchHmSource', 'aceSchHmStart', 'aceSchHmEnd'].forEach(function(id) { el(id).addEventListener('change', function() { el('aceSchHmApply').disabled = true; }); });
+    el('aceSchLeaveBox').addEventListener('click', onLeaveBoxClick);
     el('aceSchCfLoad').addEventListener('click', loadConfirm);
     el('aceSchCfMonth').addEventListener('change', loadConfirm);
     el('aceSchCfTeam').addEventListener('change', loadConfirm);
