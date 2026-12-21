@@ -98,7 +98,7 @@
       <button type="button" class="btn btn-sm btn-dark" id="aceSchAdd">+ เพิ่มคิว</button>
       <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchPublish">เผยแพร่ฉบับร่างในช่วงนี้</button>
       <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchCopy">คัดลอก / ทำซ้ำ</button>
-      <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchExport">Export CSV</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" id="aceSchExport">Export Excel</button>
     </div>
     <div class="sc-note sc-legend mb-2"><span class="sc-badge b-DRAFT">ฉบับร่าง</span><span class="sc-badge b-PUBLISHED">เผยแพร่แล้ว</span><span class="sc-badge b-WORKED">ทำงานแล้ว รอยืนยัน</span><span class="sc-badge b-REVIEW">ต้องตรวจ</span><span class="sc-badge b-CONFIRMED">ยืนยันแล้ว</span><span class="sc-badge b-LOCKED">ปิดงวด</span> · ลากคิวไปวัน/ห้องอื่นได้ ระบบจะตรวจคิวชนก่อนบันทึก</div>
     <div class="sc-panel p-0"><div class="sc-scroll" id="aceSchGrid"></div></div>
@@ -587,6 +587,15 @@
       if (!q.assignments.length) rows.push([q.businessDate, q.roomName, q.team, q.startAt, q.endAt, '', '', DISP[q.displayStatus] || q.displayStatus]);
       q.assignments.forEach(function(a) { rows.push([q.businessDate, q.roomName, q.team, q.startAt, q.endAt, a.stgeName, (st.boot.types[a.type] || a.type), DISP[q.displayStatus] || q.displayStatus]); });
     });
+    var base = 'ace-schedule-' + st.data.from + '_' + st.data.to;
+    if (typeof XLSX !== 'undefined' && typeof window.aceWriteReportXlsx === 'function') {
+      var sheet = XLSX.utils.aoa_to_sheet(rows);
+      sheet['!cols'] = [{ wch: 11 }, { wch: 14 }, { wch: 10 }, { wch: 8 }, { wch: 8 }, { wch: 16 }, { wch: 12 }, { wch: 12 }];
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, sheet, 'คิว MC');
+      window.aceWriteReportXlsx(wb, base + '.xlsx');
+      return;
+    }
     var csv = '\ufeff' + rows.map(function(r) { return r.map(csvCell).join(','); }).join('\r\n');
     var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
