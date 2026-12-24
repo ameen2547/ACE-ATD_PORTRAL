@@ -31,7 +31,8 @@ const APP_CHANGELOG_ = [
       'Super Admin ใส่ลิงก์ของแต่ละระบบ และออกบัตร QR ให้พนักงานรายคนหรือทั้งทีมเพื่อพิมพ์แจก',
       'QR ลงทะเบียนใบเดียวใช้ได้ทุกคน: คนที่มีชื่อในระบบแล้วสแกน ยืนยันด้วยรหัสเดิมครั้งเดียว แล้วได้ QR ส่วนตัว',
       'QR หาย กดสร้างใหม่หรือยกเลิกได้ทันที ตั้งรหัสผ่านใหม่หรือล็อกบัญชีจะยกเลิก QR เดิมให้เอง',
-      'ผู้ดูแลระบบใช้ QR แบบครั้งเดียว อายุ 3 นาที'] },
+      'ผู้ดูแลระบบใช้ QR แบบครั้งเดียว อายุ 3 นาที',
+      'เปิด ACE Portal และ ACE Live Tracking จากระบบนี้ได้โดยไม่ต้องล็อกอินซ้ำ (หลัง Super Admin ตั้งรหัสเชื่อมระบบ)'] },
   { version: '1.15.0', date: '2026-12-21', title: 'ตารางงาน: นับ OT แก้ไขรายวันได้เอง จัดการวันหยุด และ VJ ดึงจากชีตรายเดือน',
     notes: ['ตารางงานรายเดือนมีคอลัมน์ วันหยุด และ OT (วันและชั่วโมง) ทำงานในวันหยุดนับเป็นวัน OT และรวม OT ที่อนุมัติจากหน้า OT ตามชื่อ ไม่ผูกกับทีม',
       'แตะช่องวันเพื่อดูรายละเอียดและแก้สถานะ (ทำงาน / หยุด / วันหยุด / ลา) ใส่ชั่วโมง OT และหมายเหตุได้เอง ไม่แก้ไฟล์ต้นทาง',
@@ -1518,6 +1519,70 @@ function saveSystemLinks(clientUser, links, clientIp) {
   } catch (e) { return { success: false, message: 'บันทึกไม่สำเร็จ: ' + e.toString() }; }
 }
 
+/* ---------- One sign-in for ACE Portal and ACE Live Tracking ----------
+   Opening another system attaches a ticket signed with the Script Property ACE_SSO_SECRET, which must hold
+   the same value in all three Apps Script projects. A ticket names one person and one system, lasts 2 minutes,
+   and the receiving system accepts it once. It never carries a password or a session. See docs/SSO.md. */
+const SSO_SECRET_PROP_ = 'ACE_SSO_SECRET';
+const SSO_TICKET_SECONDS_ = 120;
+
+function ssoSecret_() {
+  const value = String(PropertiesService.getScriptProperties().getProperty(SSO_SECRET_PROP_) || '').trim();
+  return value.length >= 32 ? value : '';
+}
+function ssoBase64_(value) { return Utilities.base64EncodeWebSafe(value, Utilities.Charset.UTF_8).replace(/=+$/, ''); }
+function signSsoTicket_(payload, secret) {
+  const body = ssoBase64_(JSON.stringify(payload));
+  return body + '.' + Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(body, secret, Utilities.Charset.UTF_8)).replace(/=+$/, '');
+}
+
+// Who the ticket is for, read from the sheets now rather than from the session; null when the account may not sign in.
+function ssoIdentity_(session) {
+  if (session.userType === 'Admin') {
+    const row = getDatabase().getSheetByName('Admin_Users').getDataRange().getValues().slice(1).filter(function(r) { return String(r[0]).trim() === session.username; })[0];
+    return row && String(row[3] || '').trim() ? { sub: 'A:' + session.username, name: String(row[2] || row[0]).trim(), employeeId: '', stageName: '' } : null;
+  }
+  const me = qrPersonForSession_(session);
+  if (!me || !me.employeeId) return null;
+  const rows = getDatabase().getSheetByName('vj mc all').getDataRange().getValues();
+  const headers = rows[0].map(function(h) { return String(h).trim().toUpperCase(); });
+  const idCol = headers.indexOf('EMPLOYEE ID'), statusCol = headers.indexOf('STATUS');
+  const mine = rows.slice(1).filter(function(r) { return String(r[idCol] || '').trim() === me.employeeId; });
+  if (mine.length !== 1 || (statusCol >= 0 && String(mine[0][statusCol]).trim() === 'Locked')) return null;
+  return { sub: 'E:' + me.employeeId, name: me.stgeName, employeeId: me.employeeId, stageName: me.stgeName };
+}
+
+// Returns the address to open. sso is false when only the plain link is available.
+function openLinkedSystem(clientUser, target, clientIp) {
+  const session = getAuthenticatedSession_(clientUser);
+  if (!session) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
+  try {
+    const link = readSystemLinks_().filter(function(l) { return l.key === target && l.url; })[0];
+    if (!link) return { success: false, message: 'ยังไม่ได้ตั้งลิงก์ของระบบนี้' };
+    const secret = ssoSecret_();
+    // A ticket is only ever sent to an Apps Script web app, never to another site.
+    if (!secret || !/^https:\/\/script\.google\.com\/(a\/)?macros\/[^?#]+\/exec([?#]|$)/.test(link.url)) return { success: true, sso: false, url: link.url };
+    const who = ssoIdentity_(session);
+    if (!who) return { success: true, sso: false, url: link.url };
+    const ticket = signSsoTicket_({ v: 1, iss: 'work', aud: target, sub: who.sub, name: who.name, employeeId: who.employeeId, stageName: who.stageName, exp: Date.now() + SSO_TICKET_SECONDS_ * 1000, jti: Utilities.getUuid().replace(/-/g, '') }, secret);
+    logSystemAction_(session.userType, who.name, 'SSO_OPEN', clientIp, 'เปิด ' + link.name + ' ด้วยบัญชี ACE WORK');
+    const base = link.url.split('#')[0];
+    return { success: true, sso: true, url: base + (base.indexOf('?') < 0 ? '?' : '&') + 'sso=' + ticket };
+  } catch (e) { return { success: false, message: 'เปิดระบบไม่สำเร็จ: ' + e.toString() }; }
+}
+
+// Super Admin: makes a new shared code and returns it once, to paste into the other two projects.
+function createSsoSecret(clientUser, clientIp) {
+  const admin = isAuthorizedUser_(clientUser, 'Super Admin');
+  if (!admin) return { success: false, message: 'เฉพาะ Super Admin เท่านั้น' };
+  try {
+    const secret = [1, 2, 3].map(function() { return Utilities.getUuid().replace(/-/g, ''); }).join('');
+    PropertiesService.getScriptProperties().setProperty(SSO_SECRET_PROP_, secret);
+    logSystemAction_('Super Admin', admin.username, 'SSO_SECRET_CREATED', clientIp, 'สร้างรหัสเชื่อมระบบใหม่');
+    return { success: true, property: SSO_SECRET_PROP_, secret: secret };
+  } catch (e) { return { success: false, message: 'สร้างรหัสไม่สำเร็จ: ' + e.toString() }; }
+}
+
 // The signed-in employee as { employeeId, stgeName, team } from the roster.
 function qrPersonForSession_(session) {
   const p = findRosterPersonForSession_(getDatabase(), session);
@@ -1536,6 +1601,7 @@ function getQrAccess(clientUser) {
       if (q) res.mine = { createdAt: loginQrTime_(q.createdAt), lastUsedAt: loginQrTime_(q.lastUsedAt) };
     }
     if (res.canManage) {
+      res.ssoReady = !!ssoSecret_();
       res.people = readActiveRoster_(getDatabase()).filter(function(p) { return !p.resigned && p.stgeName; }).map(function(p) {
         const q = active.filter(function(x) { return sameQrPerson_(p, x); })[0];
         return { employeeId: p.employeeId, stgeName: p.stgeName, team: p.team, role: p.role, hasQr: !!q, lastUsedAt: q ? loginQrTime_(q.lastUsedAt) : '' };

@@ -12,6 +12,6 @@
 - ใครมี QR ส่วนตัวก็เข้าบัญชีนั้นได้ ถ้าหายให้ยกเลิกหรือสร้างใหม่
 - ชีต `QR_Login` (สร้างให้เอง) เก็บเฉพาะค่า hash ของรหัส จึงเปิดดู QR เดิมซ้ำไม่ได้
 - ภาพ QR วาดในเบราว์เซอร์ ไม่ส่งรหัสไปบริการภายนอก
-- ลิงก์ ACE Portal / ACE Live Tracking: Super Admin ใส่ในหน้านี้ (Script Property `ACE_SYSTEM_LINKS`, https เท่านั้น) เป็นลิงก์ธรรมดา ไม่ส่งสิทธิ์เข้าสู่ระบบไปด้วย
+- ลิงก์ ACE Portal / ACE Live Tracking: Super Admin ใส่ในหน้านี้ (Script Property `ACE_SYSTEM_LINKS`, https เท่านั้น) การเข้าต่อโดยไม่ต้องล็อกอินซ้ำดู [SSO.md](SSO.md)
 
 ทดสอบ: `node tests/login-qr.integration.js`

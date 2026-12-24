@@ -1968,6 +1968,16 @@
             </form>
           </div>
           <div class="card card-custom p-3 p-md-4 mb-4">
+            <h5 class="fw-bold mb-1"><i class="fa-solid fa-key text-primary me-2"></i>เข้าระบบอื่นโดยไม่ต้องล็อกอินซ้ำ</h5>
+            <p class="small text-muted mb-3" id="ssoState"></p>
+            <div class="mb-3 d-none" id="ssoSecretBox">
+              <label class="form-label small fw-bold" for="ssoSecret">รหัสเชื่อมระบบ (แสดงครั้งเดียว)</label>
+              <div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="ssoSecret" readonly><button type="button" class="btn btn-outline-secondary" id="btnSsoCopy">คัดลอก</button></div>
+              <p class="small text-muted mt-2 mb-0">เปิดโปรเจกต์ Apps Script ของ ACE Portal และ ACE Live Tracking ไปที่ การตั้งค่าโปรเจ็กต์ แล้วเพิ่ม Script Property ชื่อ <strong>ACE_SSO_SECRET</strong> ใส่รหัสนี้ทั้งสองที่ ใครมีรหัสนี้ปลอมเป็นผู้ใช้คนอื่นได้ อย่าส่งต่อในแชต</p>
+            </div>
+            <div><button type="button" class="btn btn-outline-primary btn-sm" id="btnSsoCreate">สร้างรหัสเชื่อม</button></div>
+          </div>
+          <div class="card card-custom p-3 p-md-4 mb-4">
             <h5 class="fw-bold mb-1"><i class="fa-solid fa-user-check text-primary me-2"></i>QR ลงทะเบียน (ใบเดียวใช้ได้ทุกคน)</h5>
             <p class="small text-muted mb-3">ติดไว้ให้พนักงานที่มีชื่อในระบบอยู่แล้วสแกน ยืนยันตัวด้วยชื่อและรหัสเดิมครั้งเดียว แล้วได้ QR ส่วนตัว QR ใบนี้ไม่มีข้อมูลของใคร</p>
             <div class="mb-3" id="qrRegisterCard"></div>
@@ -9727,8 +9737,24 @@ function handleSavePositions() {
         const sub = s.key === 'work' ? 'ระบบที่ใช้งานอยู่' : s.url ? 'เปิดระบบ' : 'ยังไม่ได้ตั้งลิงก์';
         const text = '\x3Cspan>\x3Cstrong class="d-block">' + escapeHtml(s.name) + '\x3C/strong>\x3Csmall class="text-muted">' + sub + '\x3C/small>\x3C/span>';
         if (s.key === 'work' || !s.url) return '\x3Cdiv class="qr-system">' + lead + text + '\x3C/div>';
-        return '\x3Ca class="qr-system" target="_blank" rel="noopener noreferrer" href="' + escapeHtml(s.url) + '">' + lead + text + '\x3C/a>';
+        return '\x3Ca class="qr-system" data-system="' + s.key + '" target="_blank" rel="noopener noreferrer" href="' + escapeHtml(s.url) + '">' + lead + text + '\x3C/a>';
       }).join(''));
+    }
+
+    /* Opens another ACE system already signed in. The tab is opened during the tap, before the server answers,
+       because phones block tabs opened later. If the tab is blocked (or this is the desktop app), show a button instead. */
+    function openAceSystem_(key) {
+      const name = (qrSystemList_().filter(function(s) { return s.key === key; })[0] || {}).name || '';
+      const tab = window.open('', '_blank');
+      if (tab) { try { tab.opener = null; tab.document.title = name; tab.document.body.textContent = 'กำลังเปิด ' + name + '...'; } catch (e) {} }
+      const fail = function(message) { if (tab) tab.close(); showModalAlert('เปิดระบบไม่ได้', message, 'error'); };
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res || !res.success) { fail((res && res.message) || 'กรุณาลองใหม่'); return; }
+        if (tab && !tab.closed) { tab.location.replace(res.url); return; }
+        $('#qrOpenTitle').text('เปิด ' + name);
+        $('#qrOpenLink').attr('href', res.url);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('qrOpenModal')).show();
+      }).withFailureHandler(function(err) { fail((err && err.message) || String(err)); }).openLinkedSystem(currentUser, key, clientIp);
     }
 
     /* Shared poster: carries no account, only opens the sign-in page in register mode. */
@@ -9786,6 +9812,8 @@ function handleSavePositions() {
       $('#qrManage').toggleClass('d-none', !qrAccess.canManage);
       if (!qrAccess.canManage) return;
       qrAccess.links.forEach(function(l) { $('#qrLink_' + l.key).val(l.url); });
+      $('#ssoState').text(qrAccess.ssoReady ? 'ระบบนี้มีรหัสเชื่อมแล้ว' : 'ยังไม่ได้ตั้งรหัสเชื่อม ปุ่มเปิดระบบอื่นจะเป็นลิงก์ธรรมดา ต้องล็อกอินเอง');
+      $('#btnSsoCreate').text(qrAccess.ssoReady ? 'สร้างรหัสใหม่' : 'สร้างรหัสเชื่อม');
       qrPicked = {};
       const current = $('#qrTeam').val();
       const teams = qrAccess.people.map(function(p) { return p.team; }).filter(function(t, i, a) { return a.indexOf(t) === i; }).sort();
@@ -9854,7 +9882,7 @@ function handleSavePositions() {
         if (!others.length) return;
         const row = function(key, name, sub) { return '\x3Cspan class="qr-ico">\x3Ci class="fa-solid ' + QR_SYSTEM_ICONS[key] + '">\x3C/i>\x3C/span>\x3Cspan class="text-start">\x3Cstrong class="d-block">' + escapeHtml(name) + '\x3C/strong>\x3Csmall class="text-muted">' + sub + '\x3C/small>\x3C/span>'; };
         $('#qrChooseBody').html('\x3Cbutton type="button" class="qr-system w-100" data-bs-dismiss="modal">' + row('work', 'ACE WORK ATTENDANCE', 'เวลาเข้างาน วันลา ตารางงาน') + '\x3C/button>' +
-          others.map(function(l) { return '\x3Ca class="qr-system" target="_blank" rel="noopener noreferrer" href="' + escapeHtml(l.url) + '">' + row(l.key, l.name, 'เปิดระบบ') + '\x3C/a>'; }).join(''));
+          others.map(function(l) { return '\x3Ca class="qr-system" data-system="' + l.key + '" target="_blank" rel="noopener noreferrer" href="' + escapeHtml(l.url) + '">' + row(l.key, l.name, 'เปิดระบบ') + '\x3C/a>'; }).join(''));
         bootstrap.Modal.getOrCreateInstance(document.getElementById('qrChooseModal')).show();
       });
     }
@@ -9898,6 +9926,30 @@ function handleSavePositions() {
           showModalAlert(res.success ? 'บันทึกแล้ว' : 'บันทึกไม่ได้', res.message, res.success ? 'success' : 'error');
           if (res.success) loadQrAccess_();
         }, 'กำลังบันทึก...');
+      });
+      $('#qrSystems, #qrChooseBody').on('click', 'a[data-system]', function(e) {
+        e.preventDefault();
+        openAceSystem_(this.getAttribute('data-system'));
+      });
+      $('#qrOpenLink').on('click', function() { bootstrap.Modal.getOrCreateInstance(document.getElementById('qrOpenModal')).hide(); });
+      $('#btnSsoCreate').on('click', function() {
+        const run = function() {
+          callServer('createSsoSecret', [currentUser, clientIp], function(res) {
+            if (!res || !res.success) { showModalAlert('สร้างรหัสไม่ได้', (res && res.message) || '', 'error'); return; }
+            qrAccess.ssoReady = true;
+            $('#ssoState').text('ระบบนี้มีรหัสเชื่อมแล้ว');
+            $('#btnSsoCreate').text('สร้างรหัสใหม่');
+            $('#ssoSecret').val(res.secret);
+            $('#ssoSecretBox').removeClass('d-none');
+          }, 'กำลังสร้างรหัส...');
+        };
+        if (qrAccess && qrAccess.ssoReady) showModalConfirm('สร้างรหัสเชื่อมใหม่?', 'รหัสเดิมจะใช้ไม่ได้ทันที ต้องนำรหัสใหม่ไปใส่ในอีกสองระบบอีกครั้ง', run); else if (qrAccess) run();
+      });
+      $('#btnSsoCopy').on('click', function() {
+        const box = document.getElementById('ssoSecret');
+        box.select();
+        document.execCommand('copy');
+        $('#btnSsoCopy').text('คัดลอกแล้ว');
       });
       $('#qrTeam').on('change', renderQrPeople_);
       $('#qrSearch').on('input', renderQrPeople_);
@@ -9983,6 +10035,12 @@ function handleSavePositions() {
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
       <div class="modal-header"><h5 class="modal-title fw-bold" id="qrChooseTitle">เลือกระบบ</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
       <div class="modal-body d-grid gap-2" id="qrChooseBody"></div>
+    </div></div>
+  </div>
+  <div class="modal fade" id="qrOpenModal" tabindex="-1" aria-labelledby="qrOpenTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title fw-bold" id="qrOpenTitle">เปิดระบบ</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
+      <div class="modal-body d-grid gap-2"><p class="small text-muted mb-1">กดปุ่มนี้ภายใน 2 นาที</p><a class="btn btn-primary fw-bold" id="qrOpenLink" target="_blank" rel="noopener noreferrer" href="#">เปิดเลย</a></div>
     </div></div>
   </div>
   <div class="modal fade" id="qrCardsModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="qrCardsTitle" aria-hidden="true">
