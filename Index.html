@@ -1097,6 +1097,9 @@
           <i class="fa-solid fa-heart-pulse"></i> <span>สถานะระบบ &amp; อัปเดต</span> <span class="badge bg-danger ms-1 d-none" id="navStatusBadge">!</span>
         </a>
       </div>
+      <a class="nav-link" data-tab="qr-access">
+        <i class="fa-solid fa-qrcode"></i> <span>QR &amp; ระบบ ACE</span>
+      </a>
       <a class="nav-link" data-tab="account-sessions">
         <i class="fa-solid fa-laptop-code"></i> <span>จัดการบัญชี &amp; อุปกรณ์</span>
       </a>
@@ -1173,6 +1176,7 @@
             <p class="text-muted small">Smart Fingerprint Attendance & Management System</p>
           </div>
 
+          <div id="qrRegisterHint" class="alert alert-info small mb-3 d-none">ลงทะเบียน QR: เลือกชื่อของคุณแล้วใส่รหัสเดิมครั้งเดียว ระบบจะสร้าง QR ส่วนตัวให้</div>
           <ul class="nav nav-pills nav-justified mb-3" id="loginTab" role="tablist">
             <li class="nav-item">
               <button class="nav-link active" id="emp-tab" data-bs-toggle="tab" data-bs-target="#tab-emp-login" type="button"><i class="fa-solid fa-user me-1"></i> <span data-i18n="tabEmployee">พนักงาน</span></button>
@@ -1214,6 +1218,7 @@
               </form>
             </div>
           </div>
+          <p class="small text-muted text-center mt-3 mb-0"><i class="fa-solid fa-qrcode me-1"></i>มี QR ส่วนตัว? ใช้กล้องมือถือสแกนเพื่อเข้าสู่ระบบได้เลย</p>
           <div id="loginAppDownload" class="login-app-download d-none d-md-flex">
             <span class="lad-label"><i class="fa-solid fa-desktop me-1"></i>แอปสำหรับคอมพิวเตอร์ <span id="loginAppVersion"></span></span>
             <a class="js-dl-win" target="_blank" rel="noopener" href="https://github.com/ameen2547/ACE-ATD_PORTRAL/releases/latest/download/ACE-Work-Attendance-Setup.exe"><i class="fa-brands fa-windows me-1"></i>Windows</a>
@@ -1933,6 +1938,53 @@
           </div>
           <div class="alert alert-light border small mb-3" id="wdInfo">ระบบคำนวณ "วันมาทำงาน" จากข้อมูลสแกนนิ้วให้อัตโนมัติ ถ้าต้องการใช้ตัวเลขอื่น ให้พิมพ์ในช่อง "กรอกเอง" แล้วกดบันทึก (เว้นว่าง = ใช้ค่าที่ระบบคำนวณ) ค่าที่กรอกจะถูกใช้ในไฟล์สรุปทำเงินเดือนด้วย</div>
           <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>พนักงาน</th><th>ทีม</th><th class="text-center">ตามตาราง</th><th class="text-center">มาทำงาน</th><th class="text-center">ลา</th><th class="text-center">ขาด</th><th class="text-center">วันหยุด</th><th class="text-center" style="width:110px">กรอกเอง (วัน)</th><th style="min-width:160px">หมายเหตุ</th><th class="text-center">ใช้คำนวณ</th></tr></thead><tbody id="wdTableBody"><tr><td colspan="10" class="text-center text-muted">เลือกเดือนแล้วกด "คำนวณ"</td></tr></tbody><tfoot id="wdTableFoot"></tfoot></table></div>
+        </div>
+      </section>
+
+      <!-- QR SIGN-IN & LINKS TO THE OTHER ACE SYSTEMS -->
+      <section id="view-qr-access" class="d-none">
+        <div class="card card-custom p-3 p-md-4 mb-4">
+          <h5 class="fw-bold mb-1"><i class="fa-solid fa-grip text-primary me-2"></i>ระบบ ACE</h5>
+          <p class="small text-muted mb-3">กดเพื่อเปิดระบบ หรือสแกน QR ของระบบด้วยมือถือ</p>
+          <div class="qr-systems" id="qrSystems"></div>
+        </div>
+        <div class="card card-custom p-3 p-md-4 mb-4">
+          <h5 class="fw-bold mb-1"><i class="fa-solid fa-qrcode text-primary me-2"></i>QR เข้าสู่ระบบของฉัน</h5>
+          <p class="small text-muted mb-3" id="qrMineInfo">กำลังโหลด...</p>
+          <div id="qrMineCard" class="text-center mb-3 d-none"></div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary btn-sm fw-bold" id="btnQrMineCreate"><i class="fa-solid fa-qrcode me-1"></i>สร้าง QR</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btnQrMineSave"><i class="fa-solid fa-download me-1"></i>บันทึกรูป</button>
+            <button type="button" class="btn btn-outline-danger btn-sm d-none" id="btnQrMineCancel"><i class="fa-solid fa-ban me-1"></i>ยกเลิก QR</button>
+          </div>
+        </div>
+        <div id="qrManage" class="d-none">
+          <div class="card card-custom p-3 p-md-4 mb-4">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-link text-primary me-2"></i>ลิงก์ของแต่ละระบบ</h5>
+            <form id="formQrLinks" class="row g-3">
+              <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_portal">ACE Portal</label><input type="url" class="form-control form-control-sm" id="qrLink_portal" maxlength="500" placeholder="https://"></div>
+              <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_live">ACE Live Tracking</label><input type="url" class="form-control form-control-sm" id="qrLink_live" maxlength="500" placeholder="https://"></div>
+              <div class="col-12"><button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i>บันทึกลิงก์</button></div>
+            </form>
+          </div>
+          <div class="card card-custom p-3 p-md-4 mb-4">
+            <h5 class="fw-bold mb-1"><i class="fa-solid fa-user-check text-primary me-2"></i>QR ลงทะเบียน (ใบเดียวใช้ได้ทุกคน)</h5>
+            <p class="small text-muted mb-3">ติดไว้ให้พนักงานที่มีชื่อในระบบอยู่แล้วสแกน ยืนยันตัวด้วยชื่อและรหัสเดิมครั้งเดียว แล้วได้ QR ส่วนตัว QR ใบนี้ไม่มีข้อมูลของใคร</p>
+            <div class="mb-3" id="qrRegisterCard"></div>
+            <div><button type="button" class="btn btn-outline-secondary btn-sm" id="btnQrRegisterSave" disabled><i class="fa-solid fa-download me-1"></i>บันทึกรูป</button></div>
+          </div>
+          <div class="card card-custom p-3 p-md-4">
+            <h5 class="fw-bold mb-1"><i class="fa-solid fa-id-badge text-primary me-2"></i>บัตร QR พนักงาน</h5>
+            <p class="small text-muted mb-3">ใครถือบัตรก็เข้าบัญชีนั้นได้ ออกบัตรใหม่แล้วบัตรเดิมใช้ไม่ได้ทันที</p>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <select id="qrTeam" class="form-select form-select-sm" style="width:auto" aria-label="ทีม"></select>
+              <input type="search" id="qrSearch" class="form-control form-control-sm" style="width:190px" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ">
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnQrPickMissing">เลือกคนที่ยังไม่มี QR</button>
+              <button type="button" class="btn btn-primary btn-sm fw-bold" id="btnQrIssue" disabled>ออกบัตร</button>
+              <button type="button" class="btn btn-outline-danger btn-sm" id="btnQrRevoke" disabled>ยกเลิก QR</button>
+            </div>
+            <div class="qr-people" id="qrPeople"></div>
+          </div>
         </div>
       </section>
 
@@ -3529,13 +3581,15 @@
     /* Report watermark + issuer, shared by every exported report:
        popup print views and PDF pages (fixed overlay / stamped image), Excel (background + printed header picture)
        and Word (picture behind the text in the page header). */
-    const REPORT_LIB_URLS_ = { jszip: 'https:\/\/cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js' };
+    const REPORT_LIB_URLS_ = { jszip: 'https:\/\/cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', qrcode: 'https:\/\/cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js' };
+    const REPORT_LIB_SRI_ = { qrcode: 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k' };
     const reportLibLoads_ = {};
     function loadReportLib_(name, globalName) {
       if (window[globalName]) return Promise.resolve(window[globalName]);
       if (!reportLibLoads_[name]) {
         reportLibLoads_[name] = new Promise(function(resolve, reject) {
           const s = document.createElement('script');
+          if (REPORT_LIB_SRI_[name]) { s.integrity = REPORT_LIB_SRI_[name]; s.crossOrigin = 'anonymous'; }
           s.src = REPORT_LIB_URLS_[name];
           s.onload = function() { window[globalName] ? resolve(window[globalName]) : reject(new Error('โหลด ' + name + ' ไม่สำเร็จ')); };
           s.onerror = function() { reportLibLoads_[name] = null; reject(new Error('โหลดเครื่องมือสร้างไฟล์ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่')); };
@@ -4440,6 +4494,7 @@
             setupUserProfileUI();
             showView('view-emp-dashboard');
             loadEmployeeDashboardData();
+            if (qrRegistering) switchTab('qr-access');
             
             showLoginSuccessNotice('ยินดีต้อนรับคุณ: ' + currentUser.stgeName + ' · ทีม ' + currentUser.team);
           } else {
@@ -6749,6 +6804,9 @@ function handleAddMemberToTeam(e) {
       } else if (tabName === 'admin-workdays') {
         showView('view-admin-workdays');
         initWorkdaysPage();
+      } else if (tabName === 'qr-access') {
+        showView('view-qr-access');
+        loadQrAccess_();
       } else if (tabName === 'account-sessions') {
         showView('view-account-sessions');
         loadAccountSessions();
@@ -6762,7 +6820,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid').addClass('d-none');
+      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -9119,7 +9177,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.15.0';
+    const CLIENT_APP_VERSION = '1.16.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -9586,6 +9644,277 @@ function handleSavePositions() {
       });
     });
   </script>
+  <script>
+    /* ===== QR sign-in and links to the other ACE systems ===== */
+    let qrAccess = null;
+    let qrPicked = {};
+    let qrCardImages = [];
+    let qrMineImage = '';
+    let qrMineTimer = 0;
+    let qrRegisterImage = '';
+    let qrRegistering = false;
+    const QR_SYSTEM_ICONS = { work: 'fa-clipboard-user', portal: 'fa-building-user', live: 'fa-tower-broadcast' };
+
+    function qrPersonKey_(p) { return JSON.stringify([p.employeeId, p.stgeName, p.team]); }
+
+    /* Draws the code on a canvas in the browser, so a sign-in code is never sent to a QR image service. */
+    function drawQr_(ctx, text, x, y, size) {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      const n = qr.getModuleCount(), cell = Math.floor(size / (n + 8)), pad = Math.floor((size - cell * n) / 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, y, size, size);
+      ctx.fillStyle = '#0f0e17';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(x + pad + c * cell, y + pad + r * cell, cell, cell);
+    }
+    function qrPlainImage_(text) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 480;
+      drawQr_(canvas.getContext('2d'), text, 0, 0, 480);
+      return canvas.toDataURL('image/png');
+    }
+    function qrCardImage_(card, note) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640; canvas.height = 860;
+      const ctx = canvas.getContext('2d');
+      const font = '"IBM Plex Sans Thai", Kanit, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 640, 860);
+      const g = ctx.createLinearGradient(0, 0, 640, 0);
+      g.addColorStop(0, '#e255e6'); g.addColorStop(0.5, '#8b6fd6'); g.addColorStop(1, '#4ba3e3');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 640, 12);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#686676';
+      ctx.font = '600 26px ' + font;
+      ctx.fillText('ACE WORK ATTENDANCE', 320, 66);
+      drawQr_(ctx, card.url, 45, 90, 550);
+      ctx.fillStyle = '#0f0e17';
+      ctx.font = '600 46px ' + font;
+      ctx.fillText(String(card.stgeName || ''), 320, 704, 580);
+      ctx.fillStyle = '#686676';
+      ctx.font = '28px ' + font;
+      ctx.fillText([card.team, card.employeeId].filter(Boolean).join(' · '), 320, 750, 580);
+      ctx.font = '24px ' + font;
+      ctx.fillText(note || 'สแกนด้วยกล้องมือถือเพื่อเข้าสู่ระบบ', 320, 808, 580);
+      return canvas.toDataURL('image/png');
+    }
+
+    function qrSystemList_() {
+      const links = (qrAccess && qrAccess.links) || [];
+      return [{ key: 'work', name: 'ACE WORK ATTENDANCE', url: (qrAccess && qrAccess.appUrl) || '' }].concat(links);
+    }
+
+    function loadQrAccess_() {
+      callServer('getQrAccess', [currentUser], function(res) {
+        if (!res || !res.success) { $('#qrMineInfo').text((res && res.message) || 'โหลดไม่สำเร็จ'); return; }
+        qrAccess = res;
+        renderQrMine_();
+        renderQrManage_();
+        renderQrSystems_(false);
+        loadReportLib_('qrcode', 'qrcode').then(function() { renderQrSystems_(true); renderQrRegister_(); }).catch(function() {});
+        if (qrRegistering && res.kind === 'Employee') {
+          qrRegistering = false;
+          if (!res.mine) createMyQr_();
+        }
+      });
+    }
+
+    function renderQrSystems_(withCodes) {
+      $('#qrSystems').html(qrSystemList_().map(function(s) {
+        const lead = withCodes && s.url ? '\x3Cimg alt="QR ' + escapeHtml(s.name) + '" src="' + qrPlainImage_(s.url) + '">' : '\x3Cspan class="qr-ico">\x3Ci class="fa-solid ' + QR_SYSTEM_ICONS[s.key] + '">\x3C/i>\x3C/span>';
+        const sub = s.key === 'work' ? 'ระบบที่ใช้งานอยู่' : s.url ? 'เปิดระบบ' : 'ยังไม่ได้ตั้งลิงก์';
+        const text = '\x3Cspan>\x3Cstrong class="d-block">' + escapeHtml(s.name) + '\x3C/strong>\x3Csmall class="text-muted">' + sub + '\x3C/small>\x3C/span>';
+        if (s.key === 'work' || !s.url) return '\x3Cdiv class="qr-system">' + lead + text + '\x3C/div>';
+        return '\x3Ca class="qr-system" target="_blank" rel="noopener noreferrer" href="' + escapeHtml(s.url) + '">' + lead + text + '\x3C/a>';
+      }).join(''));
+    }
+
+    /* Shared poster: carries no account, only opens the sign-in page in register mode. */
+    function renderQrRegister_() {
+      if (!qrAccess.canManage) return;
+      qrRegisterImage = qrCardImage_({ url: qrAccess.appUrl + '?qr=register', stgeName: 'ลงทะเบียน QR', team: 'สำหรับพนักงานที่มีชื่อในระบบแล้ว' }, 'สแกน แล้วยืนยันด้วยชื่อและรหัสเดิม');
+      $('#qrRegisterCard').html($('\x3Cimg alt="QR ลงทะเบียน">').attr('src', qrRegisterImage));
+      $('#btnQrRegisterSave').prop('disabled', false);
+    }
+
+    function saveQrImage_(src, name) {
+      const a = document.createElement('a');
+      a.href = src; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    function clearMyQr_() {
+      window.clearInterval(qrMineTimer);
+      qrMineImage = '';
+      $('#qrMineCard').addClass('d-none').empty();
+      $('#btnQrMineSave').addClass('d-none');
+    }
+
+    function renderQrMine_() {
+      clearMyQr_();
+      const isAdmin = qrAccess.kind === 'Admin';
+      const mine = qrAccess.mine;
+      $('#btnQrMineCancel').toggleClass('d-none', !mine);
+      $('#btnQrMineCreate').html('\x3Ci class="fa-solid fa-qrcode me-1">\x3C/i>' + (mine ? 'สร้าง QR ใหม่' : 'สร้าง QR'));
+      $('#qrMineInfo').text(isAdmin ? 'QR ของผู้ดูแลระบบใช้ได้ครั้งเดียวภายใน 3 นาที ใช้เพื่อเข้าระบบบนมือถือโดยไม่ต้องพิมพ์รหัส'
+        : mine ? 'มี QR ที่ใช้งานอยู่ สร้างเมื่อ ' + mine.createdAt + (mine.lastUsedAt ? ' · ใช้ล่าสุด ' + mine.lastUsedAt : ' · ยังไม่เคยใช้') + ' ถ้ารูปหาย ให้สร้างใหม่ อันเดิมจะใช้ไม่ได้'
+        : 'สร้าง QR แล้วบันทึกรูปไว้ ครั้งต่อไปสแกนเพื่อเข้าสู่ระบบโดยไม่ต้องพิมพ์รหัส อย่าส่งให้คนอื่น เพราะใครมี QR ก็เข้าบัญชีคุณได้');
+    }
+
+    function createMyQr_() {
+      loadReportLib_('qrcode', 'qrcode').then(function() {
+        callServer('createMyLoginQr', [currentUser, clientIp], function(res) {
+          if (!res || !res.success) { showModalAlert('สร้าง QR ไม่ได้', (res && res.message) || '', 'error'); return; }
+          if (!res.once) { qrAccess.mine = { createdAt: 'วันนี้', lastUsedAt: '' }; renderQrMine_(); $('#qrMineInfo').text('QR พร้อมใช้แล้ว กดบันทึกรูปเก็บไว้ ครั้งต่อไปสแกนเพื่อเข้าสู่ระบบ อย่าส่งให้คนอื่น'); } else clearMyQr_();
+          qrMineImage = qrCardImage_(res.cards[0], res.once ? 'ใช้ได้ครั้งเดียว ภายใน 3 นาที' : '');
+          $('#qrMineCard').removeClass('d-none').html($('\x3Cimg alt="QR เข้าสู่ระบบของฉัน">').attr('src', qrMineImage));
+          $('#btnQrMineSave').toggleClass('d-none', !!res.once);
+          if (!res.once) return;
+          const until = Date.now() + res.seconds * 1000;
+          qrMineTimer = window.setInterval(function() {
+            const left = Math.ceil((until - Date.now()) / 1000);
+            if (left <= 0) { clearMyQr_(); $('#qrMineInfo').text('QR หมดอายุแล้ว กดสร้าง QR เพื่อสร้างใหม่'); return; }
+            $('#qrMineInfo').text('สแกนด้วยกล้องมือถือภายใน ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' นาที ใช้ได้ครั้งเดียว');
+          }, 1000);
+        }, 'กำลังสร้าง QR...');
+      }).catch(function(err) { showModalAlert('สร้าง QR ไม่ได้', err.message, 'error'); });
+    }
+
+    function renderQrManage_() {
+      $('#qrManage').toggleClass('d-none', !qrAccess.canManage);
+      if (!qrAccess.canManage) return;
+      qrAccess.links.forEach(function(l) { $('#qrLink_' + l.key).val(l.url); });
+      qrPicked = {};
+      const current = $('#qrTeam').val();
+      const teams = qrAccess.people.map(function(p) { return p.team; }).filter(function(t, i, a) { return a.indexOf(t) === i; }).sort();
+      $('#qrTeam').empty().append(new Option('ทุกทีม', ''));
+      teams.forEach(function(t) { $('#qrTeam').append(new Option(t, t)); });
+      if (teams.indexOf(current) >= 0) $('#qrTeam').val(current);
+      renderQrPeople_();
+    }
+
+    function visibleQrPeople_() {
+      const team = $('#qrTeam').val(), q = String($('#qrSearch').val() || '').trim().toLowerCase();
+      return qrAccess.people.filter(function(p) { return (!team || p.team === team) && (!q || (p.stgeName + ' ' + p.employeeId).toLowerCase().indexOf(q) >= 0); });
+    }
+
+    function renderQrPeople_() {
+      const list = visibleQrPeople_();
+      $('#qrPeople').html(list.length ? list.map(function(p) {
+        const key = qrPersonKey_(p);
+        return '\x3Clabel>\x3Cinput type="checkbox" class="form-check-input m-0" value="' + escapeHtml(key) + '"' + (qrPicked[key] ? ' checked' : '') + '>' +
+          '\x3Cspan class="flex-grow-1">\x3Cstrong>' + escapeHtml(p.stgeName) + '\x3C/strong> \x3Csmall class="text-muted">' + escapeHtml([p.team, p.employeeId].filter(Boolean).join(' · ')) + '\x3C/small>\x3C/span>' +
+          '\x3Csmall class="' + (p.hasQr ? 'text-success' : 'text-muted') + '">' + (p.hasQr ? 'มี QR' + (p.lastUsedAt ? ' · ใช้ล่าสุด ' + escapeHtml(p.lastUsedAt) : '') : 'ยังไม่มี') + '\x3C/small>\x3C/label>';
+      }).join('') : '\x3Cdiv class="text-center text-muted small py-4">ไม่พบพนักงาน\x3C/div>');
+      updateQrPickCount_();
+    }
+
+    function pickedQrPeople_() { return qrAccess.people.filter(function(p) { return qrPicked[qrPersonKey_(p)]; }); }
+    function updateQrPickCount_() {
+      const n = pickedQrPeople_().length;
+      $('#btnQrIssue').prop('disabled', !n).text(n ? 'ออกบัตร ' + n + ' คน' : 'ออกบัตร');
+      $('#btnQrRevoke').prop('disabled', !n);
+    }
+
+    function issueQrCards_() {
+      const people = pickedQrPeople_();
+      if (people.length > 100) { showModalAlert('เลือกมากเกินไป', 'ออกบัตรได้ครั้งละไม่เกิน 100 คน', 'warning'); return; }
+      const replacing = people.filter(function(p) { return p.hasQr; }).length;
+      const run = function() {
+        loadReportLib_('qrcode', 'qrcode').then(function() {
+          callServer('manageLoginQrs', [currentUser, 'ISSUE', people, clientIp], function(res) {
+            if (!res || !res.success) { showModalAlert('ออกบัตรไม่ได้', (res && res.message) || '', 'error'); return; }
+            qrCardImages = res.cards.map(function(c) { return { name: c.stgeName + ' ' + c.team, src: qrCardImage_(c, '') }; });
+            $('#qrCardsTitle').text('บัตร QR ' + qrCardImages.length + ' คน');
+            $('#qrCardsBody').empty().append(qrCardImages.map(function(c) { return $('\x3Cimg>').attr({ src: c.src, alt: 'บัตร QR ' + c.name }); }));
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('qrCardsModal')).show();
+            loadQrAccess_();
+          }, 'กำลังออกบัตร QR...');
+        }).catch(function(err) { showModalAlert('ออกบัตรไม่ได้', err.message, 'error'); });
+      };
+      if (replacing) showModalConfirm('ออกบัตรใหม่?', replacing + ' คนมี QR อยู่แล้ว QR เดิมของคนเหล่านี้จะใช้ไม่ได้ทันที', run); else run();
+    }
+
+    function printQrCards_() {
+      const win = window.open('', '_blank');
+      if (!win) { showModalAlert('เปิดหน้าพิมพ์ไม่ได้', 'กรุณาอนุญาต pop-up แล้วลองใหม่', 'warning'); return; }
+      win.document.write('\x3C!doctype html>\x3Chtml lang="th">\x3Chead>\x3Cmeta charset="utf-8">\x3Ctitle>บัตร QR ACE WORK ATTENDANCE\x3C/title>\x3Cstyle>@page{size:A4;margin:10mm}body{margin:0;display:flex;flex-wrap:wrap;gap:5mm}img{width:58mm;border:1px dashed #bbb;break-inside:avoid}\x3C/style>\x3C/head>\x3Cbody>' +
+        qrCardImages.map(function(c) { return '\x3Cimg alt="" src="' + c.src + '">'; }).join('') + '\x3C/body>\x3C/html>');
+      win.document.close();
+      window.setTimeout(function() { win.focus(); win.print(); }, 400);
+    }
+
+    function showQrChooser_() {
+      callServer('getQrAccess', [currentUser], function(res) {
+        if (!res || !res.success) return;
+        qrAccess = res;
+        const others = res.links.filter(function(l) { return l.url; });
+        if (!others.length) return;
+        const row = function(key, name, sub) { return '\x3Cspan class="qr-ico">\x3Ci class="fa-solid ' + QR_SYSTEM_ICONS[key] + '">\x3C/i>\x3C/span>\x3Cspan class="text-start">\x3Cstrong class="d-block">' + escapeHtml(name) + '\x3C/strong>\x3Csmall class="text-muted">' + sub + '\x3C/small>\x3C/span>'; };
+        $('#qrChooseBody').html('\x3Cbutton type="button" class="qr-system w-100" data-bs-dismiss="modal">' + row('work', 'ACE WORK ATTENDANCE', 'เวลาเข้างาน วันลา ตารางงาน') + '\x3C/button>' +
+          others.map(function(l) { return '\x3Ca class="qr-system" target="_blank" rel="noopener noreferrer" href="' + escapeHtml(l.url) + '">' + row(l.key, l.name, 'เปิดระบบ') + '\x3C/a>'; }).join(''));
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('qrChooseModal')).show();
+      });
+    }
+
+    /* Opened from a scanned QR (…/exec?qr=code): sign in, and take the code out of the address bar. */
+    function signInFromQr_() {
+      if (!window.google || !google.script || !google.script.url) return;
+      google.script.url.getLocation(function(loc) {
+        const code = loc && loc.parameter && loc.parameter.qr;
+        if (!code) return;
+        try { google.script.history.replace(null, {}, ''); } catch (e) {}
+        if (code === 'register') { qrRegistering = true; $('#qrRegisterHint').removeClass('d-none'); return; }
+        callServer('loginWithQr', [String(code), clientIp], function(res) {
+          if (!res || !res.success) { showModalAlert('เข้าสู่ระบบด้วย QR ไม่ได้', (res && res.message) || '', 'error'); return; }
+          currentUser = res.user;
+          setupUserProfileUI();
+          if (currentUser.userType === 'Employee') { showView('view-emp-dashboard'); loadEmployeeDashboardData(); }
+          else switchTab('admin-hr');
+          showLoginSuccessNotice('ยินดีต้อนรับคุณ: ' + (currentUser.stgeName || currentUser.name));
+          showQrChooser_();
+        }, 'กำลังเข้าสู่ระบบด้วย QR...');
+      });
+    }
+
+    $(document).ready(function() {
+      $('#btnQrMineCreate').on('click', function() {
+        if (qrAccess && qrAccess.mine) showModalConfirm('สร้าง QR ใหม่?', 'QR เดิมจะใช้ไม่ได้ทันที', createMyQr_); else if (qrAccess) createMyQr_();
+      });
+      $('#btnQrMineSave').on('click', function() {
+        saveQrImage_(qrMineImage, 'ACE-QR.png');
+      });
+      $('#btnQrRegisterSave').on('click', function() { saveQrImage_(qrRegisterImage, 'ACE-QR-register.png'); });
+      $('#btnQrMineCancel').on('click', function() {
+        showModalConfirm('ยกเลิก QR?', 'QR ที่มีอยู่จะใช้เข้าสู่ระบบไม่ได้อีก', function() {
+          callServer('cancelMyLoginQr', [currentUser, clientIp], function(res) { showModalAlert(res.success ? 'ยกเลิกแล้ว' : 'ยกเลิกไม่ได้', res.message, res.success ? 'success' : 'error'); loadQrAccess_(); }, 'กำลังยกเลิก...');
+        });
+      });
+      $('#formQrLinks').on('submit', function(e) {
+        e.preventDefault();
+        callServer('saveSystemLinks', [currentUser, { portal: $('#qrLink_portal').val(), live: $('#qrLink_live').val() }, clientIp], function(res) {
+          showModalAlert(res.success ? 'บันทึกแล้ว' : 'บันทึกไม่ได้', res.message, res.success ? 'success' : 'error');
+          if (res.success) loadQrAccess_();
+        }, 'กำลังบันทึก...');
+      });
+      $('#qrTeam').on('change', renderQrPeople_);
+      $('#qrSearch').on('input', renderQrPeople_);
+      $('#qrPeople').on('change', 'input', function() { if (this.checked) qrPicked[this.value] = true; else delete qrPicked[this.value]; updateQrPickCount_(); });
+      $('#btnQrPickMissing').on('click', function() { visibleQrPeople_().forEach(function(p) { if (!p.hasQr) qrPicked[qrPersonKey_(p)] = true; }); renderQrPeople_(); });
+      $('#btnQrIssue').on('click', issueQrCards_);
+      $('#btnQrRevoke').on('click', function() {
+        const people = pickedQrPeople_();
+        showModalConfirm('ยกเลิก QR?', 'QR ของ ' + people.length + ' คนที่เลือกจะใช้เข้าสู่ระบบไม่ได้อีก', function() {
+          callServer('manageLoginQrs', [currentUser, 'REVOKE', people, clientIp], function(res) { showModalAlert(res.success ? 'ยกเลิกแล้ว' : 'ยกเลิกไม่ได้', res.message, res.success ? 'success' : 'error'); loadQrAccess_(); }, 'กำลังยกเลิก...');
+        });
+      });
+      $('#btnQrCardsPrint').on('click', printQrCards_);
+      document.getElementById('qrCardsModal').addEventListener('hidden.bs.modal', function() { qrCardImages = []; $('#qrCardsBody').empty(); });
+      signInFromQr_();
+    });
+  </script>
   <!-- Export, chart and PDF libraries load after the app so the first screen shows sooner. -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE" crossorigin="anonymous"></script>
@@ -9637,6 +9966,32 @@ function handleSavePositions() {
       });
     })();
   </script>
+  <!-- QR sign-in: choose a system after scanning, and freshly issued cards. -->
+  <style>
+    .qr-systems { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .75rem; }
+    .qr-system { display: flex; align-items: center; gap: .9rem; border: 1px solid rgba(0,0,0,.09); border-radius: 12px; padding: .8rem; color: inherit; text-decoration: none; background: #fff; }
+    a.qr-system:hover, button.qr-system:hover { border-color: var(--lx-accent, #7254cc); }
+    .qr-system img { width: 84px; height: 84px; flex: none; }
+    .qr-system .qr-ico { width: 44px; height: 44px; flex: none; border-radius: 10px; display: grid; place-items: center; background: rgba(114,84,204,.1); color: var(--lx-accent, #7254cc); font-size: 1.15rem; }
+    .qr-people { max-height: 420px; overflow: auto; border: 1px solid rgba(0,0,0,.08); border-radius: 10px; }
+    .qr-people label { display: flex; align-items: center; gap: .7rem; padding: .6rem .8rem; margin: 0; border-bottom: 1px solid rgba(0,0,0,.06); cursor: pointer; }
+    .qr-people label:last-child { border-bottom: 0; }
+    .qr-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .75rem; }
+    .qr-cards img, #qrMineCard img, #qrRegisterCard img { width: 100%; max-width: 260px; border: 1px solid rgba(0,0,0,.1); border-radius: 12px; }
+  </style>
+  <div class="modal fade" id="qrChooseModal" tabindex="-1" aria-labelledby="qrChooseTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title fw-bold" id="qrChooseTitle">เลือกระบบ</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
+      <div class="modal-body d-grid gap-2" id="qrChooseBody"></div>
+    </div></div>
+  </div>
+  <div class="modal fade" id="qrCardsModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="qrCardsTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title fw-bold" id="qrCardsTitle">บัตร QR</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
+      <div class="modal-body"><p class="small text-muted">พิมพ์หรือบันทึกก่อนปิดหน้าต่างนี้ ระบบไม่เก็บ QR ไว้ให้ดูซ้ำ ถ้าปิดไปแล้วต้องออกบัตรใหม่</p><div class="qr-cards" id="qrCardsBody"></div></div>
+      <div class="modal-footer"><button type="button" class="btn btn-primary btn-sm fw-bold" id="btnQrCardsPrint"><i class="fa-solid fa-print me-1"></i>พิมพ์บัตร</button></div>
+    </div></div>
+  </div>
   <!-- Security watermark: faint name + time over every page while signed in (does not block clicks). -->
   <style>
     #aceWatermark { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; background-repeat: repeat; opacity: 1; display: none; }
