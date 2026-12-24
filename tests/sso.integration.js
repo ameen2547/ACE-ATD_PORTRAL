@@ -21,7 +21,9 @@ const read = (url, secret) => {
   return { ok: sig === crypto.createHmac('sha256', secret).update(body).digest('base64url'), data: JSON.parse(Buffer.from(body, 'base64url')) };
 };
 
-check('No link set: refused', !s.openLinkedSystem(mint, 'portal', '').success);
+check('Both links are filled in from the start', s.getQrAccess(mint).links.every(l => /^https:\/\/script\.google\.com\/macros\/s\/AKfycb[\w-]+\/exec$/.test(l.url)));
+s.saveSystemLinks(sa, { portal: '', live: '' }, '');
+check('Link cleared: refused', !s.openLinkedSystem(mint, 'portal', '').success);
 s.saveSystemLinks(sa, { portal: PORTAL, live: LIVE }, '');
 let r = s.openLinkedSystem(mint, 'portal', '');
 check('No shared code yet: plain link', r.success && r.sso === false && r.url === PORTAL);

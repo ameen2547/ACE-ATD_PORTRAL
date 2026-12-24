@@ -1423,7 +1423,11 @@ const LOGIN_QR_HEADERS_ = ['TokenHash', 'EmployeeID', 'StageName', 'Team', 'Stat
 const ADMIN_QR_SECONDS_ = 180;
 const LOGIN_QR_BATCH_MAX_ = 100;
 const SYSTEM_LINKS_PROP_ = 'ACE_SYSTEM_LINKS';
-const SYSTEM_LINK_DEFS_ = [{ key: 'portal', name: 'ACE Portal' }, { key: 'live', name: 'ACE Live Tracking' }];
+// url: used until a Super Admin saves the links; a link saved as blank stays blank.
+const SYSTEM_LINK_DEFS_ = [
+  { key: 'portal', name: 'ACE Portal', url: 'https:\/\/script.google.com/macros/s/AKfycbykXi_svLi7BmHsHn4p8gUjuMp6qF5ZPfv0kdpTzV_YpHpg9IxuwPrzEAf-B3fNqY1C/exec' },
+  { key: 'live', name: 'ACE Live Tracking', url: 'https:\/\/script.google.com/macros/s/AKfycbyQDAZb0AulFSiP5ooRXBO2bTYDkfiJxF7wUKSQ4AGNeWmcP02vaqFdrH-vHzp4idCMBg/exec' }
+];
 
 function newLoginQrToken_(kind) { return kind + Utilities.getUuid().replace(/-/g, ''); }
 function loginQrHash_(token) {
@@ -1493,7 +1497,7 @@ function issueLoginQrs_(people, createdBy) {
 function readSystemLinks_() {
   let saved = {};
   try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty(SYSTEM_LINKS_PROP_) || '{}') || {}; } catch (e) {}
-  return SYSTEM_LINK_DEFS_.map(function(d) { return { key: d.key, name: d.name, url: cleanSystemUrl_(saved[d.key]) }; });
+  return SYSTEM_LINK_DEFS_.map(function(d) { return { key: d.key, name: d.name, url: cleanSystemUrl_(d.key in saved ? saved[d.key] : d.url) }; });
 }
 
 // Only plain https links; anything else becomes ''.
