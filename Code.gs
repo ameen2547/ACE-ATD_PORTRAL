@@ -22,9 +22,17 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.15.0';
-const APP_RELEASE_DATE = '2026-12-21';
+const APP_VERSION = '1.16.0';
+const APP_RELEASE_DATE = '2026-12-24';
 const APP_CHANGELOG_ = [
+  { version: '1.16.0', date: '2026-12-24', title: 'เข้าสู่ระบบด้วย QR และลิงก์ไป ACE Portal / ACE Live Tracking',
+    notes: ['เมนูใหม่ "QR & ระบบ ACE": สร้าง QR ส่วนตัว สแกนด้วยกล้องมือถือแล้วเข้าสู่ระบบได้ทันที ไม่ต้องพิมพ์รหัส',
+      'สแกนแล้วเลือกได้ว่าจะไประบบไหน: ACE WORK ATTENDANCE, ACE Portal หรือ ACE Live Tracking',
+      'Super Admin ใส่ลิงก์ของแต่ละระบบ และออกบัตร QR ให้พนักงานรายคนหรือทั้งทีมเพื่อพิมพ์แจก',
+      'QR ลงทะเบียนใบเดียวใช้ได้ทุกคน: คนที่มีชื่อในระบบแล้วสแกน ยืนยันด้วยรหัสเดิมครั้งเดียว แล้วได้ QR ส่วนตัว',
+      'QR หาย กดสร้างใหม่หรือยกเลิกได้ทันที ตั้งรหัสผ่านใหม่หรือล็อกบัญชีจะยกเลิก QR เดิมให้เอง',
+      'ผู้ดูแลระบบใช้ QR แบบครั้งเดียว อายุ 3 นาที',
+      'เปิด ACE Portal และ ACE Live Tracking จากระบบนี้ได้โดยไม่ต้องล็อกอินซ้ำ (หลัง Super Admin ตั้งรหัสเชื่อมระบบ)'] },
   { version: '1.15.0', date: '2026-12-21', title: 'ตารางงาน: นับ OT แก้ไขรายวันได้เอง จัดการวันหยุด และ VJ ดึงจากชีตรายเดือน',
     notes: ['ตารางงานรายเดือนมีคอลัมน์ วันหยุด และ OT (วันและชั่วโมง) ทำงานในวันหยุดนับเป็นวัน OT และรวม OT ที่อนุมัติจากหน้า OT ตามชื่อ ไม่ผูกกับทีม',
       'แตะช่องวันเพื่อดูรายละเอียดและแก้สถานะ (ทำงาน / หยุด / วันหยุด / ลา) ใส่ชั่วโมง OT และหมายเหตุได้เอง ไม่แก้ไฟล์ต้นทาง',
@@ -336,6 +344,7 @@ function revokeUserSessions_(userType, username) {
     if (!String(username || '').trim()) return;
     CacheService.getScriptCache().put(authRevocationKey_(userType, username), String(Date.now()), 21600);
   } catch (e) {}
+  if (userType === 'Employee') revokeLoginQrByName_(username);
 }
 
 // The signed-in person of this server call, used to stamp employee history rows.
@@ -369,12 +378,13 @@ function doGet(e) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
 }
 
+const WEB_APP_URL_ = 'https:\/\/script.google.com/macros/s/AKfycbxZHguoGmCs0B1Ddxo1YZN_KIlRfSabaKkQ3CfrTwkjuh6Fmr-JHel9rQZlE9LxszpA7g/exec';
 // Public: web-app URL and optional desktop-installer download link for the install guide.
 function getDesktopInstallInfo() {
   let download = '';
   try { download = PropertiesService.getScriptProperties().getProperty('DESKTOP_DOWNLOAD_URL') || ''; } catch (e) {}
   return {
-    appUrl: 'https://script.google.com/macros/s/AKfycbxZHguoGmCs0B1Ddxo1YZN_KIlRfSabaKkQ3CfrTwkjuh6Fmr-JHel9rQZlE9LxszpA7g/exec',
+    appUrl: WEB_APP_URL_,
     downloadUrl: /^https:\/\//.test(download) ? download : '',
     macUrl: desktopLinkProp_('DESKTOP_MAC_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Work-Attendance.dmg'),
     winUrl: desktopLinkProp_('DESKTOP_WIN_URL', DESKTOP_RELEASE_BASE_ + '/ACE-Work-Attendance-Setup.exe'),
@@ -1344,50 +1354,10 @@ function loginEmployee(stgeName, password, clientIp, team) {
       const row = data[i];
       const curStge = String(row[idx.stgeName] || row[idx.name]).trim();
       const empPass = idx.password >= 0 ? String(row[idx.password] == null ? '' : row[idx.password]) : '';
-      const userStatus = idx.status !== -1 ? String(row[idx.status]).trim() : 'Active';
-      const employmentStatus = idx.empStatus !== -1 && row[idx.empStatus] ? String(row[idx.empStatus]).trim() : 'Active';
-
       const teamMatches = !String(team || '').trim() || idx.team < 0 || String(row[idx.team] || '').trim().toLowerCase() === String(team).trim().toLowerCase();
       const passwordCheck = idx.password >= 0 && teamMatches && curStge.toLowerCase() === String(stgeName).trim().toLowerCase() ? storedPasswordMatches_(empPass, String(password).trim()) : { success: false };
       if (passwordCheck.success) {
-        if (employmentStatus === 'Resigned') {
-          logSystemAction_('Employee', curStge, 'LOGIN_BLOCKED_RESIGNED', clientIp, 'พยายามเข้าสู่ระบบแต่พ้นสภาพการทำงาน (Resigned)');
-          return { 
-            success: false, 
-            code: 'RESIGNED',
-            message: 'บัญชีของคุณถูกระงับเนื่องจากพ้นสภาพการทำงานแล้ว ไม่สามารถเข้าสู่ระบบได้จนกว่าผู้ดูแลระบบจะเปิดสิทธิ์ให้' 
-          };
-        }
-
-        if (userStatus === 'Locked') {
-          logSystemAction_('Employee', curStge, 'LOGIN_LOCKED', clientIp, 'พยายามเข้าสู่ระบบแต่บัญชีถูกล็อค');
-          return { 
-            success: false, 
-            code: 'LOCKED',
-            message: 'บัญชีของคุณถูกล็อคการใช้งาน (Locked) กรุณาติดต่อผู้ดูแลระบบ' 
-          };
-        }
-
-        const teamName = row[idx.team] ? String(row[idx.team]).trim() : 'DEFAULT';
-        const shiftConfig = getTeamShiftConfig_(ss, teamName);
-
-        const empData = {
-          name: row[idx.name] || curStge,
-          stgeName: curStge,
-          employeeId: idx.employeeId >= 0 ? String(row[idx.employeeId] || '') : '',
-          team: teamName,
-          role: row[idx.role] || 'Employee',
-          workStart: shiftConfig.workStart || formatDateOrTime(row[idx.workStart]) || '08:30:00',
-          workEnd: shiftConfig.workEnd || '17:30:00',
-          lateThreshold: shiftConfig.lateThreshold || '08:45:00',
-          idTikTok: row[idx.idTikTok] || '',
-          shift: row[idx.shift] || 'กะปกติ',
-          userType: 'Employee'
-        };
-
-        CacheService.getScriptCache().remove(loginAttempt.key);
-        logSystemAction_('Employee', curStge, 'LOGIN_SUCCESS', clientIp, 'เข้าสู่ระบบสำเร็จ (Stage Name: ' + curStge + ')');
-        return { success: true, user: createAuthSession_(empData, clientIp) };
+        return finishEmployeeLogin_(ss, row, idx, clientIp, '', function() { CacheService.getScriptCache().remove(loginAttempt.key); });
       }
     }
 
@@ -1397,6 +1367,359 @@ function loginEmployee(stgeName, password, clientIp, team) {
   } catch (error) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + error.toString() };
   }
+}
+
+// Last step of every employee sign-in (password or QR): blocks resigned and locked accounts, then opens the session.
+function finishEmployeeLogin_(ss, row, idx, clientIp, via, onAllowed) {
+  const curStge = String(row[idx.stgeName] || row[idx.name]).trim();
+  const userStatus = idx.status !== -1 ? String(row[idx.status]).trim() : 'Active';
+  const employmentStatus = idx.empStatus !== -1 && row[idx.empStatus] ? String(row[idx.empStatus]).trim() : 'Active';
+  if (employmentStatus === 'Resigned') {
+    logSystemAction_('Employee', curStge, 'LOGIN_BLOCKED_RESIGNED', clientIp, 'พยายามเข้าสู่ระบบแต่พ้นสภาพการทำงาน (Resigned)');
+    return { 
+      success: false, 
+      code: 'RESIGNED',
+      message: 'บัญชีของคุณถูกระงับเนื่องจากพ้นสภาพการทำงานแล้ว ไม่สามารถเข้าสู่ระบบได้จนกว่าผู้ดูแลระบบจะเปิดสิทธิ์ให้' 
+    };
+  }
+
+  if (userStatus === 'Locked') {
+    logSystemAction_('Employee', curStge, 'LOGIN_LOCKED', clientIp, 'พยายามเข้าสู่ระบบแต่บัญชีถูกล็อค');
+    return { 
+      success: false, 
+      code: 'LOCKED',
+      message: 'บัญชีของคุณถูกล็อคการใช้งาน (Locked) กรุณาติดต่อผู้ดูแลระบบ' 
+    };
+  }
+
+  const teamName = row[idx.team] ? String(row[idx.team]).trim() : 'DEFAULT';
+  const shiftConfig = getTeamShiftConfig_(ss, teamName);
+
+  const empData = {
+    name: row[idx.name] || curStge,
+    stgeName: curStge,
+    employeeId: idx.employeeId >= 0 ? String(row[idx.employeeId] || '') : '',
+    team: teamName,
+    role: row[idx.role] || 'Employee',
+    workStart: shiftConfig.workStart || formatDateOrTime(row[idx.workStart]) || '08:30:00',
+    workEnd: shiftConfig.workEnd || '17:30:00',
+    lateThreshold: shiftConfig.lateThreshold || '08:45:00',
+    idTikTok: row[idx.idTikTok] || '',
+    shift: row[idx.shift] || 'กะปกติ',
+    userType: 'Employee'
+  };
+
+  if (onAllowed) onAllowed();
+  logSystemAction_('Employee', curStge, 'LOGIN_SUCCESS', clientIp, 'เข้าสู่ระบบสำเร็จ' + (via ? ' ' + via : '') + ' (Stage Name: ' + curStge + ')');
+  return { success: true, user: createAuthSession_(empData, clientIp) };
+}
+
+/* ---------- QR sign-in + links to the other ACE systems ----------
+   Employee: one personal QR that works until it is replaced or cancelled.
+   Admin: one-time QR, valid 3 minutes, never stored in a sheet.
+   Only a SHA-256 hash of each code is kept, so a QR can be shown only at the moment it is created. */
+const LOGIN_QR_SHEET_ = 'QR_Login';
+const LOGIN_QR_HEADERS_ = ['TokenHash', 'EmployeeID', 'StageName', 'Team', 'Status', 'CreatedBy', 'CreatedAt', 'LastUsedAt', 'EndedAt'];
+const ADMIN_QR_SECONDS_ = 180;
+const LOGIN_QR_BATCH_MAX_ = 100;
+const SYSTEM_LINKS_PROP_ = 'ACE_SYSTEM_LINKS';
+// url: used until a Super Admin saves the links; a link saved as blank stays blank.
+const SYSTEM_LINK_DEFS_ = [
+  { key: 'portal', name: 'ACE Portal', url: 'https:\/\/script.google.com/macros/s/AKfycbykXi_svLi7BmHsHn4p8gUjuMp6qF5ZPfv0kdpTzV_YpHpg9IxuwPrzEAf-B3fNqY1C/exec' },
+  { key: 'live', name: 'ACE Live Tracking', url: 'https:\/\/script.google.com/macros/s/AKfycbyQDAZb0AulFSiP5ooRXBO2bTYDkfiJxF7wUKSQ4AGNeWmcP02vaqFdrH-vHzp4idCMBg/exec' }
+];
+
+function newLoginQrToken_(kind) { return kind + Utilities.getUuid().replace(/-/g, ''); }
+function loginQrHash_(token) {
+  return 'h' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(token), Utilities.Charset.UTF_8)).replace(/=+$/, '');
+}
+function loginQrUrl_(token) { return WEB_APP_URL_ + '?qr=' + token; }
+function loginQrSheet_() { return ensureSheetWithHeaders_(getDatabase(), LOGIN_QR_SHEET_, LOGIN_QR_HEADERS_); }
+function loginQrTime_(value) { return value ? Utilities.formatDate(new Date(value), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') : ''; }
+
+// Same person: Employee ID when both sides have one, otherwise Stage Name + team.
+function sameQrPerson_(a, b) {
+  if (a.employeeId && b.employeeId) return a.employeeId === b.employeeId;
+  return a.stgeName.toLowerCase() === b.stgeName.toLowerCase() && a.team.toLowerCase() === b.team.toLowerCase();
+}
+
+function readActiveLoginQrs_(sheet) {
+  const last = sheet ? sheet.getLastRow() : 0;
+  if (last < 2) return [];
+  const list = [];
+  sheet.getRange(2, 1, last - 1, LOGIN_QR_HEADERS_.length).getValues().forEach(function(r, i) {
+    if (String(r[4]) !== 'Active') return;
+    list.push({ row: i + 2, hash: String(r[0]), employeeId: String(r[1] || '').trim(), stgeName: String(r[2] || '').trim(), team: String(r[3] || '').trim(), createdAt: r[6], lastUsedAt: r[7] });
+  });
+  return list;
+}
+
+function endLoginQrs_(sheet, items, status) {
+  items.forEach(function(q) {
+    sheet.getRange(q.row, 5).setValue(status);
+    sheet.getRange(q.row, 9).setValue(new Date());
+  });
+}
+
+// Called with revokeUserSessions_: a new password, a lock or a resignation also cancels the QR.
+function revokeLoginQrByName_(stgeName) {
+  try {
+    const sheet = getDatabase().getSheetByName(LOGIN_QR_SHEET_);
+    if (!sheet) return;
+    const name = String(stgeName || '').trim().toLowerCase();
+    endLoginQrs_(sheet, readActiveLoginQrs_(sheet).filter(function(q) { return q.stgeName.toLowerCase() === name; }), 'Revoked');
+  } catch (e) { console.error('revokeLoginQrByName_: ' + e); }
+}
+
+// Runs fn while holding the script lock, so two requests cannot both use or replace the same code.
+function withLoginQrLock_(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { success: false, message: 'ระบบกำลังทำงานอยู่ กรุณาลองใหม่อีกครั้ง' };
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+// Replaces any QR these people have and returns the new links, the only time they can be seen.
+function issueLoginQrs_(people, createdBy) {
+  return withLoginQrLock_(function() {
+    const sheet = loginQrSheet_();
+    endLoginQrs_(sheet, readActiveLoginQrs_(sheet).filter(function(q) { return people.some(function(p) { return sameQrPerson_(p, q); }); }), 'Replaced');
+    const now = new Date();
+    const cards = people.map(function(p) { return { token: newLoginQrToken_('p'), person: p }; });
+    const range = sheet.getRange(sheet.getLastRow() + 1, 1, cards.length, LOGIN_QR_HEADERS_.length);
+    range.setNumberFormat('@');
+    range.setValues(cards.map(function(c) {
+      return [loginQrHash_(c.token), c.person.employeeId, safeImportCellText_(c.person.stgeName), safeImportCellText_(c.person.team), 'Active', safeImportCellText_(createdBy), now.toISOString(), '', ''];
+    }));
+    return { success: true, cards: cards.map(function(c) { return { stgeName: c.person.stgeName, team: c.person.team, employeeId: c.person.employeeId, url: loginQrUrl_(c.token) }; }) };
+  });
+}
+
+function readSystemLinks_() {
+  let saved = {};
+  try { saved = JSON.parse(PropertiesService.getScriptProperties().getProperty(SYSTEM_LINKS_PROP_) || '{}') || {}; } catch (e) {}
+  return SYSTEM_LINK_DEFS_.map(function(d) { return { key: d.key, name: d.name, url: cleanSystemUrl_(d.key in saved ? saved[d.key] : d.url) }; });
+}
+
+// Only plain https links; anything else becomes ''.
+function cleanSystemUrl_(value) {
+  const url = String(value == null ? '' : value).trim();
+  return url.length <= 500 && /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(:\d+)?([\/?#][^\s"'<>\\`]*)?$/i.test(url) ? url : '';
+}
+
+function saveSystemLinks(clientUser, links, clientIp) {
+  const admin = isAuthorizedUser_(clientUser, 'Super Admin');
+  if (!admin) return { success: false, message: 'เฉพาะ Super Admin เท่านั้น' };
+  const saved = {};
+  for (let i = 0; i < SYSTEM_LINK_DEFS_.length; i++) {
+    const def = SYSTEM_LINK_DEFS_[i];
+    const raw = String((links && links[def.key]) || '').trim();
+    saved[def.key] = cleanSystemUrl_(raw);
+    if (raw && !saved[def.key]) return { success: false, message: 'ลิงก์ ' + def.name + ' ไม่ถูกต้อง ต้องขึ้นต้นด้วย https:\/\/' };
+  }
+  try {
+    PropertiesService.getScriptProperties().setProperty(SYSTEM_LINKS_PROP_, JSON.stringify(saved));
+    logSystemAction_('Super Admin', admin.username, 'SAVE_SYSTEM_LINKS', clientIp, 'ตั้งลิงก์ระบบ: ' + JSON.stringify(saved));
+    return { success: true, message: 'บันทึกลิงก์แล้ว', links: readSystemLinks_() };
+  } catch (e) { return { success: false, message: 'บันทึกไม่สำเร็จ: ' + e.toString() }; }
+}
+
+/* ---------- One sign-in for ACE Portal and ACE Live Tracking ----------
+   Opening another system attaches a ticket signed with the Script Property ACE_SSO_SECRET, which must hold
+   the same value in all three Apps Script projects. A ticket names one person and one system, lasts 2 minutes,
+   and the receiving system accepts it once. It never carries a password or a session. See docs/SSO.md. */
+const SSO_SECRET_PROP_ = 'ACE_SSO_SECRET';
+const SSO_TICKET_SECONDS_ = 120;
+
+function ssoSecret_() {
+  const value = String(PropertiesService.getScriptProperties().getProperty(SSO_SECRET_PROP_) || '').trim();
+  return value.length >= 32 ? value : '';
+}
+function ssoBase64_(value) { return Utilities.base64EncodeWebSafe(value, Utilities.Charset.UTF_8).replace(/=+$/, ''); }
+function signSsoTicket_(payload, secret) {
+  const body = ssoBase64_(JSON.stringify(payload));
+  return body + '.' + Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(body, secret, Utilities.Charset.UTF_8)).replace(/=+$/, '');
+}
+
+// Who the ticket is for, read from the sheets now rather than from the session; null when the account may not sign in.
+function ssoIdentity_(session) {
+  if (session.userType === 'Admin') {
+    const row = getDatabase().getSheetByName('Admin_Users').getDataRange().getValues().slice(1).filter(function(r) { return String(r[0]).trim() === session.username; })[0];
+    return row && String(row[3] || '').trim() ? { sub: 'A:' + session.username, name: String(row[2] || row[0]).trim(), employeeId: '', stageName: '' } : null;
+  }
+  const me = qrPersonForSession_(session);
+  if (!me || !me.employeeId) return null;
+  const rows = getDatabase().getSheetByName('vj mc all').getDataRange().getValues();
+  const headers = rows[0].map(function(h) { return String(h).trim().toUpperCase(); });
+  const idCol = headers.indexOf('EMPLOYEE ID'), statusCol = headers.indexOf('STATUS');
+  const mine = rows.slice(1).filter(function(r) { return String(r[idCol] || '').trim() === me.employeeId; });
+  if (mine.length !== 1 || (statusCol >= 0 && String(mine[0][statusCol]).trim() === 'Locked')) return null;
+  return { sub: 'E:' + me.employeeId, name: me.stgeName, employeeId: me.employeeId, stageName: me.stgeName };
+}
+
+// Returns the address to open. sso is false when only the plain link is available.
+function openLinkedSystem(clientUser, target, clientIp) {
+  const session = getAuthenticatedSession_(clientUser);
+  if (!session) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
+  try {
+    const link = readSystemLinks_().filter(function(l) { return l.key === target && l.url; })[0];
+    if (!link) return { success: false, message: 'ยังไม่ได้ตั้งลิงก์ของระบบนี้' };
+    const secret = ssoSecret_();
+    // A ticket is only ever sent to an Apps Script web app, never to another site.
+    if (!secret || !/^https:\/\/script\.google\.com\/(a\/)?macros\/[^?#]+\/exec([?#]|$)/.test(link.url)) return { success: true, sso: false, url: link.url };
+    const who = ssoIdentity_(session);
+    if (!who) return { success: true, sso: false, url: link.url };
+    const ticket = signSsoTicket_({ v: 1, iss: 'work', aud: target, sub: who.sub, name: who.name, employeeId: who.employeeId, stageName: who.stageName, exp: Date.now() + SSO_TICKET_SECONDS_ * 1000, jti: Utilities.getUuid().replace(/-/g, '') }, secret);
+    logSystemAction_(session.userType, who.name, 'SSO_OPEN', clientIp, 'เปิด ' + link.name + ' ด้วยบัญชี ACE WORK');
+    const base = link.url.split('#')[0];
+    return { success: true, sso: true, url: base + (base.indexOf('?') < 0 ? '?' : '&') + 'sso=' + ticket };
+  } catch (e) { return { success: false, message: 'เปิดระบบไม่สำเร็จ: ' + e.toString() }; }
+}
+
+// Super Admin: makes a new shared code and returns it once, to paste into the other two projects.
+function createSsoSecret(clientUser, clientIp) {
+  const admin = isAuthorizedUser_(clientUser, 'Super Admin');
+  if (!admin) return { success: false, message: 'เฉพาะ Super Admin เท่านั้น' };
+  try {
+    const secret = [1, 2, 3].map(function() { return Utilities.getUuid().replace(/-/g, ''); }).join('');
+    PropertiesService.getScriptProperties().setProperty(SSO_SECRET_PROP_, secret);
+    logSystemAction_('Super Admin', admin.username, 'SSO_SECRET_CREATED', clientIp, 'สร้างรหัสเชื่อมระบบใหม่');
+    return { success: true, property: SSO_SECRET_PROP_, secret: secret };
+  } catch (e) { return { success: false, message: 'สร้างรหัสไม่สำเร็จ: ' + e.toString() }; }
+}
+
+// The signed-in employee as { employeeId, stgeName, team } from the roster.
+function qrPersonForSession_(session) {
+  const p = findRosterPersonForSession_(getDatabase(), session);
+  return p ? { employeeId: p.employeeId, stgeName: p.stgeName, team: p.team } : null;
+}
+
+function getQrAccess(clientUser) {
+  const session = getAuthenticatedSession_(clientUser);
+  if (!session) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
+  try {
+    const res = { success: true, appUrl: WEB_APP_URL_, links: readSystemLinks_(), kind: session.userType, canManage: session.userType === 'Admin' && session.role === 'Super Admin', mine: null };
+    const active = readActiveLoginQrs_(getDatabase().getSheetByName(LOGIN_QR_SHEET_));
+    if (session.userType === 'Employee') {
+      const me = qrPersonForSession_(session);
+      const q = me && active.filter(function(x) { return sameQrPerson_(me, x); })[0];
+      if (q) res.mine = { createdAt: loginQrTime_(q.createdAt), lastUsedAt: loginQrTime_(q.lastUsedAt) };
+    }
+    if (res.canManage) {
+      res.ssoReady = !!ssoSecret_();
+      res.people = readActiveRoster_(getDatabase()).filter(function(p) { return !p.resigned && p.stgeName; }).map(function(p) {
+        const q = active.filter(function(x) { return sameQrPerson_(p, x); })[0];
+        return { employeeId: p.employeeId, stgeName: p.stgeName, team: p.team, role: p.role, hasQr: !!q, lastUsedAt: q ? loginQrTime_(q.lastUsedAt) : '' };
+      });
+    }
+    return res;
+  } catch (e) { return { success: false, message: 'โหลดข้อมูล QR ไม่สำเร็จ: ' + e.toString() }; }
+}
+
+function createMyLoginQr(clientUser, clientIp) {
+  const session = getAuthenticatedSession_(clientUser);
+  if (!session) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
+  try {
+    if (session.userType === 'Admin') {
+      const token = newLoginQrToken_('a');
+      CacheService.getScriptCache().put('LOGIN_QR_ADMIN_' + loginQrHash_(token), JSON.stringify({ username: session.username, issuedAt: Date.now() }), ADMIN_QR_SECONDS_);
+      logSystemAction_('Admin', session.username, 'LOGIN_QR_CREATED', clientIp, 'สร้าง QR เข้าระบบแบบครั้งเดียว');
+      return { success: true, once: true, seconds: ADMIN_QR_SECONDS_, cards: [{ stgeName: session.name, team: session.role, employeeId: '', url: loginQrUrl_(token) }] };
+    }
+    const me = qrPersonForSession_(session);
+    if (!me) return { success: false, message: 'ไม่พบข้อมูลของคุณในทะเบียนพนักงาน กรุณาติดต่อผู้ดูแลระบบ' };
+    const res = issueLoginQrs_([me], me.stgeName);
+    if (res.success) logSystemAction_('Employee', me.stgeName, 'LOGIN_QR_CREATED', clientIp, 'สร้าง QR เข้าระบบของตนเอง');
+    return res;
+  } catch (e) { return { success: false, message: 'สร้าง QR ไม่สำเร็จ: ' + e.toString() }; }
+}
+
+function cancelMyLoginQr(clientUser, clientIp) {
+  const session = isAuthorizedUser_(clientUser, 'Employee');
+  if (!session) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
+  try {
+    const me = qrPersonForSession_(session);
+    if (!me) return { success: false, message: 'ไม่พบข้อมูลของคุณในทะเบียนพนักงาน' };
+    return withLoginQrLock_(function() {
+      const sheet = loginQrSheet_();
+      endLoginQrs_(sheet, readActiveLoginQrs_(sheet).filter(function(q) { return sameQrPerson_(me, q); }), 'Revoked');
+      logSystemAction_('Employee', me.stgeName, 'LOGIN_QR_REVOKED', clientIp, 'ยกเลิก QR ของตนเอง');
+      return { success: true, message: 'ยกเลิก QR แล้ว' };
+    });
+  } catch (e) { return { success: false, message: 'ยกเลิกไม่สำเร็จ: ' + e.toString() }; }
+}
+
+// Super Admin: action 'ISSUE' (new QR cards) or 'REVOKE' for the chosen employees.
+function manageLoginQrs(clientUser, action, targets, clientIp) {
+  const admin = isAuthorizedUser_(clientUser, 'Super Admin');
+  if (!admin) return { success: false, message: 'เฉพาะ Super Admin เท่านั้น' };
+  try {
+    const wanted = (Array.isArray(targets) ? targets : []).map(function(t) { return { employeeId: String((t && t.employeeId) || '').trim(), stgeName: String((t && t.stgeName) || '').trim(), team: String((t && t.team) || '').trim() }; });
+    if (!wanted.length) return { success: false, message: 'กรุณาเลือกพนักงานอย่างน้อย 1 คน' };
+    if (wanted.length > LOGIN_QR_BATCH_MAX_) return { success: false, message: 'ทำได้ครั้งละไม่เกิน ' + LOGIN_QR_BATCH_MAX_ + ' คน' };
+    const people = readActiveRoster_(getDatabase()).filter(function(p) { return !p.resigned && p.stgeName && wanted.some(function(w) { return sameQrPerson_(p, w); }); })
+      .map(function(p) { return { employeeId: p.employeeId, stgeName: p.stgeName, team: p.team }; });
+    if (!people.length) return { success: false, message: 'ไม่พบพนักงานที่เลือก กรุณาโหลดหน้าใหม่' };
+    const names = people.map(function(p) { return p.stgeName + ' / ' + p.team; }).join(', ');
+    if (action === 'REVOKE') {
+      return withLoginQrLock_(function() {
+        const sheet = loginQrSheet_();
+        const items = readActiveLoginQrs_(sheet).filter(function(q) { return people.some(function(p) { return sameQrPerson_(p, q); }); });
+        endLoginQrs_(sheet, items, 'Revoked');
+        logSystemAction_('Super Admin', admin.username, 'LOGIN_QR_REVOKED', clientIp, 'ยกเลิก QR: ' + names);
+        return { success: true, message: 'ยกเลิก QR ' + items.length + ' คนแล้ว' };
+      });
+    }
+    if (action !== 'ISSUE') return { success: false, message: 'คำสั่งไม่ถูกต้อง' };
+    const res = issueLoginQrs_(people, admin.username);
+    if (res.success) logSystemAction_('Super Admin', admin.username, 'LOGIN_QR_CREATED', clientIp, 'ออกบัตร QR: ' + names);
+    return res;
+  } catch (e) { return { success: false, message: 'ทำรายการไม่สำเร็จ: ' + e.toString() }; }
+}
+
+// Public: sign in with the code from a scanned QR.
+function loginWithQr(token, clientIp) {
+  const invalid = { success: false, message: 'QR นี้ใช้ไม่ได้แล้ว อาจถูกยกเลิก หมดอายุ หรือสร้างใหม่ไปแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่าน' };
+  try {
+    const code = String(token || '');
+    if (!/^[pa][a-f0-9]{32}$/i.test(code)) return invalid;
+    return code.charAt(0) === 'a' ? loginAdminQr_(code, clientIp, invalid) : loginEmployeeQr_(code, clientIp, invalid);
+  } catch (e) { return { success: false, message: 'เกิดข้อผิดพลาด: ' + e.toString() }; }
+}
+
+function loginEmployeeQr_(code, clientIp, invalid) {
+  const ss = getDatabase();
+  const qrSheet = ss.getSheetByName(LOGIN_QR_SHEET_);
+  const hash = loginQrHash_(code);
+  const qr = readActiveLoginQrs_(qrSheet).filter(function(q) { return q.hash === hash; })[0];
+  if (!qr) return invalid;
+  const data = ss.getSheetByName('vj mc all').getDataRange().getValues();
+  const headers = data[0].map(function(h) { return String(h).trim().toUpperCase(); });
+  const idx = { name: headers.indexOf('NAME'), stgeName: headers.indexOf('STGE NAME'), team: headers.indexOf('TEAM'), role: headers.indexOf('ROLE'), workStart: headers.indexOf('WORK START'), idTikTok: headers.indexOf('IDTIKTOK'), shift: headers.indexOf('SHIFT'), status: headers.indexOf('STATUS'), empStatus: headers.indexOf('EMPLOYMENT_STATUS'), employeeId: headers.indexOf('EMPLOYEE ID') };
+  const matches = data.slice(1).filter(function(row) {
+    return sameQrPerson_(qr, { employeeId: idx.employeeId >= 0 ? String(row[idx.employeeId] || '').trim() : '', stgeName: String(row[idx.stgeName] || row[idx.name] || '').trim(), team: idx.team >= 0 ? String(row[idx.team] || '').trim() || 'DEFAULT' : 'DEFAULT' });
+  });
+  if (matches.length !== 1) return invalid;
+  return finishEmployeeLogin_(ss, matches[0], idx, clientIp, 'ด้วย QR', function() { qrSheet.getRange(qr.row, 8).setValue(new Date().toISOString()); });
+}
+
+function loginAdminQr_(code, clientIp, invalid) {
+  const taken = withLoginQrLock_(function() {
+    const cache = CacheService.getScriptCache();
+    const key = 'LOGIN_QR_ADMIN_' + loginQrHash_(code);
+    const stored = cache.get(key);
+    if (stored) cache.remove(key);
+    return { success: true, stored: stored };
+  });
+  if (!taken.success) return taken;
+  if (!taken.stored) return invalid;
+  const issued = JSON.parse(taken.stored);
+  const revokedAt = Number(CacheService.getScriptCache().get(authRevocationKey_('Admin', issued.username)) || 0);
+  if (Date.now() - issued.issuedAt > ADMIN_QR_SECONDS_ * 1000 || (revokedAt && issued.issuedAt <= revokedAt)) return invalid;
+  const row = getDatabase().getSheetByName('Admin_Users').getDataRange().getValues().slice(1).filter(function(r) { return String(r[0]).trim() === issued.username; })[0];
+  if (!row) return invalid;
+  const adminData = { username: String(row[0]).trim(), name: String(row[2]).trim(), role: String(row[3]).trim(), idTikTok: row[5] ? String(row[5]).trim() : '', userType: 'Admin' };
+  logSystemAction_('Admin', adminData.username, 'LOGIN_SUCCESS', clientIp, 'เข้าสู่ระบบแอดมินด้วย QR (' + adminData.role + ')');
+  return { success: true, user: createAuthSession_(adminData, clientIp) };
 }
 
 /**
