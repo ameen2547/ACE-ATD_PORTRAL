@@ -1161,6 +1161,17 @@
       body #view-login .login-head h4 { font-size: 1.25rem; }
     }
     @media (prefers-reduced-motion: reduce) { body #sidebar { transition: none; } }
+
+    /* Developer mode */
+    #viewAsBar { position: sticky; top: 0; z-index: 1031; display: flex; align-items: center; gap: .7rem; height: 48px; padding: 0 clamp(1rem, 2vw, 1.75rem); background: #e8a23a; color: #121117; font-size: .92rem; }
+    #viewAsBar .view-as-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    body #viewAsBar .btn { flex: none; min-height: 34px; padding-block: .2rem; }
+    body.viewing-as .top-navbar { top: 48px; }
+    body.viewing-as .nav-link[data-tab="account-sessions"] { display: none !important; }
+    .dev-people { border: 1px solid var(--lx-line); border-radius: 12px; overflow: hidden; }
+    .dev-person { display: flex; align-items: center; gap: .75rem; padding: .6rem .85rem; }
+    .dev-person + .dev-person { border-top: 1px solid var(--lx-line); }
+    #devModeSwitch { width: 3em; height: 1.5em; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -1266,6 +1277,9 @@
           <i class="fa-solid fa-heart-pulse"></i> <span>สถานะระบบ &amp; อัปเดต</span> <span class="badge bg-danger ms-1 d-none" id="navStatusBadge">!</span>
         </a>
       </div>
+      <a class="nav-link d-none" data-tab="dev-view" id="navDevMode">
+        <i class="fa-solid fa-user-secret"></i> <span>โหมดนักพัฒนา</span>
+      </a>
       <a class="nav-link" data-tab="qr-access">
         <i class="fa-solid fa-qrcode"></i> <span>QR &amp; ระบบ ACE</span>
       </a>
@@ -1305,6 +1319,11 @@
 
   <!-- MAIN CONTENT -->
   <main id="main-content">
+    <div id="viewAsBar" class="d-none" role="status">
+      <i class="fa-solid fa-eye" aria-hidden="true"></i>
+      <span class="view-as-text">กำลังดูหน้าของ <strong id="viewAsName"></strong> · ดูอย่างเดียว</span>
+      <button type="button" class="btn btn-sm btn-light fw-bold" id="btnStopViewAs">ออก</button>
+    </div>
     <header class="top-navbar">
       <div class="d-flex align-items-center gap-2 gap-md-3">
         <button id="btnToggleSidebar" class="btn btn-light d-none">
@@ -2174,6 +2193,27 @@
       </section>
 
       <!-- ACCOUNT: SESSIONS & DEVICES -->
+      <!-- DEVELOPER MODE: view an employee's pages, read-only -->
+      <section id="view-dev-mode" class="d-none">
+        <div class="card card-custom p-3 p-md-4 mb-4">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div>
+              <h5 class="fw-bold mb-1">โหมดนักพัฒนา: <span id="devModeState">กำลังโหลด...</span></h5>
+              <p class="small text-muted mb-0">เมื่อเปิด แอดมินทุกคนดูหน้าของพนักงานได้แบบที่คนนั้นเห็น ดูได้อย่างเดียว ไม่แสดงสลิปเงินเดือน และทุกครั้งที่เปิดดูจะบันทึกในประวัติการใช้งาน</p>
+            </div>
+            <div class="form-check form-switch flex-shrink-0 d-none" id="devModeSwitchBox"><input class="form-check-input" type="checkbox" role="switch" id="devModeSwitch" aria-label="เปิดโหมดนักพัฒนา"></div>
+          </div>
+        </div>
+        <div class="card card-custom p-3 p-md-4 d-none" id="devModePeopleCard">
+          <h5 class="fw-bold mb-3">เลือกพนักงานที่จะเปิดดู</h5>
+          <div class="row g-2 mb-3">
+            <div class="col-12 col-md-7"><input type="search" class="form-control" id="devModeSearch" placeholder="ค้นหา Stage Name หรือรหัสพนักงาน" aria-label="ค้นหาพนักงาน"></div>
+            <div class="col-12 col-md-5"><select class="form-select" id="devModeTeam" aria-label="ทีม"></select></div>
+          </div>
+          <div class="dev-people" id="devModePeople"></div>
+        </div>
+      </section>
+
       <section id="view-account-sessions" class="d-none">
         <div class="card card-custom p-3 p-md-4">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -3179,7 +3219,9 @@
           getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1, getMonthlyWorkGrid: 1, getMyWorkGrid: 1,
           getTimeCorrections: 1, getMyTimeCorrections: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
         };
-        const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1 };
+        const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1, getDevMode: 1 };
+        /* Called without an account, so they also work while an admin views an employee's pages. */
+        const PUBLIC_METHODS = { getServerClockTime: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getEmployeeLoginNameOptions: 1 };
         const store = {};
         const inflight = {};
         const methodNames = [];
@@ -3200,6 +3242,12 @@
         function invoke(name, args, state) {
           const cacheable = isCachedRead(name, args);
           if (!cacheable && !NO_CACHE_EFFECT[name]) clearAll();
+          const view = viewAs && !PUBLIC_METHODS[name] ? viewAs : null;
+          if (view && view.reads.indexOf(name) < 0) {
+            const message = 'กำลังดูหน้าของพนักงานแบบดูอย่างเดียว ส่งหรือแก้ข้อมูลไม่ได้';
+            window.setTimeout(function() { deliver(state, { success: false, ok: false, message: message, error: { code: 'VIEW_ONLY', message: message } }); }, 0);
+            return;
+          }
           const fail = function(err) { if (state.fail) state.fail(err, state.user); else defaultFailure(err); };
           let key = '';
           if (cacheable) {
@@ -3214,6 +3262,9 @@
           if (key) inflight[key] = [{ state: state, fail: fail }];
           const waiting = function() { const list = key ? inflight[key] : [{ state: state, fail: fail }]; if (key) delete inflight[key]; return list || []; };
           let runner = realRun.withSuccessHandler(function(res) {
+            /* An answer for a view that is already closed must not land on the next person's page. */
+            if (view && viewAs !== view) { waiting(); return; }
+            if (view && res && res.viewAsEnded) { waiting(); stopViewAs_(res.message); return; }
             let text = null;
             if (key) { try { text = JSON.stringify(res); if (text !== undefined) store[key] = { at: Date.now(), text: text }; } catch (e) {} }
             waiting().forEach(function(item, index) {
@@ -3222,7 +3273,8 @@
           }).withFailureHandler(function(err) {
             waiting().forEach(function(item) { item.fail(err); });
           });
-          runner[name].apply(runner, args);
+          if (view) runner.viewAsCall(view.admin, view.id, name, args);
+          else runner[name].apply(runner, args);
         }
         function makeRunner(state) {
           const runner = {
@@ -3248,6 +3300,7 @@
     })();
 
     let currentUser = null;
+    let viewAs = null; /* { admin, id, reads } while an admin views an employee's pages; currentUser is then that employee. */
     let clientIp = '127.0.0.1';
     let parsedExcelData = [];
     let employeeNameCandidates = [];
@@ -4652,6 +4705,7 @@
     }
 
     function executeAutoLogout() {
+      clearViewAs_();
       currentUser = null;
       showView('view-login');
       $('#sidebar').addClass('d-none');
@@ -4726,7 +4780,8 @@
     }
 
     function setupUserProfileUI() {
-      registerThisDevice();
+      if (!viewAs) registerThisDevice();
+      refreshDevModeNav_();
       $('#sidebar').removeClass('d-none');
       $('#btnToggleSidebar').removeClass('d-none');
       $('body').addClass('mobile-nav-visible');
@@ -4739,7 +4794,7 @@
         $('#navEmployee').removeClass('d-none');
         $('#navAdmin, #navSuperAdmin').addClass('d-none');
         $('#mobileNavEmployee').removeClass('d-none');
-        $('#mobileNavAdmin').addClass('d-none');
+        $('#mobileNavAdmin, #mobileSearchNav').addClass('d-none');
         
         const avatarUrl = getTikTokAvatarUrl(currentUser.idTikTok, currentUser.stgeName);
         $('#userAvatar, #empProfileAvatar').attr('src', avatarUrl);
@@ -6995,6 +7050,9 @@ function handleAddMemberToTeam(e) {
       } else if (tabName === 'qr-access') {
         showView('view-qr-access');
         loadQrAccess_();
+      } else if (tabName === 'dev-view') {
+        showView('view-dev-mode');
+        loadDevMode_();
       } else if (tabName === 'account-sessions') {
         showView('view-account-sessions');
         loadAccountSessions();
@@ -7008,7 +7066,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access').addClass('d-none');
+      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-dev-mode').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -7063,6 +7121,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function confirmLogout() {
+      if (viewAs) { stopViewAs_(); return; }
       showModalConfirm('ออกจากระบบ?', 'คุณต้องการออกจากระบบ ACE WORK ATTENDANCE ใช่หรือไม่', function() {
         if (currentUser) google.script.run.logoutUser(currentUser);
         currentUser = null;
@@ -9495,7 +9554,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.19.0';
+    const CLIENT_APP_VERSION = '1.20.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -9537,7 +9596,7 @@ function handleSavePositions() {
     function applyAppUpdate_(auto) {
       try {
         if (pendingAppVersion) localStorage.setItem(UPDATE_TRIED_KEY, JSON.stringify({ version: pendingAppVersion, at: Date.now() }));
-        if (currentUser && currentUser.sessionToken) localStorage.setItem(UPDATE_RESUME_KEY, JSON.stringify({ user: currentUser, tab: window.aceCurrentTab || '', at: Date.now(), from: CLIENT_APP_VERSION }));
+        if (currentUser && currentUser.sessionToken) localStorage.setItem(UPDATE_RESUME_KEY, JSON.stringify({ user: viewAs ? viewAs.admin : currentUser, tab: viewAs ? 'dev-view' : window.aceCurrentTab || '', at: Date.now(), from: CLIENT_APP_VERSION }));
         else localStorage.setItem(UPDATE_RESUME_KEY, JSON.stringify({ at: Date.now(), from: CLIENT_APP_VERSION }));
       } catch (e) {}
       if (!auto) showModalLoading('กำลังอัปเดตเป็นเวอร์ชันใหม่...');
@@ -10198,6 +10257,99 @@ function handleSavePositions() {
       });
     }
 
+    /* ===== Developer mode: an admin views an employee's pages, read-only (rules are enforced in Code.gs) ===== */
+    let devModePeople = [];
+
+    /* Super Admins always have the menu, because they turn the mode on; other admins only while it is on. */
+    function refreshDevModeNav_() {
+      const admin = !viewAs && currentUser.userType === 'Admin' ? currentUser : null;
+      $('#navDevMode').toggleClass('d-none', !(admin && admin.role === 'Super Admin'));
+      if (!admin || admin.role === 'Super Admin') return;
+      google.script.run.withSuccessHandler(function(res) {
+        if (currentUser === admin) $('#navDevMode').toggleClass('d-none', !(res && res.success && res.on));
+      }).withFailureHandler(function() {}).getDevMode(admin);
+    }
+
+    function loadDevMode_() {
+      callServer('getDevMode', [currentUser], function(res) {
+        if (!res || !res.success) { $('#devModeState').text('โหลดไม่สำเร็จ'); showModalAlert('โหลดไม่สำเร็จ', (res && res.message) || '', 'error'); return; }
+        $('#devModeState').text(res.on ? 'เปิดอยู่' : 'ปิดอยู่');
+        $('#devModeSwitchBox').toggleClass('d-none', !res.canManage);
+        $('#devModeSwitch').prop('checked', res.on);
+        $('#devModePeopleCard').toggleClass('d-none', !res.on);
+        devModePeople = res.people;
+        const current = $('#devModeTeam').val();
+        const teams = devModePeople.map(function(p) { return p.team; }).filter(function(t, i, a) { return a.indexOf(t) === i; }).sort();
+        $('#devModeTeam').empty().append(new Option('ทุกทีม', ''));
+        teams.forEach(function(t) { $('#devModeTeam').append(new Option(t, t)); });
+        if (teams.indexOf(current) >= 0) $('#devModeTeam').val(current);
+        renderDevModePeople_();
+      });
+    }
+
+    function renderDevModePeople_() {
+      const team = $('#devModeTeam').val(), q = String($('#devModeSearch').val() || '').trim().toLowerCase();
+      const rows = devModePeople.map(function(p, i) {
+        if ((team && p.team !== team) || (q && (p.stgeName + ' ' + p.employeeId).toLowerCase().indexOf(q) < 0)) return '';
+        return '\x3Cdiv class="dev-person">\x3Cspan class="flex-grow-1">\x3Cstrong>' + escapeHtml(p.stgeName) + '\x3C/strong> \x3Csmall class="text-muted">' + escapeHtml([p.role, p.team, p.employeeId].filter(Boolean).join(' · ')) + '\x3C/small>\x3C/span>' +
+          '\x3Cbutton type="button" class="btn btn-sm btn-outline-primary" data-view-person="' + i + '" aria-label="เปิดดูหน้าของ ' + escapeHtml(p.stgeName) + '">เปิดดู\x3C/button>\x3C/div>';
+      }).join('');
+      $('#devModePeople').html(rows || '\x3Cdiv class="text-center text-muted small py-4">ไม่พบพนักงาน\x3C/div>');
+    }
+
+    function startViewAs_(person) {
+      const admin = currentUser;
+      callServer('startViewAs', [admin, person, clientIp], function(res) {
+        if (!res || !res.success) { showModalAlert('เปิดดูไม่ได้', (res && res.message) || '', 'error'); loadDevMode_(); return; }
+        if (currentUser !== admin) return;
+        viewAs = { admin: admin, id: res.viewId, reads: res.reads };
+        /* No real session: the pages only check that a token is there, and the server uses the admin's own. */
+        currentUser = Object.assign({}, res.user, { sessionToken: 'view-only', sessionId: res.viewId });
+        window.aceServerCache.clear();
+        $('#viewAsName').text(currentUser.stgeName + ' (' + currentUser.team + ')');
+        $('#viewAsBar').removeClass('d-none');
+        $('body').addClass('viewing-as');
+        setupUserProfileUI();
+        switchTab('emp-dashboard');
+        loadEmployeeDashboardData();
+      }, 'กำลังเปิดหน้าของ ' + person.stgeName + '...');
+    }
+
+    function clearViewAs_() {
+      if (!viewAs) return;
+      viewAs = null;
+      hideModalLoading();
+      $('#viewAsBar').addClass('d-none');
+      $('body').removeClass('viewing-as');
+      if (window.aceServerCache) window.aceServerCache.clear();
+    }
+
+    /* Back to the admin's own pages. */
+    function stopViewAs_(message) {
+      if (!viewAs) return;
+      const admin = viewAs.admin;
+      clearViewAs_();
+      $('.modal.show').each(function() { bootstrap.Modal.getOrCreateInstance(this).hide(); });
+      currentUser = admin;
+      setupUserProfileUI();
+      switchTab('dev-view');
+      window.scrollTo(0, 0);
+      if (message) showModalAlert('ออกจากหน้าของพนักงานแล้ว', message, 'warning');
+    }
+
+    $(document).ready(function() {
+      $('#btnStopViewAs').on('click', function() { stopViewAs_(); });
+      $('#devModeSearch').on('input', renderDevModePeople_);
+      $('#devModeTeam').on('change', renderDevModePeople_);
+      $('#devModePeople').on('click', '[data-view-person]', function() { startViewAs_(devModePeople[Number(this.getAttribute('data-view-person'))]); });
+      $('#devModeSwitch').on('change', function() {
+        callServer('setDevMode', [currentUser, this.checked, clientIp], function(res) {
+          if (!res || !res.success) showModalAlert('บันทึกไม่ได้', (res && res.message) || '', 'error');
+          loadDevMode_();
+        }, 'กำลังบันทึก...');
+      });
+    });
+
     /* Opened from a scanned QR (…/exec?qr=code): sign in, and take the code out of the address bar. */
     function signInFromQr_() {
       if (!window.google || !google.script || !google.script.url) return;
@@ -10378,7 +10530,8 @@ function handleSavePositions() {
       }
       function xml(t) { return String(t).replace(/[&\x3C>"']/g, function(c) { return { '&': '&amp;', '\x3C': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]; }); }
       function render() {
-        var u = (typeof currentUser !== 'undefined' && currentUser && currentUser.sessionToken) ? currentUser : null;
+        /* While an admin views an employee's pages the watermark still names the admin. */
+        var u = (typeof currentUser !== 'undefined' && currentUser && currentUser.sessionToken) ? (viewAs ? viewAs.admin : currentUser) : null;
         if (!u) { node.style.display = 'none'; lastKey = ''; return; }
         var who = String(u.name || u.stgeName || u.username || '').slice(0, 40);
         var id = String(u.employeeId || u.username || '').slice(0, 30);

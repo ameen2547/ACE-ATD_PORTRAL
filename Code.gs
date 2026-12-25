@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.19.0';
+const APP_VERSION = '1.20.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.20.0', date: '2026-12-25', title: 'โหมดนักพัฒนา: แอดมินเปิดดูหน้าของพนักงาน',
+    notes: ['Super Admin เปิดโหมดนักพัฒนาได้ที่เมนู "โหมดนักพัฒนา" เมื่อเปิดแล้ว แอดมินเลือกพนักงานและดูหน้าระบบแบบที่คนนั้นเห็นได้',
+      'ดูได้อย่างเดียว ระบบไม่ให้ส่งหรือแก้ข้อมูลแทนพนักงาน และไม่แสดงสลิปเงินเดือน',
+      'ทุกครั้งที่เปิดดูมีบันทึกในประวัติการใช้งานว่าใครดูหน้าของใคร'] },
   { version: '1.19.0', date: '2026-12-25', title: 'คำนวณวันทำงานจากชีตรายเดือน',
     notes: ['หน้า "คำนวณวันทำงาน" นับวันจากชีตรายเดือน และแสดงวันจากสแกนนิ้วไว้เทียบ',
       'คนที่ไม่มีข้อมูลในชีต หรือเดือนที่ยังไม่มีแผ่นงาน ใช้สแกนนิ้วแทน และมีป้ายบอก',
@@ -330,6 +334,7 @@ function signOutAccountSession(clientUser, sessionId, clientIp) {
 }
 
 function getAuthenticatedSession_(clientUser) {
+  if (VIEW_AS_SESSION_) return VIEW_AS_SESSION_;
   try {
     const token = clientUser && String(clientUser.sessionToken || '');
     if (!/^[a-f0-9-]{72}$/i.test(token)) return null;
@@ -1385,6 +1390,27 @@ function loginEmployee(stgeName, password, clientIp, team) {
   }
 }
 
+// What the employee pages know about the signed-in person, from one row of 'vj mc all'.
+function employeeUserData_(ss, row, idx) {
+  const curStge = String(row[idx.stgeName] || row[idx.name]).trim();
+  const teamName = row[idx.team] ? String(row[idx.team]).trim() : 'DEFAULT';
+  const shiftConfig = getTeamShiftConfig_(ss, teamName);
+
+  return {
+    name: row[idx.name] || curStge,
+    stgeName: curStge,
+    employeeId: idx.employeeId >= 0 ? String(row[idx.employeeId] || '') : '',
+    team: teamName,
+    role: row[idx.role] || 'Employee',
+    workStart: shiftConfig.workStart || formatDateOrTime(row[idx.workStart]) || '08:30:00',
+    workEnd: shiftConfig.workEnd || '17:30:00',
+    lateThreshold: shiftConfig.lateThreshold || '08:45:00',
+    idTikTok: row[idx.idTikTok] || '',
+    shift: row[idx.shift] || 'กะปกติ',
+    userType: 'Employee'
+  };
+}
+
 // Last step of every employee sign-in (password or QR): blocks resigned and locked accounts, then opens the session.
 function finishEmployeeLogin_(ss, row, idx, clientIp, via, onAllowed) {
   const curStge = String(row[idx.stgeName] || row[idx.name]).trim();
@@ -1408,22 +1434,7 @@ function finishEmployeeLogin_(ss, row, idx, clientIp, via, onAllowed) {
     };
   }
 
-  const teamName = row[idx.team] ? String(row[idx.team]).trim() : 'DEFAULT';
-  const shiftConfig = getTeamShiftConfig_(ss, teamName);
-
-  const empData = {
-    name: row[idx.name] || curStge,
-    stgeName: curStge,
-    employeeId: idx.employeeId >= 0 ? String(row[idx.employeeId] || '') : '',
-    team: teamName,
-    role: row[idx.role] || 'Employee',
-    workStart: shiftConfig.workStart || formatDateOrTime(row[idx.workStart]) || '08:30:00',
-    workEnd: shiftConfig.workEnd || '17:30:00',
-    lateThreshold: shiftConfig.lateThreshold || '08:45:00',
-    idTikTok: row[idx.idTikTok] || '',
-    shift: row[idx.shift] || 'กะปกติ',
-    userType: 'Employee'
-  };
+  const empData = employeeUserData_(ss, row, idx);
 
   if (onAllowed) onAllowed();
   logSystemAction_('Employee', curStge, 'LOGIN_SUCCESS', clientIp, 'เข้าสู่ระบบสำเร็จ' + (via ? ' ' + via : '') + ' (Stage Name: ' + curStge + ')');
@@ -1702,20 +1713,26 @@ function loginWithQr(token, clientIp) {
   } catch (e) { return { success: false, message: 'เกิดข้อผิดพลาด: ' + e.toString() }; }
 }
 
+// The one row of 'vj mc all' for { employeeId, stgeName, team }; null when nobody or more than one person matches.
+function findEmployeeRow_(ss, person) {
+  const data = ss.getSheetByName('vj mc all').getDataRange().getValues();
+  const headers = data[0].map(function(h) { return String(h).trim().toUpperCase(); });
+  const idx = { name: headers.indexOf('NAME'), stgeName: headers.indexOf('STGE NAME'), team: headers.indexOf('TEAM'), role: headers.indexOf('ROLE'), workStart: headers.indexOf('WORK START'), idTikTok: headers.indexOf('IDTIKTOK'), shift: headers.indexOf('SHIFT'), status: headers.indexOf('STATUS'), empStatus: headers.indexOf('EMPLOYMENT_STATUS'), employeeId: headers.indexOf('EMPLOYEE ID') };
+  const matches = data.slice(1).filter(function(row) {
+    return sameQrPerson_(person, { employeeId: idx.employeeId >= 0 ? String(row[idx.employeeId] || '').trim() : '', stgeName: String(row[idx.stgeName] || row[idx.name] || '').trim(), team: idx.team >= 0 ? String(row[idx.team] || '').trim() || 'DEFAULT' : 'DEFAULT' });
+  });
+  return matches.length === 1 ? { row: matches[0], idx: idx } : null;
+}
+
 function loginEmployeeQr_(code, clientIp, invalid) {
   const ss = getDatabase();
   const qrSheet = ss.getSheetByName(LOGIN_QR_SHEET_);
   const hash = loginQrHash_(code);
   const qr = readActiveLoginQrs_(qrSheet).filter(function(q) { return q.hash === hash; })[0];
   if (!qr) return invalid;
-  const data = ss.getSheetByName('vj mc all').getDataRange().getValues();
-  const headers = data[0].map(function(h) { return String(h).trim().toUpperCase(); });
-  const idx = { name: headers.indexOf('NAME'), stgeName: headers.indexOf('STGE NAME'), team: headers.indexOf('TEAM'), role: headers.indexOf('ROLE'), workStart: headers.indexOf('WORK START'), idTikTok: headers.indexOf('IDTIKTOK'), shift: headers.indexOf('SHIFT'), status: headers.indexOf('STATUS'), empStatus: headers.indexOf('EMPLOYMENT_STATUS'), employeeId: headers.indexOf('EMPLOYEE ID') };
-  const matches = data.slice(1).filter(function(row) {
-    return sameQrPerson_(qr, { employeeId: idx.employeeId >= 0 ? String(row[idx.employeeId] || '').trim() : '', stgeName: String(row[idx.stgeName] || row[idx.name] || '').trim(), team: idx.team >= 0 ? String(row[idx.team] || '').trim() || 'DEFAULT' : 'DEFAULT' });
-  });
-  if (matches.length !== 1) return invalid;
-  return finishEmployeeLogin_(ss, matches[0], idx, clientIp, 'ด้วย QR', function() { qrSheet.getRange(qr.row, 8).setValue(new Date().toISOString()); });
+  const found = findEmployeeRow_(ss, qr);
+  if (!found) return invalid;
+  return finishEmployeeLogin_(ss, found.row, found.idx, clientIp, 'ด้วย QR', function() { qrSheet.getRange(qr.row, 8).setValue(new Date().toISOString()); });
 }
 
 function loginAdminQr_(code, clientIp, invalid) {
@@ -1736,6 +1753,78 @@ function loginAdminQr_(code, clientIp, invalid) {
   const adminData = { username: String(row[0]).trim(), name: String(row[2]).trim(), role: String(row[3]).trim(), idTikTok: row[5] ? String(row[5]).trim() : '', userType: 'Admin' };
   logSystemAction_('Admin', adminData.username, 'LOGIN_SUCCESS', clientIp, 'เข้าสู่ระบบแอดมินด้วย QR (' + adminData.role + ')');
   return { success: true, user: createAuthSession_(adminData, clientIp) };
+}
+
+/* ---------- Developer mode: an admin sees an employee's pages, read-only ----------
+   No employee session is created. The admin keeps their own sign-in, and viewAsCall runs one of
+   VIEW_AS_READS_ as the chosen employee for that single server call. Everything else is refused here
+   on the server, so nothing can be sent or changed in the employee's name. See docs/DEV_MODE.md. */
+const DEV_MODE_PROP_ = 'DEV_MODE';
+const VIEW_AS_SECONDS_ = 3600;
+// Payslips (acePay…) are left out on purpose: payroll staff open them from the payroll page under their own rights.
+const VIEW_AS_READS_ = ['getEmployeeAttendance', 'getMyWorkGrid', 'getMyOvertimeLogs', 'getOvertimeTeamOptions', 'getLeaveOptions', 'getHolidays',
+  'getMyLeaveRequests', 'getMyAttendanceExceptions', 'getMyTimeCorrections', 'getQrAccess',
+  'aceWorkBootstrap', 'aceWorkListRequests', 'aceWorkGetRequest', 'aceWorkMyNotifications', 'aceLineBootstrap'];
+// Set only while viewAsCall runs; getAuthenticatedSession_ then answers with this employee.
+var VIEW_AS_SESSION_ = null;
+
+function devModeOn_() { return PropertiesService.getScriptProperties().getProperty(DEV_MODE_PROP_) === 'on'; }
+
+function getDevMode(clientUser) {
+  const admin = isAuthorizedUser_(clientUser, 'Admin');
+  if (!admin) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  try {
+    const on = devModeOn_();
+    const people = on ? readActiveRoster_(getDatabase()).map(function(p) { return { employeeId: p.employeeId, stgeName: p.stgeName, team: p.team, role: p.role }; }) : [];
+    return { success: true, on: on, canManage: admin.role === 'Super Admin', people: people };
+  } catch (e) { return { success: false, message: 'โหลดข้อมูลไม่สำเร็จ: ' + e.toString() }; }
+}
+
+function setDevMode(clientUser, on, clientIp) {
+  const admin = isAuthorizedUser_(clientUser, 'Super Admin');
+  if (!admin) return { success: false, message: 'เฉพาะ Super Admin เท่านั้น' };
+  try {
+    PropertiesService.getScriptProperties().setProperty(DEV_MODE_PROP_, on === true ? 'on' : 'off');
+    logSystemAction_('Super Admin', admin.username, on === true ? 'DEV_MODE_ON' : 'DEV_MODE_OFF', clientIp, on === true ? 'เปิดโหมดนักพัฒนา' : 'ปิดโหมดนักพัฒนา');
+    return { success: true, on: on === true };
+  } catch (e) { return { success: false, message: 'บันทึกไม่สำเร็จ: ' + e.toString() }; }
+}
+
+// Opens the view of one employee and logs it. viewId is needed for every read and works only with this admin's session.
+function startViewAs(clientUser, target, clientIp) {
+  const admin = isAuthorizedUser_(clientUser, 'Admin');
+  if (!admin) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
+  try {
+    if (!devModeOn_()) return { success: false, message: 'โหมดนักพัฒนาปิดอยู่ ให้ Super Admin เปิดก่อน' };
+    const t = target || {};
+    const ss = getDatabase();
+    const wanted = { employeeId: String(t.employeeId || '').trim(), stgeName: String(t.stgeName || '').trim(), team: String(t.team || '').trim() };
+    const found = findEmployeeRow_(ss, wanted);
+    if (!found) return { success: false, message: 'ไม่พบพนักงานคนนี้ หรือมีข้อมูลซ้ำในทะเบียน' };
+    if (found.idx.empStatus >= 0 && String(found.row[found.idx.empStatus]).trim() === 'Resigned') return { success: false, message: 'พนักงานคนนี้พ้นสภาพการทำงานแล้ว' };
+    const user = employeeUserData_(ss, found.row, found.idx);
+    const viewId = Utilities.getUuid();
+    CacheService.getScriptCache().put('VIEW_AS_' + viewId, JSON.stringify({ adminSessionId: admin.sessionId, session: {
+      sessionId: '', userType: 'Employee', username: user.stgeName, name: user.name, stgeName: user.stgeName, employeeId: user.employeeId, team: user.team, role: user.role, issuedAt: Date.now()
+    } }), VIEW_AS_SECONDS_);
+    logSystemAction_(admin.role, admin.username, 'VIEW_AS_START', clientIp, 'เปิดดูหน้าของพนักงาน: ' + user.stgeName + ' / ' + user.team + (user.employeeId ? ' (' + user.employeeId + ')' : ''));
+    return { success: true, viewId: viewId, user: user, reads: VIEW_AS_READS_ };
+  } catch (e) { return { success: false, message: 'เปิดดูไม่สำเร็จ: ' + e.toString() }; }
+}
+
+// Both answer shapes used by the pages: { success, message } and the ACE modules' { ok, error }.
+function viewAsRefusal_(code, message) {
+  return { success: false, ok: false, viewAsEnded: code === 'VIEW_ENDED', message: message, error: { code: code, message: message } };
+}
+
+function viewAsCall(clientUser, viewId, method, args) {
+  const admin = isAuthorizedUser_(clientUser, 'Admin');
+  const stored = admin && devModeOn_() && /^[a-f0-9-]{36}$/i.test(String(viewId || '')) ? CacheService.getScriptCache().get('VIEW_AS_' + viewId) : null;
+  const view = stored ? JSON.parse(stored) : null;
+  if (!view || !view.adminSessionId || view.adminSessionId !== admin.sessionId) return viewAsRefusal_('VIEW_ENDED', 'การเปิดดูหน้านี้หมดเวลา หรือโหมดนักพัฒนาถูกปิดแล้ว');
+  if (VIEW_AS_READS_.indexOf(method) < 0 || typeof globalThis[method] !== 'function') return viewAsRefusal_('VIEW_ONLY', 'กำลังดูหน้าของพนักงานแบบดูอย่างเดียว ส่งหรือแก้ข้อมูลไม่ได้');
+  VIEW_AS_SESSION_ = view.session;
+  try { return globalThis[method].apply(null, Array.isArray(args) ? args : []); } finally { VIEW_AS_SESSION_ = null; }
 }
 
 /**
@@ -3543,7 +3632,7 @@ function logSystemAction_Direct_(spreadsheetObj, userType, username, action, ip,
       sheet.appendRow([logId, timestamp, userType || 'Unknown', username || 'Anonymous', action, ip || '-', details || ''].map(safeLogCellText_));
     }
     // Every change made through the app is logged, so this keeps cached pages fresh.
-    if (!/^(LOGIN|LOGOUT|REVEAL_|TEST_EMAIL|BACKUP|REVOKE_SESSION)/.test(String(action || ''))) bumpDataVersion_();
+    if (!/^(LOGIN|LOGOUT|VIEW_AS|REVEAL_|TEST_EMAIL|BACKUP|REVOKE_SESSION)/.test(String(action || ''))) bumpDataVersion_();
   } catch (e) {}
 }
 
