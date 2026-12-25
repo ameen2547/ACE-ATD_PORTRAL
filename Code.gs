@@ -23,12 +23,17 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
 const APP_VERSION = '1.29.0';
-const APP_RELEASE_DATE = '2026-12-25';
+const APP_RELEASE_DATE = '2026-12-26';
 const APP_CHANGELOG_ = [
-  { version: '1.29.0', date: '2026-12-25', title: 'เปรียบเทียบ KPI ย้อนหลังหลายเดือน',
+  { version: '1.29.0', date: '2026-12-26', title: 'เปรียบเทียบ KPI ย้อนหลังหลายเดือน',
     notes: ['หน้าใหม่ "เปรียบเทียบ KPI ย้อนหลัง" เทียบยอด Diamonds ของทุกทีมและ VJ ทุกคนหลายเดือนในตารางเดียว พร้อม % เปลี่ยนจากเดือนก่อน (MoM)',
       'นับ VJ ตามรหัสพนักงาน (ID) บอกว่าใครย้ายทีมจากไหนไปไหน และใครเป็น VJ ใหม่ของเดือนล่าสุด',
       'เลือกช่วงเดือน ค้นหาชื่อ กรองทีม และส่งออกเป็น PDF หรือ Excel ได้'] },
+  { version: '1.28.0', date: '2026-12-26', title: 'ดีไซน์ใหม่โทนฟ้า เมนูจัดหมวด โปรไฟล์เปิดไวขึ้น',
+    notes: ['เมนูซ้ายจัดเป็นหมวดพร้อมสีประจำหมวด กดชื่อหมวดเพื่อพับหรือกางได้ บนมือถือใช้หมวดและสีเดียวกัน',
+      'หน้าโปรไฟล์และแฟ้มพนักงานเปิดทันทีที่กด แล้วเติมสถิติและข้อมูล TikTok เมื่อโหลดเสร็จ',
+      'แก้หน้าต่างโหลดค้าง ข้อความแจ้งเตือนที่ไปอยู่หลังหน้าต่างอื่น และหน้าต่างที่กดปิดแล้วไม่ปิด',
+      'โทนสีใหม่ ฟ้า ขาว และชมพูจากโลโก้ และหน้าเข้าสู่ระบบเป็นภาพท้องฟ้าที่เปลี่ยนตามเวลาจริง'] },
   { version: '1.27.0', date: '2026-12-25', title: 'ยอดรายวัน / รายเดือนจากชีตอัตโนมัติ',
     notes: ['หน้าใหม่ "ยอดรายวัน / รายเดือน" แสดงยอด Diamonds รายวัน รายคน และรายเดือนของทุกทีมจากชีต ACE Content โดยอ่านใหม่เองทุก 2 นาที',
       'หน้า KPI ใช้ยอดจากชีตเดียวกันโดยไม่ต้องกดนำเข้า และเริ่มที่หน่วย Diamonds',
@@ -2271,6 +2276,8 @@ function storeTikTok_(profile, at) {
 }
 
 // An employee always gets their own profile; an admin names the TikTok ID and may ask for a new read.
+// refresh 'saved' answers at once with what is stored and never waits for TikTok; stale: true means that a
+// second call without it would read the page again.
 function getTikTokProfile(clientUser, tiktokId, refresh) {
   const session = getAuthenticatedSession_(clientUser);
   if (!session) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
@@ -2291,6 +2298,7 @@ function getTikTokProfile(clientUser, tiktokId, refresh) {
     const age = stored ? Date.now() - stored.at : Infinity;
     const force = isAdmin && refresh === true;
     if (age < (force ? TIKTOK_REFRESH_MIN_MS_ : TIKTOK_FRESH_MS_)) return answer('ok');
+    if (refresh === 'saved' && !VIEW_AS_SESSION_) return Object.assign(answer(stored ? 'ok' : 'unavailable'), { stale: true });
     // Developer mode only looks: nothing is fetched or saved while an admin views an employee's page.
     if (VIEW_AS_SESSION_) return answer(stored ? 'ok' : 'unavailable');
 
@@ -2311,6 +2319,48 @@ function getTikTokProfile(clientUser, tiktokId, refresh) {
   } catch (e) { return { success: false, message: 'โหลดข้อมูล TikTok ไม่สำเร็จ: ' + e.toString() }; }
 }
 
+// Totals and the last 10 scans of every name + team, from one read of Attendance_Logs. The first profile
+// builds it and the next ones take it from the cache until the data changes.
+function profileAttendanceIndex_(ss) {
+  return cachedResult_('profileIndex', [], function() {
+    const people = {};
+    readAttendanceRows_(ss).forEach(function(row, i) {
+      if (i === 0) return;
+      const key = JSON.stringify([String(row[1]).trim(), String(row[10] == null ? '' : row[10]).trim().toLowerCase()]);
+      const p = people[key] || (people[key] = { days: 0, late: 0, hours: 0, recent: [] });
+      p.days++;
+      if (row[6] === 'สาย') p.late++;
+      p.hours += parseFloat(row[5]) || 0;
+      p.recent.push(i);
+      if (p.recent.length > 10) p.recent.shift();
+    });
+    const rows = readAttendanceRows_(ss);
+    Object.keys(people).forEach(function(key) {
+      people[key].recent = people[key].recent.map(i => [i, formatLogDate_(rows[i][2]), formatDateOrTime(rows[i][3]), formatDateOrTime(rows[i][4]), rows[i][5], rows[i][6]]);
+    });
+    return people;
+  });
+}
+
+// Same rows as getEmployeeAttendance for an admin: the full name or the stage name, in this team or with no team.
+function profileAttendance_(ss, member) {
+  const index = profileAttendanceIndex_(ss);
+  const team = String(member.team || '').trim().toLowerCase();
+  const names = [String(member.fullName).trim(), String(member.stgeName).trim()];
+  let days = 0, late = 0, hours = 0, recent = [];
+  Object.keys(index).forEach(function(key) {
+    const who = JSON.parse(key);
+    if (names.indexOf(who[0]) < 0 || (team && who[1] && who[1] !== team)) return;
+    days += index[key].days; late += index[key].late; hours += index[key].hours;
+    recent = recent.concat(index[key].recent);
+  });
+  recent.sort((a, b) => b[0] - a[0]);
+  return {
+    stats: { totalDays: days, normalDays: days - late, lateDays: late, totalHours: hours.toFixed(1) },
+    recentLogs: recent.slice(0, 10).map(r => ({ date: r[1], timeIn: r[2], timeOut: r[3], workHours: r[4], status: r[5] }))
+  };
+}
+
 /**
  * 8. ดึงข้อมูลโปรไฟล์พนักงานแบบรายละเอียด
  */
@@ -2319,11 +2369,14 @@ function getMemberProfileDetails(stgeName, currentUser, team, employeeId) {
     if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูล' };
     const ss = getDatabase();
     const empSheet = ss.getSheetByName('vj mc all');
-    ensureColumnHeader(empSheet, 'EMPLOYMENT_STATUS', 'Active');
-    ensureColumnHeader(empSheet, 'ROLE', 'Employee');
-    
-    const empData = empSheet.getDataRange().getValues();
-    const headers = empData[0].map(h => String(h).trim().toUpperCase());
+    let empData = empSheet.getDataRange().getValues();
+    let headers = empData[0].map(h => String(h).trim().toUpperCase());
+    if (headers.indexOf('EMPLOYMENT_STATUS') < 0 || headers.indexOf('ROLE') < 0) {
+      ensureColumnHeader(empSheet, 'EMPLOYMENT_STATUS', 'Active');
+      ensureColumnHeader(empSheet, 'ROLE', 'Employee');
+      empData = empSheet.getDataRange().getValues();
+      headers = empData[0].map(h => String(h).trim().toUpperCase());
+    }
 
     const idx = {
       name: headers.indexOf('NAME'),
@@ -2367,29 +2420,8 @@ function getMemberProfileDetails(stgeName, currentUser, team, employeeId) {
 
     if (!member) return { success: false, message: 'ไม่พบข้อมูลพนักงาน' };
 
-    const logs = getEmployeeAttendance(member.fullName, member.stgeName, null, currentUser, member.team);
-    let totalDays = logs.length;
-    let normalDays = 0;
-    let lateDays = 0;
-    let totalHours = 0;
-
-    logs.forEach(function(l) {
-      if (l.status === 'สาย') lateDays++;
-      else normalDays++;
-      totalHours += parseFloat(l.workHours) || 0;
-    });
-
-    return {
-      success: true,
-      member: member,
-      stats: {
-        totalDays: totalDays,
-        normalDays: normalDays,
-        lateDays: lateDays,
-        totalHours: totalHours.toFixed(1)
-      },
-      recentLogs: logs.slice(0, 10)
-    };
+    const attendance = profileAttendance_(ss, member);
+    return { success: true, member: member, stats: attendance.stats, recentLogs: attendance.recentLogs };
   } catch (e) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + e.toString() };
   }
