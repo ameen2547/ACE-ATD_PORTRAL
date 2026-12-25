@@ -1148,7 +1148,7 @@ function aceSchedEvidence_(ss, from, to) {
     }
   });
   try {
-    aceHubActiveFacts_().forEach(function(f) {
+    aceHubActiveFacts_(periods).forEach(function(f) {
       if (f.date < from || f.date > to) return;
       kpi[String(f.stgeName || '').trim().toLowerCase() + '|' + f.date] = true;
       if (f.personId) kpi['ID:' + f.personId.toUpperCase() + '|' + f.date] = true;

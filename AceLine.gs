@@ -796,7 +796,8 @@ function aceLineMyRequestsText_(ss, person) {
 function aceLineKpiText_(ss, person) {
   if (typeof aceHubShared_ !== 'function' || !ss.getSheetByName('ACE_KPI_DAILY')) return 'ยังไม่มีข้อมูล KPI ในระบบ';
   var month = todayKey_().slice(0, 7);
-  var shared = aceHubShared_(ss);
+  // Employees see only imported figures here; the live monthly sheet is shown to admins.
+  var shared = aceHubShared_(ss, month, !!person);
   var facts = shared.facts.filter(function(f) { return f.date.slice(0, 7) === month; });
   var pid = person ? aceHubPersonId_(person) : '';
   if (person) facts = facts.filter(function(f) { return f.personId === pid; });

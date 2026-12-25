@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.24.0';
+const APP_VERSION = '1.27.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.27.0', date: '2026-12-25', title: 'ยอดรายวัน / รายเดือนจากชีตอัตโนมัติ',
+    notes: ['หน้าใหม่ "ยอดรายวัน / รายเดือน" แสดงยอด Diamonds รายวัน รายคน และรายเดือนของทุกทีมจากชีต ACE Content โดยอ่านใหม่เองทุก 2 นาที',
+      'หน้า KPI ใช้ยอดจากชีตเดียวกันโดยไม่ต้องกดนำเข้า และเริ่มที่หน่วย Diamonds',
+      'แจ้งจุดที่ยอดรวมในชีตไม่ตรงกับผลบวกยอดรายวัน'] },
   { version: '1.24.0', date: '2026-12-25', title: 'บัตรพร้อมข้อมูล TikTok ในหน้าแอดมิน',
     notes: ['แอดมินมีบัตรของตัวเองพร้อมข้อมูล TikTok เปิดได้จากรูปหรือปุ่มบัตรที่มุมล่างของเมนู และแก้ TikTok ID ได้ในหน้าต่างเดียวกัน',
       'หน้าโปรไฟล์และแฟ้มพนักงานแสดงเป็นบัตรพนักงานแบบเดียวกับที่พนักงานเห็น'] },
@@ -4766,7 +4770,7 @@ function parseMonthlyScheduleSheet_(values, daysInMonth) {
     vjRows.forEach(function(v) { if (v.marks[d]) { marked++; if (v.marks[d] === 'H') hol++; } });
     if (hol >= 3 && hol * 2 >= marked) holidayDays.push(Number(d));
   });
-  return { ok: true, assignments: assignments, vjRows: vjRows, holidayDays: holidayDays, dayCols: dayCols, nameCol: nameCol, firstDayCol: firstDayCol };
+  return { ok: true, assignments: assignments, vjRows: vjRows, holidayDays: holidayDays, dayCols: dayCols, dayRow: dayRow, nameCol: nameCol, firstDayCol: firstDayCol };
 }
 
 // One day cell of the monthly sheet → W (worked), O (OFF), H (holiday), L (leave) or '' (empty).
@@ -4873,6 +4877,191 @@ function computeSheetWorkGrid_(ss, yearMonth, teamFilter) {
   return { success: true, source: 'SHEET', sheetName: tab.getName(), sourceUrl: 'https:\/\/docs.google.com/spreadsheets/d/' + sourceId + '/edit#gid=' + tab.getSheetId(),
     month: yearMonth, role: 'MC', team: team, daysInMonth: daysInMonth, weekdays: weekdays, countedDays: lastDay, judgeUntil: judgeUntil, lastScanDate: '', rows: rows, sheetHolidayDays: parsed.holidayDays || [],
     readAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') };
+}
+
+/* ---------- Diamonds per day and per month from the monthly sheet (ยอดรายวัน / รายเดือน) ---------- */
+// Same month tabs as the work schedule: a number in a VJ's day cell is that day's Diamonds.
+// Read-only and never copied into the database: every page reads the sheet, through a short cache
+// (REVENUE_TTL_ for the running month, REVENUE_OLD_TTL_ for closed months).
+const REVENUE_TTL_ = 90;
+const REVENUE_OLD_TTL_ = 1800;
+const REVENUE_CACHE_PREFIX_ = 'REVENUE_V1_';
+
+function revenueNumber_(value) {
+  if (typeof value === 'number') return isFinite(value) ? value : null;
+  const t = String(value == null ? '' : value).replace(/[,\s]/g, '');
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+}
+
+// "A - ACE", "A-ACE" and "a -ace" are one team.
+function revenueTeamKey_(team) { return String(team || '').toUpperCase().replace(/[\s_\-]+/g, ''); }
+
+// Pure: raw values of one month tab → { ok, rows: [{ name, team, days: [number|null] }], notes: [text] }.
+// Totals are always added up from the VJ rows. The sheet's own TOTAL rows are only compared with them,
+// and a difference is reported in notes.
+function parseMonthlyRevenueSheet_(values, daysInMonth) {
+  const layout = parseMonthlyScheduleSheet_(values, daysInMonth);
+  if (!layout.ok) return { ok: false, rows: [], notes: [] };
+  const dayList = Object.keys(layout.dayCols).map(Number).sort((a, b) => a - b);
+  const rows = [], notes = [];
+  let block = [], blockTeam = '';
+  const closeBlock = function(totals, monthTotal) {
+    if (totals && block.length) {
+      const wrong = dayList.filter(function(d) {
+        const own = block.reduce((sum, r) => sum + (r.days[d - 1] || 0), 0);
+        return totals[d - 1] !== null && Math.abs(totals[d - 1] - own) > 0.5;
+      });
+      if (wrong.length) notes.push('ทีม ' + block[0].team + ': แถว TOTAL ในชีตไม่ตรงกับผลรวมรายคน วันที่ ' + wrong.join(', '));
+      const own = block.reduce((sum, r) => sum + r.days.reduce((a, v) => a + (v || 0), 0), 0);
+      if (monthTotal !== null && Math.abs(monthTotal - own) > 0.5) notes.push('ทีม ' + block[0].team + ': ยอดเดือนในชีต ' + Math.round(monthTotal).toLocaleString('en-US') + ' แต่บวกยอดรายวันได้ ' + Math.round(own).toLocaleString('en-US'));
+    }
+    block = [];
+    blockTeam = '';
+  };
+  for (let r = Math.max(0, Number(layout.dayRow) + 1); r < values.length; r++) {
+    const row = values[r] || [];
+    const name = String(row[layout.nameCol] == null ? '' : row[layout.nameCol]).trim();
+    const teamCell = String(row[0] || '').trim();
+    const days = [];
+    for (let d = 1; d <= daysInMonth; d++) days.push(layout.dayCols[d] === undefined ? null : revenueNumber_(row[layout.dayCols[d]]));
+    const hasNumber = days.some(v => v !== null);
+    if (/^total$/i.test(name)) { closeBlock(days, revenueNumber_(row[layout.nameCol + 1])); continue; }
+    if (teamCell) blockTeam = teamCell;
+    if (!name) {
+      // Old tabs leave the total row unnamed; any other unnamed row with an amount belongs to nobody.
+      if (!hasNumber || !days.some(v => v)) continue;
+      if (!block.length) continue;
+      if (dayList.every(d => Math.abs((days[d - 1] || 0) - block.reduce((sum, x) => sum + (x.days[d - 1] || 0), 0)) <= 0.5)) closeBlock(null, null);
+      else notes.push('แถว ' + (r + 1) + (blockTeam ? ' (ทีม ' + blockTeam + ')' : '') + ' มียอดแต่ไม่มีชื่อ จึงไม่ได้นับ');
+      continue;
+    }
+    if (/^(name|mc)$/i.test(name) || !hasNumber) continue;
+    const item = { name: name, team: blockTeam, days: days };
+    rows.push(item);
+    block.push(item);
+  }
+  return { ok: true, rows: rows, notes: notes };
+}
+
+// Month tabs of the workbook, newest first: [{ month: '2026-12', sheet }].
+function revenueMonthTabs_(book) {
+  const out = [], seen = {};
+  book.getSheets().forEach(function(sheet) {
+    const year = (String(sheet.getName()).match(/20\d{2}/) || [])[0];
+    if (!year) return;
+    for (let m = 1; m <= 12; m++) {
+      const month = year + '-' + String(m).padStart(2, '0');
+      if (!seen[month] && workGridMonthSheetMatch_(sheet.getName(), month)) { seen[month] = true; out.push({ month: month, sheet: sheet }); return; }
+    }
+  });
+  return out.sort((a, b) => b.month.localeCompare(a.month));
+}
+
+// Reads several months ('ALL' or a list), from cache where possible, opening the workbook at most once.
+// Returns { months: ['2026-12', ...] newest first, byMonth: { month: data } }; throws when the file cannot be opened.
+var REVENUE_MEMO_ = {};
+function readRevenueMonths_(wanted, force) {
+  const sourceId = workGridSourceId_();
+  const prefix = REVENUE_CACHE_PREFIX_ + sourceId + '_';
+  let tabs = null;
+  const openTabs = function() {
+    if (!tabs) {
+      let book;
+      try { book = SpreadsheetApp.openById(sourceId); } catch (e) { throw new Error('เปิดชีตยอดไม่ได้ (ตรวจสิทธิ์ของบัญชีที่รันระบบ หรือ Script Property ' + WORKGRID_SOURCE_KEY_ + ')'); }
+      tabs = revenueMonthTabs_(book);
+    }
+    return tabs;
+  };
+  let months = REVENUE_MEMO_.months || (force ? null : cacheGetLarge_(prefix + 'LIST'));
+  if (!months) {
+    months = openTabs().map(t => t.month);
+    cachePutLarge_(prefix + 'LIST', months, REVENUE_TTL_);
+  }
+  REVENUE_MEMO_.months = months;
+  const thisMonth = todayKey_().slice(0, 7);
+  const byMonth = {};
+  (wanted === 'ALL' ? months : wanted).forEach(function(month) {
+    if (months.indexOf(month) < 0) return;
+    let data = REVENUE_MEMO_[month] || (force ? null : cacheGetLarge_(prefix + month));
+    if (!data) {
+      const tab = openTabs().filter(t => t.month === month)[0];
+      if (!tab) return;
+      const parsed = parseMonthlyRevenueSheet_(tab.sheet.getDataRange().getValues(), Number(monthLastDay_(month).slice(8, 10)));
+      data = { month: month, ok: parsed.ok, rows: parsed.rows, notes: parsed.notes, sheetName: tab.sheet.getName(),
+        sourceUrl: 'https:\/\/docs.google.com/spreadsheets/d/' + sourceId + '/edit#gid=' + tab.sheet.getSheetId(),
+        readAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss') };
+      cachePutLarge_(prefix + month, data, month >= thisMonth ? REVENUE_TTL_ : REVENUE_OLD_TTL_);
+    }
+    REVENUE_MEMO_[month] = data;
+    byMonth[month] = data;
+  });
+  return { months: months, byMonth: byMonth };
+}
+
+// Adds a month up per team. days: number, or null when nobody has an amount that day.
+function revenueTeams_(data) {
+  const n = Number(monthLastDay_(data.month).slice(8, 10));
+  const byKey = {}, teams = [];
+  data.rows.forEach(function(r) {
+    const key = revenueTeamKey_(r.team);
+    if (!byKey[key]) { byKey[key] = { team: r.team || 'ไม่ระบุทีม', people: 0, total: 0, days: Array(n).fill(null) }; teams.push(byKey[key]); }
+    const t = byKey[key];
+    t.people++;
+    r.days.forEach(function(v, i) { if (v !== null) { t.days[i] = (t.days[i] || 0) + v; t.total += v; } });
+  });
+  return teams.sort((a, b) => b.total - a.total || a.team.localeCompare(b.team));
+}
+
+function revenueDayTotals_(teams, daysInMonth) {
+  const out = Array(daysInMonth).fill(null);
+  teams.forEach(t => t.days.forEach(function(v, i) { if (v !== null) out[i] = (out[i] || 0) + v; }));
+  return out;
+}
+
+// One month: per team per day, per VJ per day, and the previous month over the same days (admins only).
+function getRevenueMonth(yearMonth, force, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงหน้านี้' };
+  const asked = String(yearMonth || '').trim();
+  if (asked && !/^\d{4}-(0[1-9]|1[0-2])$/.test(asked)) return { success: false, message: 'เดือนไม่ถูกต้อง' };
+  try {
+    const list = readRevenueMonths_([], force === true).months;
+    if (!list.length) return { success: false, message: 'ไม่พบแผ่นงานรายเดือนในชีต' };
+    const month = asked || (list.indexOf(todayKey_().slice(0, 7)) >= 0 ? todayKey_().slice(0, 7) : list[0]);
+    const prevMonth = addDaysToKey_(month + '-01', -1).slice(0, 7);
+    const read = readRevenueMonths_([month, prevMonth], force === true);
+    const data = read.byMonth[month];
+    if (!data) return { success: false, months: list, month: month, message: 'ไม่พบแผ่นงานของเดือน ' + month + ' ในชีต' };
+    if (!data.ok) return { success: false, months: list, month: month, message: 'อ่านแผ่นงาน "' + data.sheetName + '" ไม่ได้: ไม่พบแถวหัวตารางที่มีวันที่ 1, 2, 3 ...' };
+    const daysInMonth = Number(monthLastDay_(month).slice(8, 10));
+    const teams = revenueTeams_(data);
+    const before = read.byMonth[prevMonth];
+    const weekdays = [];
+    for (let d = 1; d <= daysInMonth; d++) weekdays.push(isoWeekday_(month + '-' + String(d).padStart(2, '0')));
+    return { success: true, month: month, months: list, unit: 'Diamonds', daysInMonth: daysInMonth, weekdays: weekdays, today: todayKey_(),
+      teams: teams, rows: data.rows.map(r => ({ name: r.name, team: r.team || 'ไม่ระบุทีม', days: r.days, total: r.days.reduce((a, v) => a + (v || 0), 0) })),
+      previous: before && before.ok ? { month: prevMonth, days: revenueDayTotals_(revenueTeams_(before), Number(monthLastDay_(prevMonth).slice(8, 10))),
+        teams: revenueTeams_(before).map(t => ({ team: t.team, days: t.days })) } : null,
+      notes: data.notes, sheetName: data.sheetName, sourceUrl: data.sourceUrl, readAt: data.readAt };
+  } catch (e) {
+    return { success: false, message: 'อ่านยอดจากชีตไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  }
+}
+
+// Every month tab in the sheet, added up per team (admins only).
+function getRevenueHistory(force, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงหน้านี้' };
+  try {
+    const read = readRevenueMonths_('ALL', force === true);
+    const months = read.months.map(m => read.byMonth[m]).filter(d => d && d.ok).map(function(d) {
+      const teams = revenueTeams_(d);
+      const totals = revenueDayTotals_(teams, Number(monthLastDay_(d.month).slice(8, 10)));
+      return { month: d.month, total: teams.reduce((a, t) => a + t.total, 0), activeDays: totals.filter(v => v > 0).length, people: d.rows.length,
+        teams: teams.map(t => ({ team: t.team, total: t.total })) };
+    });
+    return { success: true, unit: 'Diamonds', months: months, unreadable: read.months.filter(m => read.byMonth[m] && !read.byMonth[m].ok) };
+  } catch (e) {
+    return { success: false, message: 'อ่านยอดจากชีตไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  }
 }
 
 /* ---------- Work schedule: VJ from the monthly sheet, holidays, OT and admin edits ---------- */
