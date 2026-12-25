@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.18.0';
+const APP_VERSION = '1.19.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.19.0', date: '2026-12-25', title: 'คำนวณวันทำงานจากชีตรายเดือน',
+    notes: ['หน้า "คำนวณวันทำงาน" นับวันจากชีตรายเดือน และแสดงวันจากสแกนนิ้วไว้เทียบ',
+      'คนที่ไม่มีข้อมูลในชีต หรือเดือนที่ยังไม่มีแผ่นงาน ใช้สแกนนิ้วแทน และมีป้ายบอก',
+      'สรุปทำเงินเดือนและ ACE Pay ใช้จำนวนวันชุดเดียวกัน ค่าที่กรอกเองยังใช้ก่อนเสมอ'] },
   { version: '1.18.0', date: '2026-12-25', title: 'ตารางงานรายเดือนในหน้าพนักงาน',
     notes: ['พนักงานเห็นตารางงานรายเดือนของตัวเองบนหน้าหลัก: วันทำงาน วันหยุด วันลา และ OT',
       'กดลูกศรเพื่อดูเดือนก่อนหน้าหรือเดือนถัดไป แตะวันที่เพื่อดูรายละเอียดของวันนั้น',
@@ -4654,16 +4658,17 @@ function computeSheetVjGrid_(ss, yearMonth, teamFilter) {
     if (seen[rowKey]) return; // same VJ listed twice in one team block
     seen[rowKey] = true;
     const myLeaves = person ? leaves.filter(l => leaveBelongsTo_(l, person)) : [];
-    const cells = [];
+    const cells = [], emptyDays = [];
     for (let d = 1; d <= daysInMonth; d++) {
       const date = yearMonth + '-' + String(d).padStart(2, '0');
       let mark = v.marks[d] || '';
+      if (!mark) emptyDays.push(d);
       if (!mark && d <= lastDay && !(person && person.startDate && date < person.startDate)) mark = 'O';
       if (mark === 'O' && myLeaves.some(l => l.startDate <= date && l.endDate >= date)) mark = 'L';
       cells.push(mark);
     }
     rows.push({ stgeName: person ? person.stgeName : v.name, fullName: person ? (person.fullName || '') : '', employeeId: person ? (person.employeeId || '') : '', role: 'VJ',
-      teams: v.team ? [v.team] : (person && person.team ? [person.team] : []), resigned: person ? !!person.resigned : false, notOnRoster: !person, days: cells.join(',') });
+      teams: v.team ? [v.team] : (person && person.team ? [person.team] : []), resigned: person ? !!person.resigned : false, notOnRoster: !person, days: cells.join(','), emptyDays: emptyDays });
   });
   const weekdays = [];
   for (let d = 1; d <= daysInMonth; d++) weekdays.push(isoWeekday_(yearMonth + '-' + String(d).padStart(2, '0')));
@@ -4891,18 +4896,116 @@ function readWorkdayOverrides_(ss, month) {
   return map;
 }
 
+// Working days per person from the monthly sheet (the reference), one entry per roster person:
+// { until, untilMin, people: { key: { marks: {day: 'W'|'O'|'L'|'H'}, empty: {day: true} } }, unmatched, errors }.
+// Marks are the ones on the schedule page (holidays and admin edits included). Days after today are
+// left out: the sheet can hold planned MC days that have not been worked yet.
+function readSheetWorkdays_(ss, month) {
+  const today = todayKey_();
+  const maxDay = month < today.slice(0, 7) ? 31 : month === today.slice(0, 7) ? Number(today.slice(8, 10)) : 0;
+  const out = { sheetName: '', readAt: '', until: 0, untilMin: 0, people: {}, unmatched: [], errors: [] };
+  const roster = readActiveRoster_(ss);
+  const isMc = p => p.role.toUpperCase() === 'MC' || p.team.toUpperCase() === 'MC';
+  const keyOf = p => workdayKey_(p.employeeId, p.stgeName, p.team);
+  const rank = { W: 4, L: 3, H: 2, O: 1 };
+  ['VJ', 'MC'].forEach(function(role) {
+    const grid = monthlyWorkGridResult_(month, role, 'ALL', 'SHEET');
+    if (!grid.success) { if (out.errors.indexOf(grid.message) < 0) out.errors.push(grid.message); return; }
+    out.sheetName = grid.sheetName;
+    out.readAt = grid.readAt;
+    const until = Math.min(grid.countedDays || 0, maxDay);
+    if (!until) return;
+    out.until = Math.max(out.until, until);
+    out.untilMin = out.untilMin ? Math.min(out.untilMin, until) : until;
+    grid.rows.forEach(function(r) {
+      const marks = String(r.days || '').split(',');
+      const empty = {};
+      (r.emptyDays || []).forEach(d => { empty[d] = true; });
+      const edited = Object.keys(r.edits || {}).length > 0;
+      // A name with nothing filled in tells nothing about the month; that person stays on the scans.
+      const filled = role === 'MC' ? (r.teams || []).length > 0 : marks.some((m, i) => m && i < until && !empty[i + 1]);
+      if (!filled && !edited) return;
+      const label = r.stgeName + (r.teams && r.teams[0] ? ' (' + r.teams[0] + ')' : '');
+      if (r.notOnRoster) { out.unmatched.push(label); return; }
+      const nameKey = workGridNameKey_(r.stgeName);
+      const persons = roster.filter(p => isMc(p) === (role === 'MC') && workGridNameKey_(p.stgeName) === nameKey
+        && (role === 'MC' || (r.employeeId ? p.employeeId === r.employeeId : (r.teams || []).some(t => t.toLowerCase() === p.team.toLowerCase()))));
+      if (!persons.length) { if (!r.resigned) out.unmatched.push(label); return; }
+      persons.forEach(function(p) { const k = keyOf(p); if (!out.people[k]) out.people[k] = { marks: {}, empty: {} }; });
+      for (let d = 1; d <= until; d++) {
+        const m = marks[d - 1];
+        if (!m) continue;
+        // An MC listed under several teams: a worked day belongs to one of the entries only, so it is never paid twice.
+        const dayTeams = String((r.dayTeams || [])[d - 1] || '').toLowerCase().split(' + ');
+        const owner = m === 'W' && persons.length > 1 ? (persons.filter(p => dayTeams.indexOf(p.team.toLowerCase()) >= 0)[0] || persons[0]) : null;
+        persons.forEach(function(p) {
+          const target = out.people[keyOf(p)];
+          const mark = owner && owner !== p ? 'O' : m;
+          const had = target.marks[d];
+          if (!had || rank[mark] > rank[had]) target.marks[d] = mark;
+          // Two sheet rows of the same VJ: empty only when no row says anything about the day.
+          const isEmpty = !!empty[d] && mark === 'O' && !(r.edits && r.edits[d]);
+          target.empty[d] = isEmpty && (!had || target.empty[d] === true);
+        });
+      }
+    });
+  });
+  return out;
+}
+
+// Working days: the monthly sheet is the reference. Someone the sheet does not cover (or everyone, when
+// the month has no tab) is counted from the fingerprint scans, and each row says which source it used.
+// Late / early minutes, hours and OT always come from the scans and the OT page.
 function getWorkdayCalc(yearMonth, team, currentUser) {
   if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
   const base = getAttendanceExceptions(yearMonth, team, currentUser);
   if (!base || !base.success) return base;
   const month = String(yearMonth).trim();
-  const overrides = readWorkdayOverrides_(getDatabase(), month);
-  const rows = base.rows.map(function(r) {
-    const o = overrides[workdayKey_(r.employeeId, r.stgeName, r.team)] || (r.employeeId ? overrides[workdayKey_('', r.stgeName, r.team)] : null);
-    const calculated = r.presentDays;
-    return Object.assign({}, r, { details: undefined, calculatedDays: calculated, overrideDays: o ? o.days : null, overrideNote: o ? o.note : '', overrideBy: o ? o.updatedBy : '', overrideAt: o ? o.updatedAt : '', finalDays: o ? o.days : calculated });
+  const ss = getDatabase();
+  let sheet;
+  try { sheet = readSheetWorkdays_(ss, month); } catch (e) { sheet = { until: 0, people: {}, unmatched: [], errors: ['อ่านชีตรายเดือนไม่สำเร็จ: ' + (e && e.message ? e.message : e)] }; }
+  // Leave and planned days counted up to the last sheet day, also when the scans stop earlier.
+  const planned = {};
+  if (sheet.until) {
+    const untilKey = month + '-' + String(sheet.until).padStart(2, '0');
+    cachedResult_('exceptionsUntil', [month, String(team || 'ALL'), untilKey], function() {
+      const result = computeAttendanceExceptions_(ss, month, String(team || 'ALL'), { judgeUntil: untilKey });
+      result.success = true;
+      return result;
+    }).rows.forEach(function(r) { planned[workdayKey_(r.employeeId, r.stgeName, r.team)] = r; });
+  }
+  const overrides = readWorkdayOverrides_(ss, month);
+  let scanRows = 0;
+  const rows = base.rows.map(function(scan) {
+    const key = workdayKey_(scan.employeeId, scan.stgeName, scan.team);
+    const person = sheet.people[key];
+    const plan = planned[key];
+    const r = Object.assign({}, scan, { details: undefined, scanDays: scan.presentDays, calculatedDays: scan.presentDays, daySource: 'SCAN' });
+    if (person && plan) {
+      const count = { W: 0, O: 0, L: 0, H: 0 };
+      Object.keys(person.marks).forEach(d => { count[person.marks[d]]++; });
+      const dayOf = x => Number(x.date.slice(8, 10));
+      const systemLeave = {};
+      plan.details.forEach(x => { if (x.type === 'LEAVE') systemLeave[dayOf(x)] = true; });
+      const sheetLeave = Object.keys(person.marks).filter(d => person.marks[d] === 'L' && !systemLeave[d]).length;
+      r.daySource = 'SHEET';
+      r.calculatedDays = count.W;
+      r.holidayDays = count.H;
+      r.scheduledDays = plan.scheduledDays;
+      r.leaveDays = plan.leaveDays + sheetLeave;
+      r.leaveByType = Object.assign({}, plan.leaveByType);
+      if (sheetLeave) r.leaveByType.OTHER = (r.leaveByType.OTHER || 0) + sheetLeave;
+      // Absent only when neither source knows the day: no scan and an empty cell in the sheet.
+      r.absentDays = plan.details.filter(x => x.type === 'ABSENT' && x.date <= base.judgeUntil && person.empty[dayOf(x)]).length;
+    } else scanRows++;
+    const o = overrides[key] || (r.employeeId ? overrides[workdayKey_('', r.stgeName, r.team)] : null);
+    return Object.assign(r, { overrideDays: o ? o.days : null, overrideNote: o ? o.note : '', overrideBy: o ? o.updatedBy : '', overrideAt: o ? o.updatedAt : '', finalDays: o ? o.days : r.calculatedDays });
   });
-  return { success: true, judgeUntil: base.judgeUntil, lastScanDate: base.lastScanDate, rows: rows };
+  const sheetUntil = sheet.until ? month + '-' + String(sheet.untilMin).padStart(2, '0') : '';
+  // judgeUntil = the day every row is counted up to (payroll warns when it is before the month end).
+  const judgeUntil = scanRows === rows.length ? base.judgeUntil : !scanRows ? sheetUntil : [sheetUntil, base.judgeUntil].sort()[0];
+  return { success: true, judgeUntil: judgeUntil, scanUntil: base.judgeUntil, lastScanDate: base.lastScanDate, sheetUntil: sheetUntil, sheetName: sheet.sheetName || '',
+    sheetReadAt: sheet.readAt || '', sheetErrors: sheet.errors, unmatched: sheet.unmatched, scanRows: scanRows, rows: rows };
 }
 
 function saveWorkdayOverrides(yearMonth, entries, currentUser, clientIp) {

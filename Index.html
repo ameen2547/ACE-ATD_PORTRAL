@@ -2111,8 +2111,8 @@
               <button type="button" class="btn btn-outline-secondary btn-sm" id="btnExportWorkdays"><i class="fa-solid fa-file-excel me-1"></i>Excel</button>
             </div>
           </div>
-          <div class="alert alert-light border small mb-3" id="wdInfo">ระบบคำนวณ "วันมาทำงาน" จากข้อมูลสแกนนิ้วให้อัตโนมัติ ถ้าต้องการใช้ตัวเลขอื่น ให้พิมพ์ในช่อง "กรอกเอง" แล้วกดบันทึก (เว้นว่าง = ใช้ค่าที่ระบบคำนวณ) ค่าที่กรอกจะถูกใช้ในไฟล์สรุปทำเงินเดือนด้วย</div>
-          <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>พนักงาน</th><th>ทีม</th><th class="text-center">ตามตาราง</th><th class="text-center">มาทำงาน</th><th class="text-center">ลา</th><th class="text-center">ขาด</th><th class="text-center">วันหยุด</th><th class="text-center" style="width:110px">กรอกเอง (วัน)</th><th style="min-width:160px">หมายเหตุ</th><th class="text-center">ใช้คำนวณ</th></tr></thead><tbody id="wdTableBody"><tr><td colspan="10" class="text-center text-muted">เลือกเดือนแล้วกด "คำนวณ"</td></tr></tbody><tfoot id="wdTableFoot"></tfoot></table></div>
+          <div class="alert alert-light border small mb-3" id="wdInfo">ระบบนับ "วันมาทำงาน" จากชีตรายเดือนให้อัตโนมัติ คนที่ไม่มีข้อมูลในชีตใช้สแกนนิ้วแทน ถ้าต้องการใช้ตัวเลขอื่น ให้พิมพ์ในช่อง "กรอกเอง" แล้วกดบันทึก (เว้นว่าง = ใช้ค่าที่ระบบคำนวณ) ค่าที่กรอกจะถูกใช้ในไฟล์สรุปทำเงินเดือนด้วย</div>
+          <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>พนักงาน</th><th>ทีม</th><th class="text-center">ตามกะ</th><th class="text-center">มาทำงาน</th><th class="text-center">สแกนนิ้ว</th><th class="text-center">ลา</th><th class="text-center">ขาด</th><th class="text-center">วันหยุด</th><th class="text-center" style="width:110px">กรอกเอง (วัน)</th><th style="min-width:160px">หมายเหตุ</th><th class="text-center">ใช้คำนวณ</th></tr></thead><tbody id="wdTableBody"><tr><td colspan="11" class="text-center text-muted">เลือกเดือนแล้วกด "คำนวณ"</td></tr></tbody><tfoot id="wdTableFoot"></tfoot></table></div>
         </div>
       </section>
 
@@ -8823,19 +8823,33 @@ function handleSavePositions() {
     /* ---------- Admin: working-day calculation ---------- */
     let workdayCache = null;
     const workdayDirty = {};
+    const WD_SCAN_BADGE = ' \x3Cspan class="badge bg-secondary-subtle text-secondary-emphasis">สแกน\x3C/span>';
     const WD_BADGE = ' \x3Cspan class="badge bg-primary-subtle text-primary-emphasis">กรอกเอง\x3C/span>';
     function initWorkdaysPage() {
       if (!$('#wdMonth').val()) { $('#wdMonth').val(currentMonthValue()); fillTeamSelects(['#wdTeam']); }
       loadWorkdays();
     }
     function workdayRowKey(r) { return (r.employeeId || '') + '|' + r.stgeName + '|' + r.team; }
+    // Which source the day counts came from, and what needs a look.
+    function workdayInfoHtml_(res) {
+      const lines = [];
+      if (res.sheetUntil) {
+        lines.push('นับวันมาทำงานจากชีตรายเดือน \x3Cb>' + escapeHtml(res.sheetName) + '\x3C/b> ถึงวันที่ ' + escapeHtml(res.sheetUntil) + ' · สแกนนิ้วถึงวันที่ ' + escapeHtml(res.scanUntil || '-') + ' (แสดงไว้เทียบ ตัวเข้มคือไม่ตรงกับชีต)');
+        if (res.scanRows) lines.push(res.scanRows + ' คนไม่มีข้อมูลในชีต จึงนับจากสแกนนิ้ว');
+      } else {
+        lines.push('\x3Cb>เดือนนี้นับจากสแกนนิ้ว\x3C/b> ถึงวันที่ ' + escapeHtml(res.scanUntil || '-') + ' เพราะ' + escapeHtml((res.sheetErrors || [])[0] || 'ยังไม่มีข้อมูลในชีตรายเดือน'));
+      }
+      if ((res.unmatched || []).length) lines.push('\x3Cspan class="text-danger">ชื่อในชีตที่ไม่ตรงกับทะเบียนพนักงาน (ยังไม่ถูกนับ): ' + escapeHtml(res.unmatched.join(', ')) + '\x3C/span>');
+      lines.push('พิมพ์ในช่อง "กรอกเอง" แล้วกดบันทึกเพื่อใช้ตัวเลขของคุณแทน (เว้นว่าง = ใช้ค่าที่ระบบนับ) ตัวเลขช่อง "ใช้คำนวณ" ใช้ในสรุปทำเงินเดือนด้วย');
+      return lines.join('\x3Cbr>');
+    }
     function loadWorkdays() {
       if (Object.keys(workdayDirty).length && !window.confirm('มีค่าที่ยังไม่ได้บันทึก ต้องการคำนวณใหม่และทิ้งค่าที่แก้ไว้หรือไม่?')) return;
       Object.keys(workdayDirty).forEach(function(k) { delete workdayDirty[k]; });
       callServer('getWorkdayCalc', [$('#wdMonth').val(), $('#wdTeam').val(), currentUser], function(res) {
         workdayCache = res && res.success ? res : null;
-        if (!workdayCache) { $('#wdTableBody').html('\x3Ctr>\x3Ctd colspan="10" class="text-center text-muted">' + escapeHtml((res && res.message) || 'คำนวณไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
-        $('#wdInfo').text('ข้อมูลสแกนถึงวันที่ ' + (res.judgeUntil || '-') + ' · วันหลังจากนี้ยังไม่นับ · พิมพ์ในช่อง "กรอกเอง" เพื่อใช้ตัวเลขของคุณแทน (เว้นว่าง = ใช้ค่าที่ระบบคำนวณ) แล้วกดบันทึก ค่าที่กรอกจะใช้ในไฟล์สรุปทำเงินเดือนด้วย');
+        if (!workdayCache) { $('#wdTableBody').html('\x3Ctr>\x3Ctd colspan="11" class="text-center text-muted">' + escapeHtml((res && res.message) || 'คำนวณไม่สำเร็จ') + '\x3C/td>\x3C/tr>'); return; }
+        $('#wdInfo').html(workdayInfoHtml_(res));
         renderWorkdays();
       }, 'กำลังคำนวณวันทำงาน...');
     }
@@ -8846,7 +8860,7 @@ function handleSavePositions() {
       const q = String($('#wdSearch').val() || '').trim().toLowerCase();
       const rows = workdayCache.rows.slice().sort(function(a, b) { return a.team.localeCompare(b.team) || a.stgeName.localeCompare(b.stgeName); })
         .filter(function(r) { return !q || (r.stgeName + ' ' + (r.fullName || '') + ' ' + (r.employeeId || '')).toLowerCase().indexOf(q) >= 0; });
-      if (!rows.length) { $body.append('\x3Ctr>\x3Ctd colspan="10" class="text-center text-muted">ไม่พบพนักงาน\x3C/td>\x3C/tr>'); $('#wdTableFoot').empty(); return; }
+      if (!rows.length) { $body.append('\x3Ctr>\x3Ctd colspan="11" class="text-center text-muted">ไม่พบพนักงาน\x3C/td>\x3C/tr>'); $('#wdTableFoot').empty(); return; }
       let total = 0;
       rows.forEach(function(r) {
         const key = workdayRowKey(r);
@@ -8856,12 +8870,12 @@ function handleSavePositions() {
         const finalDays = val === '' ? r.calculatedDays : Number(val);
         total += Number(finalDays) || 0;
         const by = r.overrideBy ? '\x3Cdiv class="small text-muted">แก้โดย ' + escapeHtml(r.overrideBy) + ' ' + escapeHtml(r.overrideAt) + '\x3C/div>' : '';
-        $body.append('\x3Ctr data-key="' + escapeHtml(key) + '">\x3Ctd>\x3Cstrong>' + escapeHtml(r.stgeName) + '\x3C/strong>\x3Cdiv class="small text-muted">' + escapeHtml(r.employeeId || '') + '\x3C/div>\x3C/td>\x3Ctd>' + escapeHtml(r.team) + '\x3C/td>\x3Ctd class="text-center">' + r.scheduledDays + '\x3C/td>\x3Ctd class="text-center">' + r.calculatedDays + '\x3C/td>\x3Ctd class="text-center">' + r.leaveDays + '\x3C/td>\x3Ctd class="text-center text-danger">' + r.absentDays + '\x3C/td>\x3Ctd class="text-center">' + r.holidayDays + '\x3C/td>' +
+        $body.append('\x3Ctr data-key="' + escapeHtml(key) + '">\x3Ctd>\x3Cstrong>' + escapeHtml(r.stgeName) + '\x3C/strong>\x3Cdiv class="small text-muted">' + escapeHtml(r.employeeId || '') + '\x3C/div>\x3C/td>\x3Ctd>' + escapeHtml(r.team) + '\x3C/td>\x3Ctd class="text-center">' + r.scheduledDays + '\x3C/td>\x3Ctd class="text-center">' + r.calculatedDays + (r.daySource === 'SCAN' && workdayCache.sheetUntil ? WD_SCAN_BADGE : '') + '\x3C/td>\x3Ctd class="text-center ' + (r.daySource === 'SHEET' && r.scanDays !== r.calculatedDays ? 'text-warning-emphasis fw-bold' : 'text-muted') + '">' + r.scanDays + '\x3C/td>\x3Ctd class="text-center">' + r.leaveDays + '\x3C/td>\x3Ctd class="text-center text-danger">' + r.absentDays + '\x3C/td>\x3Ctd class="text-center">' + r.holidayDays + '\x3C/td>' +
           '\x3Ctd>\x3Cinput type="number" class="form-control form-control-sm text-center wd-days' + (d ? ' border-warning' : '') + '" min="0" max="31" step="0.5" placeholder="' + r.calculatedDays + '" value="' + escapeHtml(String(val)) + '">\x3C/td>' +
           '\x3Ctd>\x3Cinput type="text" class="form-control form-control-sm wd-note" maxlength="200" placeholder="เหตุผล (ถ้ามี)" value="' + escapeHtml(note) + '">' + by + '\x3C/td>' +
           '\x3Ctd class="text-center fw-bold wd-final">' + finalDays + (val !== '' ? WD_BADGE : '') + '\x3C/td>\x3C/tr>');
       });
-      $('#wdTableFoot').html('\x3Ctr>\x3Cth colspan="9" class="text-end">รวมวันทำงานที่ใช้คำนวณ (' + rows.length + ' คน)\x3C/th>\x3Cth class="text-center">' + total + '\x3C/th>\x3C/tr>');
+      $('#wdTableFoot').html('\x3Ctr>\x3Cth colspan="10" class="text-end">รวมวันทำงานที่ใช้คำนวณ (' + rows.length + ' คน)\x3C/th>\x3Cth class="text-center">' + total + '\x3C/th>\x3C/tr>');
     }
     function updateWorkdayDirty() {
       const n = Object.keys(workdayDirty).length;
@@ -8894,8 +8908,8 @@ function handleSavePositions() {
     }
     function exportWorkdays() {
       if (!workdayCache || typeof XLSX === 'undefined') return showModalAlert('ยังไม่มีข้อมูล', 'กด "คำนวณ" ก่อน แล้วจึง Export', 'warning');
-      const rows = [['รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ทีม', 'วันทำงานตามตาราง', 'มาทำงาน (ระบบคำนวณ)', 'ลา', 'ขาด', 'วันหยุด', 'กรอกเอง', 'หมายเหตุ', 'วันทำงานที่ใช้คำนวณ', 'แก้โดย']];
-      workdayCache.rows.forEach(function(r) { rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.scheduledDays, r.calculatedDays, r.leaveDays, r.absentDays, r.holidayDays, r.overrideDays == null ? '' : r.overrideDays, r.overrideNote || '', r.finalDays, r.overrideBy || '']); });
+      const rows = [['รหัสพนักงาน', 'Stage Name', 'ชื่อ-นามสกุล', 'ทีม', 'วันทำงานตามกะ', 'มาทำงาน (ระบบคำนวณ)', 'นับจาก', 'สแกนนิ้ว', 'ลา', 'ขาด', 'วันหยุด', 'กรอกเอง', 'หมายเหตุ', 'วันทำงานที่ใช้คำนวณ', 'แก้โดย']];
+      workdayCache.rows.forEach(function(r) { rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.scheduledDays, r.calculatedDays, r.daySource === 'SHEET' ? 'ชีตรายเดือน' : 'สแกนนิ้ว', r.scanDays, r.leaveDays, r.absentDays, r.holidayDays, r.overrideDays == null ? '' : r.overrideDays, r.overrideNote || '', r.finalDays, r.overrideBy || '']); });
       const book = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), 'วันทำงาน');
       writeReportXlsx_(book, 'ACE_Workdays_' + $('#wdMonth').val() + '.xlsx');
@@ -9371,11 +9385,11 @@ function handleSavePositions() {
         const rows = [header];
         res.rows.slice().sort(function(a, b) { return a.team.localeCompare(b.team) || a.stgeName.localeCompare(b.stgeName); }).forEach(function(r) {
           const byType = r.leaveByType || {};
-          rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.role || '', r.scheduledDays, r.presentDays, r.finalDays, r.absentDays, r.lateDays, r.lateMinutes || 0, r.earlyDays, r.earlyMinutes || 0, r.missingOutDays]
+          rows.push([r.employeeId, r.stgeName, r.fullName, r.team, r.role || '', r.scheduledDays, r.calculatedDays, r.finalDays, r.absentDays, r.lateDays, r.lateMinutes || 0, r.earlyDays, r.earlyMinutes || 0, r.missingOutDays]
             .concat(leaveTypes.map(function(t) { return byType[t[0]] || 0; })).concat([r.leaveDays, r.holidayDays, r.workHours || 0, r.otHours || 0])
             .concat(payMap ? (function(p) { p = p || {}; return [p.contractType || '', p.payType || '', p.payRate ? Number(p.payRate) : '', p.bankName || '', p.bankAccount || '']; })(payMap[String(r.employeeId || '').toUpperCase()]) : []));
         });
-        const note = [['สรุปเงินเดือน ACE WORK ATTENDANCE เดือน ' + month], ['ข้อมูลสแกนถึงวันที่ ' + (res.judgeUntil || '-') + ' · วันหลังจากนี้ยังไม่นับ'], ['สร้างเมื่อ ' + new Date().toLocaleString('th-TH')]];
+        const note = [['สรุปเงินเดือน ACE WORK ATTENDANCE เดือน ' + month], [(res.sheetUntil ? 'วันมาทำงานจากชีตรายเดือน ' + res.sheetName + ' ถึงวันที่ ' + res.sheetUntil + (res.scanRows ? ' (' + res.scanRows + ' คนที่ไม่มีในชีตนับจากสแกนนิ้ว)' : '') + ' · ' : 'วันมาทำงานจากสแกนนิ้ว · ') + 'ข้อมูลสแกนถึงวันที่ ' + (res.scanUntil || '-')], ['สร้างเมื่อ ' + new Date().toLocaleString('th-TH')]];
         const sheet = XLSX.utils.aoa_to_sheet(rows);
         sheet['!cols'] = header.map(function(h, i) { return { wch: i < 5 ? 16 : 12 }; });
         const book = XLSX.utils.book_new();
@@ -9481,7 +9495,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.18.0';
+    const CLIENT_APP_VERSION = '1.19.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
