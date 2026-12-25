@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.19.0';
+const APP_VERSION = '1.20.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.20.0', date: '2026-12-25', title: 'สรุปพนักงานและแท็บแยกตามสถานะ',
+    notes: ['หน้า "จัดการพนักงาน" มีสรุปจำนวนพนักงาน: ทั้งหมด ทำงานอยู่ พ้นสภาพ/ลาออก และบัญชีถูกล็อก',
+      'เห็นจำนวนคนที่ทำงานอยู่แยกตามตำแหน่งและทีม กดเพื่อดูรายชื่อกลุ่มนั้นได้',
+      'แท็บแยกรายชื่อตามสถานะ พร้อมจำนวนคนในแต่ละแท็บ รายงาน PDF และ Excel ออกตามแท็บที่เลือก'] },
   { version: '1.19.0', date: '2026-12-25', title: 'คำนวณวันทำงานจากชีตรายเดือน',
     notes: ['หน้า "คำนวณวันทำงาน" นับวันจากชีตรายเดือน และแสดงวันจากสแกนนิ้วไว้เทียบ',
       'คนที่ไม่มีข้อมูลในชีต หรือเดือนที่ยังไม่มีแผ่นงาน ใช้สแกนนิ้วแทน และมีป้ายบอก',
