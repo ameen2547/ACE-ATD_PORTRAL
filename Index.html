@@ -634,7 +634,7 @@
        restyles every screen without changing their markup.
        ===================================================================== */
     :root {
-      /* Sky (1.26.0): the sky blue and magenta of the ACE logo on white */
+      /* Sky (1.28.0): the sky blue and magenta of the ACE logo on white */
       --lx-bg: #eff7fd;
       --lx-surface: #ffffff;
       --lx-line: #cfe0ed;
@@ -964,18 +964,14 @@
         .wg-table .wg-day { min-width: 24px; width: 24px; padding: .3rem .1rem; }
       }
     /* =====================================================================
-       Layout (1.26.0): sky field, white cards.
-       Computer (992px and up): menu across the top, page name on a sky field, full-width pages.
-       Tablet: light sidebar. Phone: sky header, tab bar on the edge, menu as a bottom sheet.
+       Layout (1.28.0): sky field, white cards.
+       Computer: light sidebar with coloured groups that fold, page name on a sky field.
+       Phone: sky header, tab bar on the edge, menu as a bottom sheet.
        ===================================================================== */
-
-    /* Top menu: drawn by renderTopNav_() from the links in #sidebar */
-    #topNav { display: none; }
-    #topNav, #topNav button { font-family: inherit; }
 
     /* Sidebar */
     body #sidebar { background: var(--lx-surface); color: var(--lx-ink); border-right: 1px solid var(--lx-line); box-shadow: none; }
-    body .sidebar-brand { order: 0; background: transparent; border: 0; min-height: 68px; padding: .9rem 1rem .6rem 1.15rem; color: var(--lx-ink); }
+    body .sidebar-brand { order: 0; flex: none; background: var(--lx-sky-field); border: 0; min-height: 84px; padding: .9rem 1rem .6rem 1.15rem; color: var(--lx-ink); }
     body .sidebar-brand .brand-name { display: block; line-height: 1.15; font-family: var(--lx-display); font-size: 1.02rem; font-weight: 600; letter-spacing: 0; color: var(--lx-ink); }
     body .sidebar-brand .brand-name small { display: block; margin-top: .1rem; font-size: .74rem; font-weight: 400; color: var(--lx-muted); }
     body .sidebar-logo-img { height: 38px; border-radius: 50%; }
@@ -983,12 +979,19 @@
     body .sidebar-brand .btn:hover { color: var(--lx-ink) !important; background: var(--lx-bg); }
     body .nav-menu { order: 1; padding: .25rem .7rem 1rem; scrollbar-color: var(--lx-line) transparent; }
     body .nav-menu::-webkit-scrollbar-thumb { background: var(--lx-line); }
+    body #sidebar .nav-section-title[data-tone] { color: var(--tone) !important; }
+    #sidebar [data-tone] { --tone: #0b5cad; --tone-soft: #dceefb; }
+    #sidebar [data-tone="violet"] { --tone: #6741c9; --tone-soft: #ebe4fd; }
+    #sidebar [data-tone="pink"] { --tone: #b81f86; --tone-soft: #fce0f1; }
+    #sidebar [data-tone="teal"] { --tone: #08766f; --tone-soft: #d3f2ee; }
+    #sidebar [data-tone="orange"] { --tone: #ad4e00; --tone-soft: #ffe8cf; }
+    #sidebar [data-tone="green"] { --tone: #3d7414; --tone-soft: #e3f4d1; }
     body .nav-section-title { margin: 1.05rem 0 .3rem !important; padding: 0 .7rem !important; border: 0 !important; color: var(--lx-muted) !important; font-size: .82rem !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none; }
-    body .nav-menu .nav-link { position: relative; min-height: 38px; margin: 1px 0; padding: .45rem .7rem; gap: .7rem; border: 0 !important; border-radius: 10px; background: transparent; box-shadow: none; color: var(--lx-ink-2) !important; font-size: .92rem; font-weight: 400; line-height: 1.3; }
-    body .nav-menu .nav-link i { flex: 0 0 18px; width: 18px; font-size: .9rem; color: var(--lx-accent); }
+    body .nav-menu .nav-link { position: relative; min-height: 42px; margin: 1px 0; padding: .3rem .6rem; gap: .7rem; border: 0 !important; border-radius: 10px; background: transparent; box-shadow: none; color: var(--lx-ink-2) !important; font-size: .92rem; font-weight: 400; line-height: 1.3; }
+    body .nav-menu .nav-link i { display: grid; flex: 0 0 30px; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: var(--tone-soft, var(--lx-accent-soft)); color: var(--tone, var(--lx-accent)); font-size: .88rem; }
     body .nav-menu .nav-link:hover { background: var(--lx-bg); color: var(--lx-ink) !important; transform: none; }
-    body .nav-menu .nav-link.active { background: var(--lx-accent); color: #fff !important; font-weight: 600; }
-    body .nav-menu .nav-link.active i { color: #fff; }
+    body .nav-menu .nav-link.active { background: var(--tone, var(--lx-accent)); color: #fff !important; font-weight: 600; }
+    body .nav-menu .nav-link.active i { background: rgba(255, 255, 255, .22); color: #fff; }
     body .nav-menu .nav-link .badge { margin-left: auto !important; }
     body #btnConfirmLogout, body #btnConfirmLogout i { color: var(--lx-bad) !important; }
     body #btnConfirmLogout { margin-top: .6rem !important; }
@@ -1125,6 +1128,7 @@
     .my-sched-month .btn { min-width: 44px; min-height: 44px; }
     .my-sched-sum { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin-bottom: .9rem; color: var(--lx-muted); font-size: .9rem; }
     .my-sched-sum b { margin-left: .3rem; color: var(--lx-ink); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    #hrRecordModal.is-loading .nav-tabs { visibility: hidden; }
     #mySchedBody .wg-cal-day { width: 100%; min-width: 0; min-height: 54px; padding: .25rem .1rem; overflow: hidden; font-family: inherit; }
     #mySchedBody .wg-cal-day .wg-cal-team { max-width: 100%; font-size: .68rem; }
     #mySchedBody .wg-cal-day.my-today b { padding: 0 .4rem; border-radius: 99px; background: var(--lx-pop); color: #fff; }
@@ -1134,58 +1138,32 @@
 
     @media (min-width: 769px) {
       body #btnCloseSidebar { display: none; }
+      /* A group title folds its links; the open page stays visible. */
+      body .nav-section-title { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin: .7rem 0 .15rem !important; padding: 0 .6rem !important; border-radius: 8px; color: var(--tone) !important; font-size: .88rem !important; font-weight: 600 !important; cursor: pointer; }
+      body .nav-section-title:hover { background: var(--tone-soft); }
+      body .nav-section-title:focus-visible { outline: 2px solid var(--tone); outline-offset: -2px; }
+      .nav-section-title::after { content: '\f078'; font: 900 .62rem 'Font Awesome 6 Free'; transition: transform .15s; }
+      .nav-section-title[aria-expanded="false"]::after { transform: rotate(-90deg); }
+      body #sidebar:not(.compact) .nav-link.nav-folded { display: none; }
       body #sidebar.compact .sidebar-brand { flex-direction: column; gap: .4rem; }
       body #sidebar.compact .nav-link { justify-content: center; padding: .6rem 0; }
-      body #sidebar.compact .nav-section-title { display: block !important; height: 1px; margin: .6rem .5rem !important; padding: 0 !important; overflow: hidden; background: var(--lx-line); }
+      body #sidebar.compact .nav-section-title::after { display: none; }
+      body #sidebar.compact .nav-section-title { display: block !important; min-height: 0; height: 1px; margin: .6rem .5rem !important; padding: 0 !important; overflow: hidden; background: var(--lx-line); }
       body #sidebar.compact .user-profile-card { grid-template-columns: 1fr; justify-items: center; padding: .8rem 0; }
       body #sidebar.compact #btnEditAdminTiktok, body #sidebar.compact .nav-link .badge, body #sidebar.compact .sidebar-app-version { display: none !important; }
-      .emp-side { position: sticky; top: 88px; }
+      .emp-side { position: sticky; top: 100px; }
       body .table .btn-group .btn { white-space: nowrap; font-size: .82rem; }
     }
     @media (min-width: 992px) {
-      body #sidebar, body #btnToggleSidebar { display: none !important; }
-      body #main-content, body #main-content.expanded { width: 100% !important; margin-left: 0 !important; }
-      body #main-content { background: linear-gradient(var(--lx-sky-field) 0 300px, var(--lx-bg) 300px) !important; }
+      body #main-content { background: linear-gradient(var(--lx-sky-field) 0 280px, var(--lx-bg) 280px) !important; }
       body:has(#view-login:not(.d-none)) #main-content { background: var(--lx-surface) !important; }
-
-      #topNav { position: sticky; top: 0; z-index: 1030; display: flex; align-items: stretch; gap: 1.25rem; height: 68px; padding: 0 clamp(1rem, 2.5vw, 2.5rem); background: var(--lx-surface); box-shadow: 0 1px 0 var(--lx-line); }
-      .tn-brand { display: flex; flex: none; align-items: center; gap: .65rem; font-family: var(--lx-display); font-weight: 600; font-size: 1.02rem; line-height: 1.1; white-space: nowrap; }
-      .tn-brand img { width: 40px; height: 40px; border-radius: 50%; }
-      .tn-brand small { display: block; margin-top: .12rem; color: var(--lx-muted); font-size: .74rem; font-weight: 400; }
-      .tn-groups { display: flex; flex: 1 1 auto; min-width: 0; gap: .15rem; overflow-x: auto; scrollbar-width: none; }
-      .tn-groups::-webkit-scrollbar { display: none; }
-      .tn-item { position: relative; display: inline-flex; flex: none; align-items: center; gap: .45rem; padding: 0 .8rem; border: 0; background: none; color: var(--lx-ink-2); font-size: .98rem; white-space: nowrap; }
-      .tn-item > i { color: var(--lx-muted); font-size: .68rem; }
-      .tn-item::after { content: ''; position: absolute; right: .8rem; bottom: 0; left: .8rem; height: 4px; border-radius: 4px 4px 0 0; background: transparent; }
-      .tn-item:hover, .tn-item[aria-expanded="true"] { background: var(--lx-bg); color: var(--lx-ink); }
-      .tn-item.active { color: var(--lx-ink); font-weight: 600; }
-      .tn-item.active::after { background: var(--lx-pop); }
-      .tn-count { min-width: 1.35rem; padding: 0 .35rem; border-radius: 99px; background: var(--lx-pop); color: #fff; font-size: .78rem; font-weight: 600; line-height: 1.35rem; text-align: center; }
-      .tn-me { display: flex; flex: none; align-items: center; gap: .6rem; padding: 0 .5rem; border: 0; background: none; color: var(--lx-ink); text-align: left; line-height: 1.2; }
-      .tn-me:hover, .tn-me[aria-expanded="true"] { background: var(--lx-bg); }
-      .tn-me img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--badge-ink); }
-      .tn-me b { display: block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; font-size: .95rem; white-space: nowrap; }
-      .tn-me small { display: block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; color: var(--lx-muted); font-size: .82rem; white-space: nowrap; }
-      .tn-me > i { color: var(--lx-muted); font-size: .68rem; }
-      .tn-panel { position: absolute; top: calc(100% + 1px); display: grid; min-width: 270px; max-height: calc(100vh - 90px); padding: .5rem; overflow-y: auto; border-radius: 0 0 var(--lx-radius) var(--lx-radius); background: var(--lx-surface); box-shadow: 0 18px 36px rgba(15, 35, 64, .2); }
-      .tn-panel button { display: flex; align-items: center; gap: .8rem; min-height: 46px; padding: .4rem .9rem .4rem .5rem; border: 0; border-radius: 12px; background: none; color: var(--lx-ink); font-size: .96rem; text-align: left; }
-      .tn-panel button > i { display: grid; flex: 0 0 34px; height: 34px; place-items: center; border-radius: 10px; background: var(--lx-accent-soft); color: var(--lx-accent); font-size: .92rem; }
-      .tn-panel button:hover { background: var(--lx-bg); }
-      .tn-panel button.active { background: var(--lx-accent-soft); font-weight: 600; }
-      .tn-panel button.active > i { background: var(--lx-accent); color: #fff; }
-      .tn-panel button.text-danger > i { background: #fbe9e7; color: var(--lx-bad); }
-      .tn-panel button .tn-count { margin-left: auto; }
-      .tn-panel p { margin: .35rem .6rem; color: var(--lx-muted); font-size: .82rem; }
-      #topNav button:focus-visible { outline: 3px solid var(--lx-accent); outline-offset: -3px; }
-
-      body .top-navbar { position: static; z-index: 1020; min-height: 0; padding: 1.5rem clamp(1rem, 2.5vw, 2.5rem) .4rem; background: transparent; }
+      body .top-navbar { min-height: 84px; padding: .9rem clamp(1rem, 2.5vw, 2.5rem) .6rem; }
       body .page-heading { flex-direction: column-reverse; gap: 0; }
-      body #pageTitle { font-size: clamp(1.7rem, 2.3vw, 2.2rem); line-height: 1.25; }
-      body #pageGroup { font-size: 1rem; }
+      body #pageTitle { font-size: clamp(1.45rem, 2vw, 1.9rem); line-height: 1.25; }
+      body #pageGroup { font-size: .95rem; }
       body #main-content > .container-fluid { padding: 1rem clamp(1rem, 2.5vw, 2.5rem) 2.5rem !important; }
       body #main-content .card-custom:not(#view-login .card-custom):not(.emp-badge), body .kpi-card { box-shadow: 0 1px 2px rgba(15, 35, 64, .06) !important; }
     }
-    @media (min-width: 992px) and (max-width: 1199px) { .tn-item { padding: 0 .55rem; font-size: .92rem; } .tn-item::after { right: .55rem; left: .55rem; } .tn-brand span, .tn-me span { display: none; } }
     @media (max-width: 1199px) { body .top-navbar .client-ip, body .kpi-card .kpi-icon { display: none !important; } }
     @media (max-width: 991px) and (min-width: 769px) { body #pageGroup, body .server-clock-badge { display: none !important; } }
 
@@ -1215,7 +1193,7 @@
       /* Menu: bottom sheet with tiles */
       body #sidebar, body #sidebar.compact { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 88vh; max-height: 88dvh; border: 0; border-radius: 24px 24px 0 0; transform: translateY(105%); visibility: hidden; transition: transform .28s cubic-bezier(.2, .75, .25, 1), visibility 0s .28s; }
       body #sidebar.active { transform: translateY(0); visibility: visible; transition: transform .28s cubic-bezier(.2, .75, .25, 1); }
-      body #sidebar .sidebar-brand { flex: none; flex-direction: row; padding: 1rem 1rem .5rem !important; }
+      body #sidebar .sidebar-brand { min-height: 0; flex-direction: row; background: transparent; padding: 1rem 1rem .5rem !important; }
       body #sidebar .sidebar-brand .btn { width: 44px; height: 44px; font-size: 1.1rem; }
       body #btnSidebarCompact { display: none; }
       body #sidebar .user-profile-card { order: 0; grid-template-columns: 44px minmax(0, 1fr) auto; margin: 0 1rem .25rem; padding: .7rem .8rem !important; border: 0; border-radius: 16px; background: var(--lx-sky-field); }
@@ -1227,9 +1205,9 @@
       body .nav-menu > div, body .nav-section-title, body #btnConfirmLogout { grid-column: 1 / -1; }
       body .nav-section-title { margin: .8rem 0 0 !important; padding: 0 .2rem !important; color: var(--lx-ink) !important; font-size: .92rem !important; font-weight: 600 !important; }
       body .nav-menu .nav-link, body #sidebar.compact .nav-menu .nav-link { flex-direction: column; justify-content: flex-start; gap: .4rem; min-height: 92px; margin: 0; padding: .75rem .35rem .5rem; border-radius: 16px; background: var(--lx-bg); font-size: .84rem; line-height: 1.25; text-align: center; }
-      body .nav-menu .nav-link i { flex: 0 0 24px; width: auto; margin: 0 !important; font-size: 1.2rem; line-height: 24px; }
+      body .nav-menu .nav-link i { flex: 0 0 38px; width: 38px; height: 38px; margin: 0 !important; border-radius: 12px; font-size: 1.1rem; }
       body .nav-menu .nav-link .badge { position: absolute; top: .45rem; right: .45rem; }
-      body .nav-menu .nav-link.active { background: var(--lx-accent); }
+      body .nav-menu .nav-link.active { background: var(--tone, var(--lx-accent)); }
       body #sidebar #btnConfirmLogout { flex-direction: row; justify-content: center !important; min-height: 50px; margin-top: .4rem !important; padding: .5rem; background: transparent !important; }
 
       /* Pages */
@@ -1267,8 +1245,8 @@
     #viewAsBar { position: sticky; top: 0; z-index: 1031; display: flex; align-items: center; gap: .7rem; height: 48px; padding: 0 clamp(1rem, 2vw, 1.75rem); background: #e8a23a; color: #121117; font-size: .92rem; }
     #viewAsBar .view-as-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     body #viewAsBar .btn { flex: none; min-height: 34px; padding-block: .2rem; }
-    body.viewing-as .top-navbar, body.viewing-as #topNav { top: 48px; }
-    body.viewing-as .emp-side { top: 136px; }
+    body.viewing-as .top-navbar { top: 48px; }
+    body.viewing-as .emp-side { top: 148px; }
     body.viewing-as .nav-link[data-tab="account-sessions"] { display: none !important; }
     .dev-people { border: 1px solid var(--lx-line); border-radius: 12px; overflow: hidden; }
     .dev-person { display: flex; align-items: center; gap: .75rem; padding: .6rem .85rem; }
@@ -1306,7 +1284,7 @@
 
     <div class="nav-menu">
       <div id="navEmployee" class="d-none">
-        <div class="nav-section-title">เมนูพนักงาน</div>
+        <div class="nav-section-title" data-tone="blue">เมนูพนักงาน</div>
         <a class="nav-link active" data-tab="emp-dashboard">
           <i class="fa-solid fa-gauge"></i> <span data-i18n="navDashboard">หน้าหลัก (Dashboard)</span>
         </a>
@@ -1322,26 +1300,26 @@
       </div>
 
       <div id="navAdmin" class="d-none">
-        <div class="nav-section-title">ระบบจัดการพนักงาน</div>
+        <div class="nav-section-title" data-tone="blue">พนักงานและทีม</div>
         <a class="nav-link active" data-tab="admin-hr">
           <i class="fa-solid fa-id-card-clip"></i> <span>ทะเบียนพนักงาน</span>
         </a>
         <a class="nav-link" data-tab="admin-members">
           <i class="fa-solid fa-users"></i> <span data-i18n="navMembers">จัดการพนักงาน & สิทธิ์</span>
         </a>
-        <div class="nav-section-title">ภาพรวมการทำงาน</div>
+        <a class="nav-link" data-tab="admin-shifts">
+          <i class="fa-solid fa-business-time"></i> <span data-i18n="navShifts">ตั้งค่ากะเวลาตามทีม & ตำแหน่ง</span>
+        </a>
+        <div class="nav-section-title" data-tone="pink">ภาพรวมและรายงาน</div>
         <a class="nav-link" data-tab="admin-analytics">
           <i class="fa-solid fa-chart-line"></i> <span data-i18n="navAnalytics">วิเคราะห์สถิติ & กราฟ</span>
         </a>
-        <a class="nav-link" data-tab="admin-upload">
-          <i class="fa-solid fa-file-excel"></i> <span data-i18n="navImport">นำเข้าไฟล์แสกนนิ้ว</span>
-        </a>
-        <div class="nav-section-title">รายงานและเวลาทำงาน</div>
         <a class="nav-link" data-tab="admin-reports">
           <i class="fa-solid fa-chart-column"></i> <span data-i18n="navReports">รายงานสรุป & Export</span>
         </a>
-        <a class="nav-link" data-tab="admin-overtime">
-          <i class="fa-solid fa-business-time"></i> <span data-i18n="navOvertime">บันทึก OT รายเดือน</span>
+        <div class="nav-section-title" data-tone="teal">เวลาทำงาน</div>
+        <a class="nav-link" data-tab="admin-upload">
+          <i class="fa-solid fa-file-excel"></i> <span data-i18n="navImport">นำเข้าไฟล์แสกนนิ้ว</span>
         </a>
         <a class="nav-link" data-tab="admin-workgrid">
           <i class="fa-solid fa-table-cells"></i> <span>ตารางงานรายเดือน</span>
@@ -1349,20 +1327,19 @@
         <a class="nav-link" data-tab="admin-exceptions">
           <i class="fa-solid fa-user-clock"></i> <span>ขาดงาน / ออกก่อนเวลา</span>
         </a>
-        <a class="nav-link" data-tab="admin-workdays">
-          <i class="fa-solid fa-calendar-check"></i> <span>คำนวณวันทำงาน</span>
-        </a>
         <a class="nav-link" data-tab="admin-leave">
           <i class="fa-solid fa-umbrella-beach"></i> <span>วันลา &amp; วันหยุด</span> <span class="badge bg-danger ms-1 d-none" id="navLeavePendingBadge">0</span>
         </a>
-        <div class="nav-section-title">ทีมและกะเวลา</div>
-        <a class="nav-link" data-tab="admin-shifts">
-          <i class="fa-solid fa-business-time"></i> <span data-i18n="navShifts">ตั้งค่ากะเวลาตามทีม & ตำแหน่ง</span>
+        <a class="nav-link" data-tab="admin-overtime">
+          <i class="fa-solid fa-business-time"></i> <span data-i18n="navOvertime">บันทึก OT รายเดือน</span>
+        </a>
+        <a class="nav-link" data-tab="admin-workdays">
+          <i class="fa-solid fa-calendar-check"></i> <span>คำนวณวันทำงาน</span>
         </a>
       </div>
 
       <div id="navSuperAdmin" class="d-none">
-        <div class="nav-section-title">จัดการระบบ</div>
+        <div class="nav-section-title" data-tone="orange">จัดการระบบ</div>
         <a class="nav-link" data-tab="super-users">
           <i class="fa-solid fa-users-gear"></i> <span data-i18n="navAdmins">จัดการผู้ดูแลระบบ</span>
         </a>
@@ -1379,6 +1356,7 @@
           <i class="fa-solid fa-heart-pulse"></i> <span>สถานะระบบ &amp; อัปเดต</span> <span class="badge bg-danger ms-1 d-none" id="navStatusBadge">!</span>
         </a>
       </div>
+      <div class="nav-section-title" data-tone="green">บัญชีและแอป</div>
       <a class="nav-link d-none" data-tab="dev-view" id="navDevMode">
         <i class="fa-solid fa-user-secret"></i> <span>โหมดนักพัฒนา</span>
       </a>
@@ -1426,12 +1404,6 @@
       <span class="view-as-text">กำลังดูหน้าของ <strong id="viewAsName"></strong> · ดูอย่างเดียว</span>
       <button type="button" class="btn btn-sm btn-light fw-bold" id="btnStopViewAs">ออก</button>
     </div>
-    <nav id="topNav" class="d-none" aria-label="เมนูหลัก">
-      <div class="tn-brand"><img id="topNavLogo" src="" alt=""><span>ACE WORK<small>ATTENDANCE</small></span></div>
-      <div class="tn-groups" id="topNavGroups"></div>
-      <button type="button" class="tn-me" id="topNavMe" aria-expanded="false" aria-controls="topNavPanel"><img id="topNavAvatar" src="" alt=""><span><b id="topNavName"></b><small id="topNavRole"></small></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
-      <div class="tn-panel d-none" id="topNavPanel"></div>
-    </nav>
     <header class="top-navbar">
       <div class="d-flex align-items-center gap-2 gap-md-3">
         <button id="btnToggleSidebar" class="btn btn-light d-none">
@@ -2975,6 +2947,7 @@
           <h6 id="loadingModalTitle" class="fw-bold text-secondary mb-0">กำลังดำเนินการ...</h6>
           <div id="loadingElapsed" class="small text-muted mt-2 d-none" aria-live="polite">เวลาที่ผ่านไป: 00:00</div>
           <div id="loadingServerClock" class="small text-primary mt-1 d-none" aria-live="polite"><i class="fa-solid fa-server me-1"></i>เวลาเซิร์ฟเวอร์: กำลังเชื่อมต่อ...</div>
+          <div id="loadingGiveUp" class="mt-3 d-none"><p class="small text-muted mb-2">ใช้เวลานานกว่าปกติ งานอาจยังทำต่ออยู่ที่เซิร์ฟเวอร์</p><button type="button" class="btn btn-sm btn-outline-secondary" onclick="hideModalLoading()">ปิดหน้าต่างนี้</button></div>
         </div>
       </div>
     </div>
@@ -3363,9 +3336,11 @@
           getOvertimeLogs: 1, getMyOvertimeLogs: 1, getOvertimeTeamOptions: 1, getPositionsList: 1,
           getEmployeeAttendance: 1, getMemberProfileDetails: 1, getLeaveOptions: 1, getHolidays: 1,
           getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1, getMonthlyWorkGrid: 1, getMyWorkGrid: 1,
-          getTimeCorrections: 1, getMyTimeCorrections: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
+          getTimeCorrections: 1, getMyTimeCorrections: 1, getEmployeeRecord: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
         };
-        const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1, getDevMode: 1 };
+        const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1, getDevMode: 1,
+          getEmployeeHub: 1, getTikTokProfile: 1, getQrAccess: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getArchiveStatus: 1, getPayrollProfileMap: 1, listAccountSessions: 1, registerSessionDevice: 1,
+          aceGetBootstrap: 1, aceSchedBootstrap: 1, aceWorkBootstrap: 1, acePayBootstrap: 1, aceLineBootstrap: 1, aceWorkMyNotifications: 1 };
         /* Called without an account, so they also work while an admin views an employee's pages. */
         const PUBLIC_METHODS = { getServerClockTime: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getEmployeeLoginNameOptions: 1 };
         const store = {};
@@ -3846,19 +3821,55 @@
 
     /* Profile pictures: the TikTok picture when there is a TikTok ID, otherwise (or when TikTok
        has no picture) the company logo. */
-    function getTikTokAvatarUrl(tiktokId, name) {
-      if (tiktokId && String(tiktokId).trim() !== '') {
-        const cleanId = String(tiktokId).replace(/^@/, '').trim();
-        if (/^[A-Za-z0-9._]{1,64}$/.test(cleanId)) return 'https:\/\/unavatar.io/tiktok/' + encodeURIComponent(cleanId) + '?fallback=false';
-      }
-      return companyLogoUrl;
+    /* The last TikTok answers are kept on this device, so a card opened before shows at once. */
+    const TIKTOK_SAVED_KEY = 'ace_tiktok_profiles_v1';
+    let tiktokSaved_ = {};
+    try { tiktokSaved_ = JSON.parse(localStorage.getItem(TIKTOK_SAVED_KEY) || '{}') || {}; } catch (e) {}
+    const tiktokPictureOwner_ = {};
+
+    function tiktokId_(value) {
+      const text = String(value == null ? '' : value).trim(), link = text.match(/tiktok\.com\/@([A-Za-z0-9._]+)/i);
+      const id = (link ? link[1] : text.replace(/^@/, '')).toLowerCase();
+      return /^[a-z0-9._]{1,64}$/.test(id) ? id : '';
     }
+
+    function saveTikTok_(res) {
+      const p = res && res.profile;
+      if (!p || !p.handle) return;
+      tiktokSaved_[p.handle] = { at: Date.now(), res: { success: true, status: 'ok', profile: p, updatedAt: res.updatedAt } };
+      const ids = Object.keys(tiktokSaved_).sort(function(a, b) { return tiktokSaved_[b].at - tiktokSaved_[a].at; });
+      ids.slice(200).forEach(function(id) { delete tiktokSaved_[id]; });
+      try { localStorage.setItem(TIKTOK_SAVED_KEY, JSON.stringify(tiktokSaved_)); } catch (e) {}
+    }
+
+    /* TikTok's own picture link works for about a day after it was read; unavatar.io is slower but always has a link. */
+    function savedTikTokPicture_(id) {
+      const item = id && tiktokSaved_[id], url = item && item.res.profile.avatar;
+      const readAt = url ? Date.parse(String(item.res.updatedAt).replace(' ', 'T') + ':00+07:00') : NaN;
+      if (!(Date.now() - readAt < 86400000)) return '';
+      tiktokPictureOwner_[url] = id;
+      return url;
+    }
+
+    function unavatarUrl_(id) { return 'https:\/\/unavatar.io/tiktok/' + encodeURIComponent(id) + '?fallback=false'; }
+
+    function getTikTokAvatarUrl(tiktokId, name) {
+      const id = tiktokId_(tiktokId);
+      return id ? savedTikTokPicture_(id) || unavatarUrl_(id) : companyLogoUrl;
+    }
+
+    /* Next source when a picture fails: TikTok's link, then unavatar.io, then the company logo. */
     document.addEventListener('error', function(event) {
       const img = event.target;
-      if (!img || img.tagName !== 'IMG' || img.src === companyLogoUrl) return;
-      const spare = img.dataset.tiktokPicture;
-      if (/unavatar\.io/.test(img.src || '') && spare) img.src = spare;
-      else if (/unavatar\.io|ui-avatars\.com/.test(img.src || '') || (spare && img.src === spare)) img.src = companyLogoUrl;
+      if (!img || img.tagName !== 'IMG' || !img.src || img.src === companyLogoUrl) return;
+      const spare = img.dataset.tiktokPicture, owner = tiktokPictureOwner_[img.src];
+      if (/^https:\/\/unavatar\.io\//.test(img.src)) {
+        img.dataset.tiktokNoUnavatar = '1';
+        img.src = spare && img.dataset.tiktokFailed !== spare ? spare : companyLogoUrl;
+      } else if (owner) {
+        img.dataset.tiktokFailed = img.src;
+        img.src = img.dataset.tiktokNoUnavatar ? companyLogoUrl : unavatarUrl_(owner);
+      } else if (/ui-avatars\.com/.test(img.src)) img.src = companyLogoUrl;
     }, true);
 
     /* TikTok profile details on the employee card and the admin profile windows. */
@@ -3899,20 +3910,40 @@
       $(box).html(html).removeClass('d-none');
     }
 
+    /* What this device or the sheet already has is shown at once; TikTok itself is asked afterwards, and only
+       when that is more than 6 hours old. */
     function loadTikTok_(box, picture, tiktokId, admin, refresh) {
-      const state = { admin: admin, picture: picture, tiktokId: tiktokId, res: null };
-      const before = tiktokBoxes_[box];
+      const before = tiktokBoxes_[box], id = tiktokId_(tiktokId);
+      const saved = !refresh && id && tiktokSaved_[id] ? tiktokSaved_[id].res : null;
+      const state = { admin: admin, picture: picture, tiktokId: tiktokId, res: saved };
       tiktokBoxes_[box] = state;
-      if (!refresh) $(picture).removeAttr('data-tiktok-picture');
+      if (!refresh) $(picture).removeAttr('data-tiktok-picture').removeAttr('data-tiktok-failed').removeAttr('data-tiktok-no-unavatar');
       renderTikTok_(box);
       const done = function(res) {
         if (tiktokBoxes_[box] !== state) return; /* another person was opened meanwhile */
-        state.res = res && res.success ? res : before && refresh && before.res ? Object.assign({}, before.res, { status: 'unavailable' }) : { status: 'unavailable', profile: null };
+        const last = state.res && state.res.profile ? state.res : before && refresh ? before.res : null;
+        if (res && res.success) state.res = res.profile || !last || res.status !== 'unavailable' ? res : Object.assign({}, last, { status: 'unavailable' });
+        else state.res = last ? Object.assign({}, last, { status: 'unavailable' }) : { status: 'unavailable', profile: null };
+        saveTikTok_(state.res);
         renderTikTok_(box);
         const spare = state.res.profile && state.res.profile.avatar;
-        if (spare) $(picture).each(function() { this.dataset.tiktokPicture = spare; if (this.src === companyLogoUrl) this.src = spare; });
+        if (!spare) return;
+        tiktokPictureOwner_[spare] = state.res.profile.handle;
+        $(picture).each(function() {
+          this.dataset.tiktokPicture = spare;
+          if (this.dataset.tiktokFailed !== spare && this.src !== spare && (this.src === companyLogoUrl || !this.complete)) this.src = spare;
+        });
       };
-      google.script.run.withSuccessHandler(done).withFailureHandler(function() { done(null); }).getTikTokProfile(currentUser, String(tiktokId || ''), refresh === true);
+      const ask = function(how, next) {
+        google.script.run.withSuccessHandler(next).withFailureHandler(function() { done(null); }).getTikTokProfile(currentUser, String(tiktokId || ''), how);
+      };
+      if (refresh) { ask(true, done); return; }
+      ask('saved', function(res) {
+        if (tiktokBoxes_[box] !== state) return;
+        if (!res || !res.stale) { done(res); return; }
+        if (res.profile) done(res);
+        ask(false, done);
+      });
     }
     /* The employee-card look for the admin pages. card: { kind, name, full, job, info: [[label, value]], tiktokId } */
     function renderIdCard_(id, card, otherPictures) {
@@ -4336,20 +4367,76 @@
       return targetDocument;
     }
 
+    /* ---------- Dialogs ----------
+       Bootstrap ignores show() and hide() while a dialog is still fading, so an answer that came back during
+       the fade left the loading dialog on the page for good. It also gives every dialog the same height, so a
+       message opened from a form could land behind it. Here a call made during a fade is kept and carried out
+       after it, and each dialog opens above the ones that are already open. */
+    function isModalBusy_(el) {
+      const modal = el && bootstrap.Modal.getInstance(el);
+      return !!modal && (modal._isShown || modal._isTransitioning || !!modal.aceClosing);
+    }
+
+    function installModalFixes_() {
+      const proto = bootstrap.Modal.prototype;
+      if (proto.aceFixed) return;
+      proto.aceFixed = true;
+      const show = proto.show, hide = proto.hide;
+      const openDialogs = [];
+      const drop = function(modal) { const i = openDialogs.indexOf(modal); if (i >= 0) openDialogs.splice(i, 1); };
+
+      proto.show = function(relatedTarget) {
+        const modal = this, el = this._element;
+        if (this._isShown) { this.aceNext = null; return; }
+        if (this._isTransitioning || this.aceClosing) { this.aceNext = function() { modal.show(relatedTarget); }; return; }
+        this.aceNext = null;
+        /* A dialog written inside a page would disappear with that page. */
+        if (el.parentNode !== document.body) document.body.appendChild(el);
+        const top = openDialogs.reduce(function(max, m) { return Math.max(max, Number(m._element.style.zIndex) || 1055); }, 1035);
+        openDialogs.push(this);
+        el.style.zIndex = top === 1035 ? '' : String(top + 20);
+        show.call(this, relatedTarget);
+        if (!this._isShown) { drop(this); return; }
+        const backdrop = this._backdrop && this._backdrop._element;
+        if (backdrop) backdrop.style.zIndex = top === 1035 ? '' : String(top + 15);
+      };
+
+      proto.hide = function() {
+        const modal = this;
+        if (!this._isShown) { this.aceNext = null; return; }
+        if (this._isTransitioning) { this.aceNext = function() { modal.hide(); }; return; }
+        this.aceNext = null;
+        if (this._element.contains(document.activeElement)) document.activeElement.blur();
+        this.aceClosing = true;
+        hide.call(this);
+        if (this._isShown) this.aceClosing = false; /* a listener kept it open */
+      };
+
+      const carryOn = function(modal) { const next = modal.aceNext; modal.aceNext = null; if (next) next(); };
+      document.addEventListener('shown.bs.modal', function(e) { const modal = bootstrap.Modal.getInstance(e.target); if (modal) carryOn(modal); });
+      document.addEventListener('hidden.bs.modal', function(e) {
+        const modal = bootstrap.Modal.getInstance(e.target);
+        if (!modal) return;
+        modal.aceClosing = false;
+        drop(modal);
+        const below = openDialogs[openDialogs.length - 1];
+        if (below) {
+          /* Closing the upper dialog unlocks the page and the keyboard trap of the one below. */
+          document.body.classList.add('modal-open');
+          document.body.style.overflow = 'hidden';
+          if (below._focustrap && !below._isTransitioning) { below._focustrap.deactivate(); below._focustrap.activate(); }
+        } else {
+          document.body.style.removeProperty('overflow');
+          document.body.style.removeProperty('padding-right');
+        }
+        carryOn(modal);
+      });
+    }
+
     function showModalAlert(title, message, iconType) {
-      const loadingEl = document.getElementById('loadingModal');
-      const alertEl = document.getElementById('alertModal');
-      // Bootstrap does not support two stacked modals reliably. Wait until the
-      // progress modal has finished closing before presenting the result.
-      if (loadingEl && loadingEl.classList.contains('show')) {
-        $(loadingEl).one('hidden.bs.modal', function() {
-          renderModalAlert(title, message, iconType);
-        });
-        const loadingInstance = bootstrap.Modal.getInstance(loadingEl);
-        if (loadingInstance) loadingInstance.hide();
-        return;
-      }
-      renderModalAlert(title, message, iconType);
+      // The result replaces the progress dialog.
+      if (isModalBusy_(document.getElementById('loadingModal'))) hideModalLoading(function() { renderModalAlert(title, message, iconType); });
+      else renderModalAlert(title, message, iconType);
     }
 
     function renderModalAlert(title, message, iconType) {
@@ -4481,6 +4568,10 @@
         }
         modalInstance.show();
       };
+      /* A call whose answer is lost would leave the page locked: offer a way out after a while. */
+      $('#loadingGiveUp').addClass('d-none');
+      if (window.lxLoadingSlow) window.clearTimeout(window.lxLoadingSlow);
+      window.lxLoadingSlow = window.setTimeout(function() { $('#loadingGiveUp').removeClass('d-none'); }, 60000);
       if (showElapsed) openDialog();
       else window.lxLoadingDelay = window.setTimeout(openDialog, 450);
     }
@@ -4507,9 +4598,10 @@
       window.loadingElapsedTimer = null;
       $('#loadingElapsed').addClass('d-none');
       $('#loadingServerClock').addClass('d-none');
+      if (window.lxLoadingSlow) window.clearTimeout(window.lxLoadingSlow);
       const modalEl = document.getElementById('loadingModal');
       const modalInstance = bootstrap.Modal.getInstance(modalEl);
-      if (!modalInstance || !modalEl.classList.contains('show')) {
+      if (!modalInstance || !isModalBusy_(modalEl)) {
         if (typeof onHidden === 'function') onHidden();
         return;
       }
@@ -4523,12 +4615,13 @@
       };
       if (typeof onHidden === 'function') {
         $(modalEl).one('hidden.bs.modal', finishCallback);
-        callbackFallback = window.setTimeout(finishCallback, 600);
+        callbackFallback = window.setTimeout(finishCallback, 1500);
       }
       modalInstance.hide();
     }
 
     function bindEventListeners() {
+      installModalFixes_();
       setupMobileResponsiveTables();
       $('#mobileInstallNoticeModal').on('hidden.bs.modal', function() {
         try { localStorage.setItem('ace_mobile_install_notice_dismissed_v1', '1'); } catch (error) {}
@@ -4918,8 +5011,7 @@
         $('#btnInstallMobileApp').toggleClass('d-none', !deferredInstallPrompt);
         bootstrap.Modal.getOrCreateInstance(document.getElementById('mobileInstallNoticeModal')).show();
       };
-      const loadingEl = document.getElementById('loadingModal');
-      if (loadingEl && loadingEl.classList.contains('show')) $(loadingEl).one('hidden.bs.modal', showNotice);
+      if (isModalBusy_(document.getElementById('loadingModal'))) hideModalLoading(showNotice);
       else showNotice();
     }
 
@@ -6065,53 +6157,65 @@ function exportReportsToExcel() {
       });
     }
 
+    let profileAsked = 0;
+
+    function rosterMember_(employeeId, stgeName, team) {
+      const lists = [allMembersCache, (hrHub && hrHub.members) || []];
+      for (let i = 0; i < lists.length; i++) {
+        const same = lists[i].filter(function(m) { return employeeId ? String(m.employeeId || '') === employeeId : String(m.stgeName) === stgeName && (!team || String(m.team || '') === team); });
+        if (same.length === 1) return Object.assign({}, same[0], { startDate: /^\d{4}-\d{2}-\d{2}/.test(same[0].workStart || '') ? same[0].workStart.slice(0, 10) : '' });
+      }
+      return null;
+    }
+
+    function employeeCardKey_(m) { return JSON.stringify([m.employeeId, m.stgeName, m.fullName, m.team, m.role, m.idTikTok, m.startDate, currentLang].map(function(x) { return String(x || ''); })); }
+
+    /* The window opens at once with what the list already has; attendance is filled in when it arrives. */
     function openEmployeeProfileModal(stgeName, team, employeeId) {
-      showModalLoading('กำลังดึงข้อมูลโปรไฟล์พนักงาน...');
+      const asked = ++profileAsked;
+      const known = rosterMember_(String(employeeId || ''), String(stgeName), String(team || ''));
+      let card = '';
+      const showMember = function(m) {
+        if (card !== employeeCardKey_(m)) { card = employeeCardKey_(m); renderEmployeeCard_('viewEmpCard', m); }
+        const resigned = m.employmentStatus === 'Resigned';
+        $('#viewEmpStatusBadge').toggleClass('bg-danger', resigned).toggleClass('bg-success', !resigned).text(resigned ? 'พ้นสภาพ/ลาออก' : 'ทำงานอยู่ (Active)');
+      };
+      const showNote = function(text, tone) { $('#viewEmpLogsTableBody').html('\x3Ctr>\x3Ctd colspan="5" class="text-center py-3 ' + tone + '">' + escapeHtml(text) + '\x3C/td>\x3C/tr>'); };
+      if (known) {
+        showMember(known);
+        $('#viewEmpTotalDays, #viewEmpNormalDays, #viewEmpLateDays, #viewEmpTotalHours').text('…');
+        showNote('กำลังโหลดประวัติการลงเวลา...', 'text-muted');
+        $('#modalEmployeeProfile').modal('show');
+      } else showModalLoading('กำลังดึงข้อมูลโปรไฟล์พนักงาน...');
+
+      const failed = function(message) {
+        if (!known) { showModalAlert('ข้อผิดพลาด', message, 'error'); return; }
+        $('#viewEmpTotalDays, #viewEmpNormalDays, #viewEmpLateDays, #viewEmpTotalHours').text('-');
+        showNote(message, 'text-danger');
+      };
       google.script.run
         .withSuccessHandler(function(res) {
-          hideModalLoading();
-          if (res.success) {
-            const m = res.member;
-            const stats = res.stats;
-            const logs = res.recentLogs;
-
-            renderEmployeeCard_('viewEmpCard', m);
-
-            const isResigned = m.employmentStatus === 'Resigned';
-            if (isResigned) {
-              $('#viewEmpStatusBadge').removeClass('bg-success').addClass('bg-danger').text('พ้นสภาพ/ลาออก');
-            } else {
-              $('#viewEmpStatusBadge').removeClass('bg-danger').addClass('bg-success').text('ทำงานอยู่ (Active)');
-            }
-
-            $('#viewEmpTotalDays').text(stats.totalDays);
-            $('#viewEmpNormalDays').text(stats.normalDays);
-            $('#viewEmpLateDays').text(stats.lateDays);
-            $('#viewEmpTotalHours').text(stats.totalHours);
-
-            const tbody = $('#viewEmpLogsTableBody').empty();
-
-            if (logs.length === 0) {
-              tbody.append('\x3Ctr>\x3Ctd colspan="5" class="text-center py-3 text-muted">ไม่พบประวัติการลงเวลา\x3C/td>\x3C/tr>');
-            } else {
-              logs.forEach(function(l) {
-                let badgeClass = l.status === 'สาย' ? 'badge-late' : 'badge-normal';
-                tbody.append(
-                  '\x3Ctr>' +
-                    '\x3Ctd>' + escapeHtml(l.date) + '\x3C/td>' +
-                    '\x3Ctd class="text-success fw-bold">' + escapeHtml(l.timeIn) + '\x3C/td>' +
-                    '\x3Ctd class="text-danger fw-bold">' + escapeHtml(l.timeOut) + '\x3C/td>' +
-                    '\x3Ctd>' + escapeHtml(l.workHours) + ' ชม.\x3C/td>' +
-                    '\x3Ctd>\x3Cspan class="badge-status ' + badgeClass + '">' + escapeHtml(l.status) + '\x3C/span>\x3C/td>' +
-                  '\x3C/tr>'
-                );
-              });
-            }
-
-            $('#modalEmployeeProfile').modal('show');
-          } else {
-            showModalAlert('ข้อผิดพลาด', res.message, 'error');
-          }
+          if (!known) hideModalLoading();
+          if (asked !== profileAsked) return; /* another profile was opened meanwhile */
+          if (!res || !res.success) { failed((res && res.message) || 'โหลดโปรไฟล์ไม่สำเร็จ'); return; }
+          showMember(res.member);
+          $('#viewEmpTotalDays').text(res.stats.totalDays);
+          $('#viewEmpNormalDays').text(res.stats.normalDays);
+          $('#viewEmpLateDays').text(res.stats.lateDays);
+          $('#viewEmpTotalHours').text(res.stats.totalHours);
+          if (!res.recentLogs.length) showNote('ไม่พบประวัติการลงเวลา', 'text-muted');
+          else $('#viewEmpLogsTableBody').html(res.recentLogs.map(function(l) {
+            return '\x3Ctr>\x3Ctd>' + escapeHtml(l.date) + '\x3C/td>' +
+              '\x3Ctd class="text-success fw-bold">' + escapeHtml(l.timeIn) + '\x3C/td>' +
+              '\x3Ctd class="text-danger fw-bold">' + escapeHtml(l.timeOut) + '\x3C/td>' +
+              '\x3Ctd>' + escapeHtml(l.workHours) + ' ชม.\x3C/td>' +
+              '\x3Ctd>\x3Cspan class="badge-status ' + (l.status === 'สาย' ? 'badge-late' : 'badge-normal') + '">' + escapeHtml(l.status) + '\x3C/span>\x3C/td>\x3C/tr>';
+          }).join(''));
+          if (!known) $('#modalEmployeeProfile').modal('show');
+        })
+        .withFailureHandler(function(err) {
+          if (!known) hideModalLoading();
+          if (asked === profileAsked) failed((err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่');
         })
         .getMemberProfileDetails(stgeName, currentUser, team || '', employeeId || '');
     }
@@ -7379,7 +7483,7 @@ function handleAddMemberToTeam(e) {
       const link = document.querySelector('#sidebar .nav-link.active') || document.querySelector('.mobile-nav-item.active[data-tab]');
       if (!currentUser || !link) return;
       const label = link.querySelector('span:not(.badge)') || link;
-      let title = !link.closest('#navEmployee, #navAdmin, #navSuperAdmin') ? null : link.previousElementSibling;
+      let title = link.previousElementSibling;
       while (title && !title.classList.contains('nav-section-title')) title = title.previousElementSibling;
       const name = label.textContent.trim(), group = title ? title.textContent.trim() : '';
       if ($('#pageTitle').text() !== name) {
@@ -7389,106 +7493,47 @@ function handleAddMemberToTeam(e) {
       if ($('#pageGroup').text() !== group) $('#pageGroup').text(group);
     }
 
-    /* ---------- Top menu (computer) ----------
-       #sidebar stays the only list of links: modules add theirs to it, and phones show it as a sheet.
-       The top menu is redrawn from it on every change, and a click here clicks the link there. */
-    const TOP_NAV_SHORT = { 'ระบบจัดการพนักงาน': 'พนักงาน', 'ภาพรวมการทำงาน': 'ภาพรวม', 'รายงานและเวลาทำงาน': 'เวลาทำงาน', 'ทีมและกะเวลา': 'ทีมและกะ', 'จัดการระบบ': 'ระบบ', 'ACE Operations Hub': 'Operations' };
-    let topNavGroups = [], topNavAccount = [], topNavOpen = null, topNavDrawn = '';
+    /* ---------- Sidebar groups ----------
+       A .nav-section-title owns the links after it, up to the next title. Its colour goes to those links,
+       and on computers a click on it folds them. Modules add their own title and links while the app runs. */
+    const SIDEBAR_FOLDS_KEY = 'ace_sidebar_folds_v1';
+    let sidebarFolds = {};
+    try { sidebarFolds = JSON.parse(localStorage.getItem(SIDEBAR_FOLDS_KEY) || '{}') || {}; } catch (e) {}
 
-    function readTopNav_() {
-      const groups = [], account = [];
-      const visit = function(node, group) {
-        Array.prototype.forEach.call(node.children, function(el) {
-          if (el.classList.contains('d-none') || el.style.display === 'none') return;
-          if (el.classList.contains('nav-section-title')) { group = { title: el.textContent.trim(), links: [] }; groups.push(group); return; }
-          if (!el.classList.contains('nav-link')) { if (el.children.length && !el.classList.contains('sidebar-app-version')) visit(el, null); return; }
-          const icon = el.querySelector('i'), label = el.querySelector('span:not(.badge)') || el, badge = el.querySelector('.badge:not(.d-none)');
-          const link = { el: el, label: label.textContent.trim(), icon: icon ? icon.className : '', count: badge ? badge.textContent.trim() : '', active: el.classList.contains('active'), danger: el.classList.contains('text-danger') };
-          (group ? group.links : account).push(link);
-        });
-      };
-      visit(document.querySelector('#sidebar .nav-menu'), null);
-      return { groups: groups.filter(function(g) { return g.links.length; }), account: account };
-    }
-
-    function topNavCount_(count) { return count ? '\x3Cspan class="tn-count">' + escapeHtml(count) + '\x3C/span>' : ''; }
-
-    function renderTopNav_() {
-      const hidden = !currentUser || $('#sidebar').hasClass('d-none');
-      $('#topNav').toggleClass('d-none', hidden);
-      if (hidden) { closeTopNav_(); topNavDrawn = ''; return; }
-      const menu = readTopNav_();
-      const avatar = $('#userAvatar').attr('src') || '', logo = $('#sidebar .sidebar-logo-img').attr('src') || '';
-      const drawn = JSON.stringify([menu, avatar, $('#sidebarUserName').text(), $('#sidebarUserRole').text(), $('#btnEditAdminTiktok').hasClass('d-none')], function(key, value) { return key === 'el' ? undefined : value; });
-      topNavGroups = menu.groups;
-      topNavAccount = menu.account;
-      if (drawn === topNavDrawn) return;
-      topNavDrawn = drawn;
-      if ($('#topNavLogo').attr('src') !== logo) $('#topNavLogo').attr('src', logo);
-      if ($('#topNavAvatar').attr('src') !== avatar) $('#topNavAvatar').attr('src', avatar || logo);
-      $('#topNavName').text($('#sidebarUserName').text());
-      $('#topNavRole').text($('#sidebarUserRole').text());
-      // One group (employees) is shown as plain links; several become drop-downs.
-      const flat = topNavGroups.length === 1;
-      $('#topNavGroups').html(topNavGroups.map(function(group, g) {
-        if (flat || group.links.length === 1) return group.links.map(function(link, l) {
-          return '\x3Cbutton type="button" class="tn-item' + (link.active ? ' active' : '') + '" data-group="' + g + '" data-link="' + l + '"' + (link.active ? ' aria-current="page"' : '') + '>' + escapeHtml(flat ? link.label : TOP_NAV_SHORT[group.title] || link.label) + topNavCount_(link.count) + '\x3C/button>';
-        }).join('');
-        const active = group.links.some(function(link) { return link.active; });
-        const count = group.links.reduce(function(sum, link) { return sum + (Number(link.count) || 0); }, 0);
-        return '\x3Cbutton type="button" class="tn-item' + (active ? ' active' : '') + '" data-group="' + g + '" aria-expanded="false" aria-controls="topNavPanel">' + escapeHtml(TOP_NAV_SHORT[group.title] || group.title) + topNavCount_(count || '') + '\x3Ci class="fa-solid fa-chevron-down" aria-hidden="true">\x3C/i>\x3C/button>';
-      }).join(''));
-      if (topNavOpen !== null) openTopNav_(topNavOpen);
-    }
-
-    // group: index in topNavGroups, or 'me' for the account menu
-    function openTopNav_(group) {
-      const isMe = group === 'me';
-      const links = isMe ? topNavAccount : (topNavGroups[group] || { links: [] }).links;
-      const $button = isMe ? $('#topNavMe') : $('#topNavGroups [data-group="' + group + '"]');
-      if (!links.length || !$button.length) { closeTopNav_(); return; }
-      topNavOpen = group;
-      const card = isMe && !$('#btnEditAdminTiktok').hasClass('d-none') ? '\x3Cbutton type="button" data-card="1">\x3Ci class="fa-solid fa-id-badge">\x3C/i>บัตรของฉัน\x3C/button>' : '';
-      const version = isMe && $('#sidebarAppVersion').text().trim() ? '\x3Cp>' + escapeHtml($('#sidebarAppVersion').text().trim()) + '\x3C/p>' : '';
-      const $panel = $('#topNavPanel').html(card + links.map(function(link, l) {
-        return '\x3Cbutton type="button" class="' + (link.active ? 'active' : '') + (link.danger ? ' text-danger' : '') + '" data-group="' + group + '" data-link="' + l + '">\x3Ci class="' + escapeHtml(link.icon) + '">\x3C/i>' + escapeHtml(link.label) + topNavCount_(link.count) + '\x3C/button>';
-      }).join('') + version).removeClass('d-none');
-      $('#topNav [aria-expanded]').attr('aria-expanded', 'false');
-      $button.attr('aria-expanded', 'true');
-      const room = document.getElementById('topNav').clientWidth - $panel.outerWidth() - 16;
-      $panel.css('left', Math.max(16, Math.min($button[0].getBoundingClientRect().left, room)) + 'px');
-    }
-
-    function closeTopNav_() {
-      topNavOpen = null;
-      $('#topNavPanel').addClass('d-none').empty();
-      $('#topNav [aria-expanded]').attr('aria-expanded', 'false');
-    }
-
-    function setupTopNav_() {
-      const sidebar = document.getElementById('sidebar');
-      if (!sidebar || !window.MutationObserver) return;
-      new MutationObserver(renderTopNav_).observe(sidebar, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'src'] });
-      $('#topNav').on('click', 'button', function() {
-        if (this.hasAttribute('data-card')) { closeTopNav_(); $('#btnEditAdminTiktok').trigger('click'); return; }
-        const group = this.id === 'topNavMe' ? 'me' : this.getAttribute('data-group') === 'me' ? 'me' : Number(this.getAttribute('data-group'));
-        if (!this.hasAttribute('data-link')) { if (topNavOpen === group) closeTopNav_(); else openTopNav_(group); return; }
-        const link = (group === 'me' ? topNavAccount : topNavGroups[group].links)[Number(this.getAttribute('data-link'))];
-        closeTopNav_();
-        if (link) link.el.click();
+    function paintSidebarGroups_() {
+      const set = function(el, name, value) { if (el.getAttribute(name) !== value) el.setAttribute(name, value); };
+      document.querySelectorAll('#sidebar .nav-section-title').forEach(function(title) {
+        const tone = title.getAttribute('data-tone') || 'violet', folded = !!sidebarFolds[title.textContent.trim()];
+        set(title, 'data-tone', tone);
+        set(title, 'role', 'button');
+        set(title, 'tabindex', '0');
+        set(title, 'aria-expanded', String(!folded));
+        for (let el = title.nextElementSibling; el && !el.classList.contains('nav-section-title'); el = el.nextElementSibling) {
+          if (!el.classList.contains('nav-link') || el.id === 'btnConfirmLogout') continue;
+          set(el, 'data-tone', tone);
+          const hide = folded && !el.classList.contains('active');
+          if (el.classList.contains('nav-folded') !== hide) el.classList.toggle('nav-folded', hide);
+        }
       });
-      $(document).on('click', function(e) { if (topNavOpen !== null && !e.target.closest('#topNav')) closeTopNav_(); });
-      $(document).on('keydown', function(e) {
-        if (e.key !== 'Escape' || topNavOpen === null) return;
-        const $button = $('#topNav [aria-expanded="true"]');
-        closeTopNav_();
-        $button.trigger('focus');
+    }
+
+    function setupSidebarGroups_() {
+      const menu = document.querySelector('#sidebar .nav-menu');
+      if (!menu) return;
+      paintSidebarGroups_();
+      if (window.MutationObserver) new MutationObserver(paintSidebarGroups_).observe(menu, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+      $(menu).on('click keydown', '.nav-section-title', function(e) {
+        if (window.innerWidth <= 768 || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        const name = this.textContent.trim();
+        if (sidebarFolds[name]) delete sidebarFolds[name]; else sidebarFolds[name] = 1;
+        try { localStorage.setItem(SIDEBAR_FOLDS_KEY, JSON.stringify(sidebarFolds)); } catch (err) {}
+        paintSidebarGroups_();
       });
-      renderTopNav_();
     }
 
     function setupPageTitle_() {
-      setupTopNav_();
+      setupSidebarGroups_();
       const menu = document.querySelector('#sidebar .nav-menu');
       if (menu && window.MutationObserver) new MutationObserver(refreshPageTitle_).observe(menu, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
       $('[data-emp-jump]').on('click', function() {
@@ -8901,17 +8946,54 @@ function handleSavePositions() {
       return rows.map(function(r) { return '\x3Cdt class="col-5 text-muted fw-normal">' + escapeHtml(r[0]) + '\x3C/dt>\x3Cdd class="col-7 mb-1">' + escapeHtml(r[1] || '-') + '\x3C/dd>'; }).join('');
     }
 
+    let hrRecordAsked = 0;
+
+    /* Opens at once with what the registry already has. The form stays out of reach until its data is in,
+       so half-loaded values cannot be saved. */
     function openHrRecord(employeeId, stgeName, team) {
-      callServer('getEmployeeRecord', [currentUser, employeeId || '', stgeName, team || ''], function(res) {
-        if (!res || !res.success) { showModalAlert('เปิดแฟ้มพนักงานไม่สำเร็จ', (res && res.message) || '', 'error'); return; }
-        hrRecordCurrent = res;
-        const m = res.member, p = res.profile, st = res.stats;
-        $('#hrRecordAvatar').attr('src', getTikTokAvatarUrl(m.idTikTok, m.stgeName));
-        renderEmployeeCard_('hrRecordCard', m, '#hrRecordAvatar');
+      const asked = ++hrRecordAsked;
+      const known = rosterMember_(String(employeeId || ''), String(stgeName), String(team || ''));
+      let card = '';
+      const stat = function(label, value, color) { return '\x3Cdiv class="col-6 col-md-3">\x3Cdiv class="small text-muted">' + label + '\x3C/div>\x3Cdiv class="sys-stat"' + (color ? ' style="color:' + color + '"' : '') + '>' + escapeHtml(String(value)) + '\x3C/div>\x3C/div>'; };
+      const showStats = function(st) { $('#hrRecordStats').html(stat('วันที่มาทำงาน', st.totalDays) + stat('ตรงเวลา', st.normalDays, 'var(--lx-ok)') + stat('มาสาย', st.lateDays, 'var(--lx-warn)') + stat('ชั่วโมงรวม', st.totalHours)); };
+      const showMember = function(m) {
+        if (card !== employeeCardKey_(m)) {
+          card = employeeCardKey_(m);
+          $('#hrRecordAvatar').attr('src', getTikTokAvatarUrl(m.idTikTok, m.stgeName));
+          renderEmployeeCard_('hrRecordCard', m, '#hrRecordAvatar');
+        }
         $('#hrRecordTitle').text(m.stgeName + (m.fullName && m.fullName !== m.stgeName ? ' · ' + m.fullName : ''));
         $('#hrRecordSub').html(escapeHtml((m.employeeId || '-') + ' · ' + m.team + ' · ' + m.role) + ' ' + (m.employmentStatus === 'Resigned' ? '\x3Cspan class="sys-pill off">พ้นสภาพ\x3C/span>' : '\x3Cspan class="sys-pill ok">ทำงานอยู่\x3C/span>') + (m.status === 'Locked' ? ' \x3Cspan class="sys-pill error">บัญชีถูกล็อก\x3C/span>' : ''));
-        const stat = function(label, value, color) { return '\x3Cdiv class="col-6 col-md-3">\x3Cdiv class="small text-muted">' + label + '\x3C/div>\x3Cdiv class="sys-stat"' + (color ? ' style="color:' + color + '"' : '') + '>' + escapeHtml(String(value)) + '\x3C/div>\x3C/div>'; };
-        $('#hrRecordStats').html(stat('วันที่มาทำงาน', st.totalDays) + stat('ตรงเวลา', st.normalDays, '#2f7a4b') + stat('มาสาย', st.lateDays, '#9a6410') + stat('ชั่วโมงรวม', st.totalHours));
+      };
+      const showNote = function(text, tone) { $('#hrRecordLogs').html('\x3Ctr>\x3Ctd colspan="5" class="text-center ' + tone + '">' + escapeHtml(text) + '\x3C/td>\x3C/tr>'); };
+      const open = function() {
+        bootstrap.Tab.getOrCreateInstance(document.querySelector('#hrRecordModal [data-bs-target="#hrTabOverview"]')).show();
+        $('#hrRecordModal').modal('show');
+      };
+      hrRecordCurrent = null;
+      if (known) {
+        showMember(known);
+        showStats({ totalDays: '…', normalDays: '…', lateDays: '…', totalHours: '…' });
+        $('#hrRecordWork').html(hrDl([['รหัสพนักงาน', known.employeeId], ['ทีม', known.team], ['ตำแหน่ง', known.role], ['เริ่มงาน', known.startDate]]));
+        $('#hrRecordContact').html(hrDl([['เบอร์โทร', known.phone]]));
+        $('#hrRecordExtraBox').addClass('d-none');
+        showNote('กำลังโหลด...', 'text-muted');
+        $('#hrRecordModal').addClass('is-loading');
+        open();
+      }
+      const fill = function(res) {
+        if (!res || !res.success) {
+          const message = (res && res.message) || 'กรุณาลองใหม่';
+          if (known) { showStats({ totalDays: '-', normalDays: '-', lateDays: '-', totalHours: '-' }); showNote('เปิดแฟ้มพนักงานไม่สำเร็จ: ' + message, 'text-danger'); }
+          else showModalAlert('เปิดแฟ้มพนักงานไม่สำเร็จ', message, 'error');
+          return;
+        }
+        $('#hrRecordModal').removeClass('is-loading');
+        if (!known) open();
+        hrRecordCurrent = res;
+        const m = res.member, p = res.profile;
+        showMember(m);
+        showStats(res.stats);
         const fromRoster = (hrHub && hrHub.members || []).find(function(x) { return x.employeeId && x.employeeId === m.employeeId; }) || {};
         $('#hrRecordWork').html(hrDl([['รหัสพนักงาน', m.employeeId], ['ทีม', m.team], ['ตำแหน่ง', m.role], ['ประเภทการจ้าง', p.contractType], ['เริ่มงาน', fromRoster.workStart || m.startDate], ['ครบทดลองงาน', p.probationEnd], ['เวลาเข้างานของทีม', m.workStart + ' – ' + m.workEnd], ['TikTok', m.idTikTok], ['วันที่พ้นสภาพ', p.endDate]]));
         $('#hrRecordContact').html(hrDl([['เบอร์โทร', p.phone], ['อีเมล', p.email], ['LINE', p.lineId], ['วันเกิด', p.birthday], ['ที่อยู่', p.address], ['ผู้ติดต่อฉุกเฉิน', [p.emergencyName, p.emergencyRelation ? '(' + p.emergencyRelation + ')' : '', p.emergencyPhone].filter(Boolean).join(' ')]]));
@@ -8923,7 +9005,7 @@ function handleSavePositions() {
         fill($('#hrPayType'), pays, p.payType);
         $('#hrProfileForm [data-hr]').each(function() { const key = $(this).data('hr'); if (key !== 'contractType' && key !== 'payType') $(this).val(p[key] || ''); });
         $('#hrPayBlock').toggleClass('d-none', !res.canSeePay);
-        $('#hrProfileUpdated').text((p.updatedAt ? 'แก้ไขล่าสุด ' + p.updatedAt + (p.updatedBy ? ' โดย ' + p.updatedBy : '') : 'ยังไม่เคยแก้ในแอป') + ((res.fromRoster || []).length ? ' · ช่องที่มีขอบสีม่วงดึงมาจากฐานข้อมูลเดิม' : ''));
+        $('#hrProfileUpdated').text((p.updatedAt ? 'แก้ไขล่าสุด ' + p.updatedAt + (p.updatedBy ? ' โดย ' + p.updatedBy : '') : 'ยังไม่เคยแก้ในแอป') + ((res.fromRoster || []).length ? ' · ช่องที่มีขอบสีฟ้าดึงมาจากฐานข้อมูลเดิม' : ''));
         $('#hrProfileForm [data-hr]').removeClass('hr-from-roster').removeAttr('title');
         (res.fromRoster || []).forEach(function(key) { $('#hrProfileForm [data-hr="' + key + '"]').addClass('hr-from-roster').attr('title', 'ดึงมาจากฐานข้อมูลเดิม (vj mc all)'); });
         const extra = res.extraFields || [];
@@ -8938,9 +9020,11 @@ function handleSavePositions() {
           return '\x3Cli>\x3Cdiv>\x3Cstrong>' + escapeHtml(h.field) + '\x3C/strong> ' + (h.oldValue ? escapeHtml(h.oldValue) + ' → ' : '') + escapeHtml(h.newValue) + '\x3C/div>\x3Cdiv class="small text-muted">' + escapeHtml(h.at) + ' · ' + escapeHtml(h.by) + '\x3C/div>\x3C/li>';
         }).join('') : '\x3Cli class="text-muted">ยังไม่มีประวัติการเปลี่ยนแปลง\x3C/li>');
 
-        bootstrap.Tab.getOrCreateInstance(document.querySelector('#hrRecordModal [data-bs-target="#hrTabOverview"]')).show();
-        $('#hrRecordModal').modal('show');
-      }, 'กำลังเปิดแฟ้มพนักงาน...');
+      };
+      if (!known) showModalLoading('กำลังเปิดแฟ้มพนักงาน...');
+      google.script.run.withSuccessHandler(function(res) { if (!known) hideModalLoading(); if (asked === hrRecordAsked) fill(res); })
+        .withFailureHandler(function(err) { if (!known) hideModalLoading(); if (asked === hrRecordAsked) fill({ message: (err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' }); })
+        .getEmployeeRecord(currentUser, employeeId || '', stgeName, team || '');
     }
 
     function saveHrProfile(e) {
@@ -9993,7 +10077,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.26.0';
+    const CLIENT_APP_VERSION = '1.28.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
