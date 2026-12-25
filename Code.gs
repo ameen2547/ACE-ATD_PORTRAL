@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.22.0';
+const APP_VERSION = '1.23.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.23.0', date: '2026-12-25', title: 'ข้อมูลโปรไฟล์ TikTok บนบัตรและหน้าโปรไฟล์',
+    notes: ['บัตรพนักงานแสดงชื่อ คำอธิบาย ผู้ติดตาม ถูกใจ และจำนวนวิดีโอจาก TikTok',
+      'แอดมินเห็นข้อมูลเดียวกันในหน้าโปรไฟล์และแฟ้มพนักงาน และกดดึงข้อมูลใหม่ได้',
+      'ระบบดึงใหม่เองเมื่อข้อมูลเก่ากว่า 6 ชั่วโมง ถ้า TikTok ไม่ตอบ จะแสดงข้อมูลครั้งล่าสุดพร้อมเวลา'] },
   { version: '1.22.0', date: '2026-12-25', title: 'บัตรพนักงานบนหน้าหลักพนักงาน',
     notes: ['การ์ดบนหน้าหลักพนักงานเป็นบัตรพนักงาน: รูป ชื่อ ตำแหน่ง ทีม รหัสพนักงาน และ TikTok ID',
       'แสดงวันเริ่มงานและอายุงาน แทนเวลาเข้างานกะและเวลาถือว่าสาย'] },
@@ -1781,7 +1785,7 @@ const DEV_MODE_PROP_ = 'DEV_MODE';
 const VIEW_AS_SECONDS_ = 3600;
 // Payslips (acePay…) are left out on purpose: payroll staff open them from the payroll page under their own rights.
 const VIEW_AS_READS_ = ['getEmployeeAttendance', 'getMyWorkGrid', 'getMyOvertimeLogs', 'getOvertimeTeamOptions', 'getLeaveOptions', 'getHolidays',
-  'getMyLeaveRequests', 'getMyAttendanceExceptions', 'getMyTimeCorrections', 'getQrAccess',
+  'getMyLeaveRequests', 'getMyAttendanceExceptions', 'getMyTimeCorrections', 'getQrAccess', 'getTikTokProfile',
   'aceWorkBootstrap', 'aceWorkListRequests', 'aceWorkGetRequest', 'aceWorkMyNotifications', 'aceLineBootstrap'];
 // Set only while viewAsCall runs; getAuthenticatedSession_ then answers with this employee.
 var VIEW_AS_SESSION_ = null;
@@ -2154,6 +2158,141 @@ function getHistoricalAnalyticsDataUncached_(targetYear, targetTeam) {
   } catch (e) {
     return { success: false, message: 'เกิดข้อผิดพลาดในการโหลดวิเคราะห์ข้อมูล: ' + e.toString() };
   }
+}
+
+/* ===== TikTok profiles =====
+   Public profile details for the TikTok ID in the roster, read from the profile page. The last good
+   answer is kept in TikTok_Profiles, so the card still has data when TikTok refuses a request.
+   See docs/TIKTOK_PROFILE.md. */
+const TIKTOK_SHEET_ = 'TikTok_Profiles';
+const TIKTOK_HEADERS_ = ['TIKTOK ID', 'UPDATED AT', 'PROFILE JSON'];
+const TIKTOK_FRESH_MS_ = 6 * 3600 * 1000;
+const TIKTOK_REFRESH_MIN_MS_ = 60 * 1000;
+const TIKTOK_RETRY_SECONDS_ = 1800; // wait after a failed read, so page loads do not keep asking
+
+// Accepts name, @name or a profile link. '' when it is not a TikTok ID.
+function tiktokHandle_(value) {
+  const text = String(value == null ? '' : value).trim();
+  const link = text.match(/tiktok\.com\/@([A-Za-z0-9._]+)/i);
+  const handle = (link ? link[1] : text.replace(/^@/, '')).toLowerCase();
+  return /^[a-z0-9._]{1,64}$/.test(handle) ? handle : '';
+}
+
+function tiktokCount_(value) {
+  const n = value == null || value === '' ? NaN : Number(value);
+  return isFinite(n) && n >= 0 ? Math.round(n) : null;
+}
+
+function tiktokProfile_(handle, user, stats) {
+  const picture = String(user.avatarLarger || user.avatarMedium || user.avatarThumb || '');
+  return {
+    handle: handle,
+    nickname: String(user.nickname || '').slice(0, 120),
+    bio: String(user.signature || '').slice(0, 500),
+    verified: user.verified === true,
+    avatar: /^https:\/\/[a-z0-9.-]+\.(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ttwstatic)\.com\//i.test(picture) ? picture : '',
+    followers: tiktokCount_(stats.followerCount),
+    following: tiktokCount_(stats.followingCount),
+    likes: tiktokCount_(stats.heartCount != null ? stats.heartCount : stats.heart),
+    videos: tiktokCount_(stats.videoCount)
+  };
+}
+
+function tiktokGet_(url) {
+  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'Accept-Language': 'en-US,en;q=0.9' } });
+  return res.getResponseCode() === 200 ? res.getContentText() : '';
+}
+
+// { profile }, { notFound: true } or {} when the page has no usable data (blocked, or its format changed).
+function parseTikTokPage_(html, handle) {
+  const tag = String(html).match(/<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/);
+  if (!tag) return {};
+  let detail;
+  try { detail = (JSON.parse(tag[1]).__DEFAULT_SCOPE__ || {})['webapp.user-detail']; } catch (e) { return {}; }
+  if (!detail) return {};
+  const info = detail.userInfo || {};
+  if (info.user && String(info.user.uniqueId || '').toLowerCase() === handle) return { profile: tiktokProfile_(handle, info.user, info.statsV2 || info.stats || {}) };
+  return [10202, 10221].indexOf(Number(detail.statusCode)) >= 0 ? { notFound: true } : {};
+}
+
+function fetchTikTokProfile_(handle) {
+  try {
+    const page = parseTikTokPage_(tiktokGet_('https:\/\/www.tiktok.com/@' + encodeURIComponent(handle)), handle);
+    if (page.profile || page.notFound) return page;
+  } catch (e) { console.warn('TikTok page: ' + e); }
+  // The live-room answer carries the name, bio and followers, but no likes or video count.
+  try {
+    const data = JSON.parse(tiktokGet_('https:\/\/www.tiktok.com/api-live/user/room?aid=1988&sourceType=54&uniqueId=' + encodeURIComponent(handle)) || '{}').data || {};
+    if (data.user && String(data.user.uniqueId || '').toLowerCase() === handle) return { profile: tiktokProfile_(handle, data.user, data.stats || {}) };
+  } catch (e) { console.warn('TikTok live room: ' + e); }
+  return {};
+}
+
+function readStoredTikTok_(sheet, handle) {
+  const last = sheet ? sheet.getLastRow() : 0;
+  if (last < 2) return null;
+  const rows = sheet.getRange(2, 1, last - 1, TIKTOK_HEADERS_.length).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    let item = null;
+    try { item = JSON.parse(rows[i][2]); } catch (e) { continue; }
+    if (item && item.profile && item.profile.handle === handle) return { row: i + 2, at: Number(item.at) || 0, profile: item.profile };
+  }
+  return null;
+}
+
+function storeTikTok_(profile, at) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    const sheet = ensureSheetWithHeaders_(getDatabase(), TIKTOK_SHEET_, TIKTOK_HEADERS_);
+    const old = readStoredTikTok_(sheet, profile.handle);
+    const range = sheet.getRange(old ? old.row : sheet.getLastRow() + 1, 1, 1, TIKTOK_HEADERS_.length);
+    range.setNumberFormat('@');
+    range.setValues([[profile.handle, nowText_(), JSON.stringify({ at: at, profile: profile })]]);
+  } finally { lock.releaseLock(); }
+}
+
+// An employee always gets their own profile; an admin names the TikTok ID and may ask for a new read.
+function getTikTokProfile(clientUser, tiktokId, refresh) {
+  const session = getAuthenticatedSession_(clientUser);
+  if (!session) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
+  try {
+    const ss = getDatabase();
+    const isAdmin = session.userType === 'Admin';
+    if (!isAdmin) {
+      const me = qrPersonForSession_(session);
+      const found = me && findEmployeeRow_(ss, me);
+      tiktokId = found && found.idx.idTikTok >= 0 ? found.row[found.idx.idTikTok] : '';
+    }
+    if (!String(tiktokId == null ? '' : tiktokId).trim()) return { success: true, status: 'none', profile: null };
+    const handle = tiktokHandle_(tiktokId);
+    if (!handle) return { success: true, status: 'notFound', profile: null };
+
+    const stored = readStoredTikTok_(ss.getSheetByName(TIKTOK_SHEET_), handle);
+    const answer = function(status) { return { success: true, status: status, profile: stored ? stored.profile : null, updatedAt: stored ? Utilities.formatDate(new Date(stored.at), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') : '' }; };
+    const age = stored ? Date.now() - stored.at : Infinity;
+    const force = isAdmin && refresh === true;
+    if (age < (force ? TIKTOK_REFRESH_MIN_MS_ : TIKTOK_FRESH_MS_)) return answer('ok');
+    // Developer mode only looks: nothing is fetched or saved while an admin views an employee's page.
+    if (VIEW_AS_SESSION_) return answer(stored ? 'ok' : 'unavailable');
+
+    const cache = CacheService.getScriptCache();
+    const missKey = 'TIKTOK_MISS_' + handle;
+    const missed = force ? null : cache.get(missKey);
+    if (missed) return answer(missed);
+    const fetched = fetchTikTokProfile_(handle);
+    if (!fetched.profile) {
+      const status = fetched.notFound ? 'notFound' : 'unavailable';
+      cache.put(missKey, status, TIKTOK_RETRY_SECONDS_);
+      return answer(status);
+    }
+    const at = Date.now();
+    cache.remove(missKey);
+    storeTikTok_(fetched.profile, at);
+    return { success: true, status: 'ok', profile: fetched.profile, updatedAt: Utilities.formatDate(new Date(at), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') };
+  } catch (e) { return { success: false, message: 'โหลดข้อมูล TikTok ไม่สำเร็จ: ' + e.toString() }; }
 }
 
 /**

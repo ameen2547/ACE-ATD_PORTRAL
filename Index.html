@@ -1073,6 +1073,19 @@
     .emp-badge-info { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem 1.1rem; margin: 0 1.15rem; padding: .95rem 0 1.15rem; border-top: 1px solid var(--lx-line); }
     .emp-badge-info dt { color: var(--lx-muted); font-size: .84rem; font-weight: 400; }
     .emp-badge-info dd { margin: 0; color: var(--lx-ink); font-size: 1rem; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .tt-box { font-size: .92rem; }
+    .emp-badge .tt-box { margin: 0 1.15rem; padding: .95rem 0 1.15rem; border-top: 1px solid var(--lx-line); }
+    .tt-head { display: flex; align-items: center; gap: .5rem; min-width: 0; color: var(--lx-ink); }
+    .tt-name { min-width: 0; font-weight: 600; font-size: 1rem; overflow-wrap: anywhere; }
+    .tt-head .tt-ok { color: #20a7e0; font-size: .85rem; }
+    .tt-head a { margin-left: auto; padding: .35rem 0; color: var(--lx-accent); font-size: .86rem; white-space: nowrap; }
+    .tt-bio { display: -webkit-box; margin: .3rem 0 0; overflow: hidden; color: var(--lx-muted); white-space: pre-line; overflow-wrap: anywhere; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+    .tt-stats { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: .7rem 0 0; }
+    .tt-stats div { display: flex; flex-direction: column-reverse; }
+    .tt-stats dt { color: var(--lx-muted); font-size: .84rem; font-weight: 400; }
+    .tt-stats dd { margin: 0; color: var(--lx-ink); font-size: 1.15rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+    .tt-note { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: .6rem 0 0; color: var(--lx-muted); font-size: .82rem; }
+    .tt-note button { padding: .35rem 0; border: 0; background: none; color: var(--lx-accent); }
     @container (max-width: 340px) {
       .emp-badge-who { grid-template-columns: 88px minmax(0, 1fr); gap: .9rem; }
       body .emp-badge-who .avatar-img { width: 88px; height: 108px; }
@@ -1597,6 +1610,7 @@
                   <div><dt data-i18n="lblStartDate">วันเริ่มงาน</dt><dd id="empStartDate">-</dd></div>
                   <div><dt data-i18n="lblTenure">อายุงาน</dt><dd id="empTenure">-</dd></div>
                 </dl>
+                <div class="tt-box d-none" id="empTikTok"></div>
               </div>
               <div class="emp-quick">
                 <button type="button" data-emp-jump="empLeaveSection"><i class="fa-solid fa-umbrella-beach"></i>ขอลา</button>
@@ -2921,6 +2935,7 @@
           <div class="tab-content">
             <div class="tab-pane fade show active" id="hrTabOverview">
               <div class="row g-3 mb-3" id="hrRecordStats"></div>
+              <div class="tt-box border rounded-3 p-3 mb-3 d-none" id="hrRecordTikTok"></div>
               <div class="row g-3">
                 <div class="col-12 col-lg-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">ข้อมูลการทำงาน</div><dl class="row small mb-0" id="hrRecordWork"></dl></div></div>
                 <div class="col-12 col-lg-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">ติดต่อ</div><dl class="row small mb-0" id="hrRecordContact"></dl></div></div>
@@ -3009,6 +3024,7 @@
             </div>
 
             <div class="col-md-8">
+              <div class="tt-box border rounded-3 p-3 mb-4 d-none" id="viewEmpTikTok"></div>
               <h6 class="fw-bold mb-3 text-secondary"><i class="fa-solid fa-chart-line me-1"></i> <span data-i18n="statsTitle">สรุปสถิติการมาทำงาน (รวมทั้งหมด)</span></h6>
               <div class="row g-2 text-center mb-4">
                 <div class="col-3">
@@ -3747,6 +3763,7 @@
         }
       });
       renderEmployeeStartDate_();
+      renderTikTok_('#empTikTok');
     }
 
     /* Profile pictures: the TikTok picture when there is a TikTok ID, otherwise (or when TikTok
@@ -3760,8 +3777,69 @@
     }
     document.addEventListener('error', function(event) {
       const img = event.target;
-      if (img && img.tagName === 'IMG' && /unavatar\.io|ui-avatars\.com/.test(img.src || '') && img.src !== companyLogoUrl) img.src = companyLogoUrl;
+      if (!img || img.tagName !== 'IMG' || img.src === companyLogoUrl) return;
+      const spare = img.dataset.tiktokPicture;
+      if (/unavatar\.io/.test(img.src || '') && spare) img.src = spare;
+      else if (/unavatar\.io|ui-avatars\.com/.test(img.src || '') || (spare && img.src === spare)) img.src = companyLogoUrl;
     }, true);
+
+    /* TikTok profile details on the employee card and the admin profile windows. */
+    const TIKTOK_TEXT_ = {
+      th: { followers: 'ผู้ติดตาม', likes: 'ถูกใจ', videos: 'วิดีโอ', following: 'กำลังติดตาม', open: 'เปิด TikTok', updated: 'ข้อมูลเมื่อ ', refresh: 'ดึงใหม่', loading: 'กำลังดึงข้อมูลจาก TikTok...',
+        none: 'ยังไม่ได้ใส่ TikTok ID', notFound: 'ไม่พบบัญชี TikTok ตาม ID นี้ กรุณาตรวจ TikTok ID', unavailable: 'ตอนนี้ดึงข้อมูลจาก TikTok ไม่ได้' },
+      en: { followers: 'Followers', likes: 'Likes', videos: 'Videos', following: 'Following', open: 'Open TikTok', updated: 'As of ', refresh: 'Refresh', loading: 'Loading from TikTok...',
+        none: 'No TikTok ID yet', notFound: 'No TikTok account has this ID. Please check it.', unavailable: 'TikTok did not answer' },
+      zh: { followers: '粉丝', likes: '获赞', videos: '作品', following: '关注', open: '打开 TikTok', updated: '更新于 ', refresh: '刷新', loading: '正在读取 TikTok...',
+        none: '尚未填写 TikTok ID', notFound: '找不到此 TikTok 账号，请检查 ID', unavailable: '暂时无法读取 TikTok' }
+    };
+    const tiktokBoxes_ = {};
+
+    function shortCount_(n) {
+      const unit = n >= 999950 ? [1000000, 'M'] : n >= 10000 ? [1000, 'K'] : null;
+      return unit ? (Math.round(n / unit[0] * 10) / 10) + unit[1] : Number(n).toLocaleString('en-US');
+    }
+
+    function renderTikTok_(box) {
+      const state = tiktokBoxes_[box];
+      if (!state) return;
+      const t = TIKTOK_TEXT_[currentLang] || TIKTOK_TEXT_.th, res = state.res, p = res && res.profile;
+      /* Employees see nothing while loading or when TikTok does not answer; admins see why. */
+      const problem = res ? (res.status === 'ok' ? '' : t[res.status] || t.unavailable) : t.loading;
+      if (!p && !state.admin && !(res && res.status === 'notFound')) { $(box).addClass('d-none').empty(); return; }
+      let html = '';
+      if (p) {
+        const stats = ['followers', 'likes', 'videos'].concat(state.admin ? ['following'] : []).filter(function(k) { return p[k] != null; });
+        html = '\x3Cdiv class="tt-head">\x3Ci class="fa-brands fa-tiktok" aria-hidden="true">\x3C/i>\x3Cspan class="tt-name">' + escapeHtml(p.nickname || '@' + p.handle) + '\x3C/span>' +
+          (p.verified ? '\x3Ci class="fa-solid fa-circle-check tt-ok" title="Verified">\x3C/i>' : '') +
+          '\x3Ca href="https:\/\/www.tiktok.com/@' + encodeURIComponent(p.handle) + '" target="_blank" rel="noopener noreferrer">' + t.open + '\x3C/a>\x3C/div>' +
+          (p.bio ? '\x3Cp class="tt-bio">' + escapeHtml(p.bio) + '\x3C/p>' : '') +
+          '\x3Cdl class="tt-stats">' + stats.map(function(k) { return '\x3Cdiv>\x3Cdt>' + t[k] + '\x3C/dt>\x3Cdd title="' + p[k].toLocaleString('en-US') + '">' + shortCount_(p[k]) + '\x3C/dd>\x3C/div>'; }).join('') + '\x3C/dl>';
+      }
+      const canRefresh = state.admin && res && res.status !== 'none';
+      html += '\x3Cdiv class="tt-note">' + (problem && (state.admin || !p) ? '\x3Cspan>' + problem + '\x3C/span>' : '') + (p && res.updatedAt ? '\x3Cspan>' + t.updated + escapeHtml(res.updatedAt) + '\x3C/span>' : '') +
+        (canRefresh ? '\x3Cbutton type="button" data-tiktok-refresh="' + box + '">' + t.refresh + '\x3C/button>' : '') + '\x3C/div>';
+      $(box).html(html).removeClass('d-none');
+    }
+
+    function loadTikTok_(box, picture, tiktokId, admin, refresh) {
+      const state = { admin: admin, picture: picture, tiktokId: tiktokId, res: null };
+      const before = tiktokBoxes_[box];
+      tiktokBoxes_[box] = state;
+      if (!refresh) $(picture).removeAttr('data-tiktok-picture');
+      renderTikTok_(box);
+      const done = function(res) {
+        if (tiktokBoxes_[box] !== state) return; /* another person was opened meanwhile */
+        state.res = res && res.success ? res : before && refresh && before.res ? Object.assign({}, before.res, { status: 'unavailable' }) : { status: 'unavailable', profile: null };
+        renderTikTok_(box);
+        const spare = state.res.profile && state.res.profile.avatar;
+        if (spare) $(picture).each(function() { this.dataset.tiktokPicture = spare; if (this.src === companyLogoUrl) this.src = spare; });
+      };
+      google.script.run.withSuccessHandler(done).withFailureHandler(function() { done(null); }).getTikTokProfile(currentUser, String(tiktokId || ''), refresh === true);
+    }
+    $(document).on('click', '[data-tiktok-refresh]', function() {
+      const box = this.dataset.tiktokRefresh, state = tiktokBoxes_[box];
+      if (state) loadTikTok_(box, state.picture, state.tiktokId, state.admin, true);
+    });
 
     function escapeHtml(value) {
       return String(value == null ? '' : value).replace(/[&<>\"']/g, function(ch) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' })[ch]; });
@@ -5895,6 +5973,7 @@ function exportReportsToExcel() {
             $('#viewEmpFullName').text(m.fullName || m.stgeName);
             $('#viewEmpTeamBadge').text('ทีม: ' + m.team);
             $('#viewEmpTikTokId').text(m.idTikTok || '-');
+            loadTikTok_('#viewEmpTikTok', '#viewEmpAvatar', m.idTikTok, true);
 
             const isResigned = m.employmentStatus === 'Resigned';
             if (isResigned) {
@@ -7308,6 +7387,7 @@ function handleAddMemberToTeam(e) {
       $('#empPosition').text(currentUser.role || currentUser.position || 'พนักงาน');
       renderEmployeeStartDate_();
       $('#empTikTokId').text(currentUser.idTikTok || '-');
+      loadTikTok_('#empTikTok', '#empProfileAvatar, #userAvatar', currentUser.idTikTok, false);
 
       const selectedMonth = $('#inputEmpMonthFilter').val();
       loadMySchedule_();
@@ -8613,6 +8693,7 @@ function handleSavePositions() {
         hrRecordCurrent = res;
         const m = res.member, p = res.profile, st = res.stats;
         $('#hrRecordAvatar').attr('src', getTikTokAvatarUrl(m.idTikTok, m.stgeName));
+        loadTikTok_('#hrRecordTikTok', '#hrRecordAvatar', m.idTikTok, true);
         $('#hrRecordTitle').text(m.stgeName + (m.fullName && m.fullName !== m.stgeName ? ' · ' + m.fullName : ''));
         $('#hrRecordSub').html(escapeHtml((m.employeeId || '-') + ' · ' + m.team + ' · ' + m.role) + ' ' + (m.employmentStatus === 'Resigned' ? '\x3Cspan class="sys-pill off">พ้นสภาพ\x3C/span>' : '\x3Cspan class="sys-pill ok">ทำงานอยู่\x3C/span>') + (m.status === 'Locked' ? ' \x3Cspan class="sys-pill error">บัญชีถูกล็อก\x3C/span>' : ''));
         const stat = function(label, value, color) { return '\x3Cdiv class="col-6 col-md-3">\x3Cdiv class="small text-muted">' + label + '\x3C/div>\x3Cdiv class="sys-stat"' + (color ? ' style="color:' + color + '"' : '') + '>' + escapeHtml(String(value)) + '\x3C/div>\x3C/div>'; };
@@ -9698,7 +9779,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.22.0';
+    const CLIENT_APP_VERSION = '1.23.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
