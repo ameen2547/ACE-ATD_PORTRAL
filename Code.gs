@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.29.0';
+const APP_VERSION = '1.30.0';
 const APP_RELEASE_DATE = '2026-12-26';
 const APP_CHANGELOG_ = [
+  { version: '1.30.0', date: '2026-12-26', title: 'เป้า KPI จากชีตอัตโนมัติ',
+    notes: ['หน้า KPI อ่านเป้ารายคนจากแผ่นงาน KPI_Targets ในชีต ACE Content เอง ไม่ต้องกรอกซ้ำ',
+      'เป้าของทีมและทั้งบริษัทคือผลรวมเป้ารายคน จึงเห็น % ที่ทำได้ คาดการณ์สิ้นเดือน และยอดที่ต้องทำต่อวันของทุกทีม',
+      'แท็บเป้าหมายบอกว่าใครยังไม่มีเป้า และชื่อไหนในชีตไม่ตรงกับเดือนนั้น ถ้าตั้งเป้าในระบบ จะใช้ค่าที่ตั้งแทนชีต'] },
   { version: '1.29.0', date: '2026-12-26', title: 'เปรียบเทียบ KPI ย้อนหลังหลายเดือน',
     notes: ['หน้าใหม่ "เปรียบเทียบ KPI ย้อนหลัง" เทียบยอด Diamonds ของทุกทีมและ VJ ทุกคนหลายเดือนในตารางเดียว พร้อม % เปลี่ยนจากเดือนก่อน (MoM)',
       'นับ VJ ตามรหัสพนักงาน (ID) บอกว่าใครย้ายทีมจากไหนไปไหน และใครเป็น VJ ใหม่ของเดือนล่าสุด',

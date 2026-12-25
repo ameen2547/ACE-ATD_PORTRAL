@@ -369,7 +369,7 @@
     el('aceDashBanner').innerHTML = banners;
     el('aceDashCards').innerHTML = [
       card('ยอดจริง (' + u + ')', num(k.actual), 'ถึง ' + esc(k.cutoff) + (k.actualOnOffDays ? ' · รวมยอดในวันหยุด ' + num(k.actualOnOffDays) : '')),
-      card('เป้าหมายเดือน', num(k.target), k.targetRef ? 'เวอร์ชัน ' + k.targetRef.version : 'ยังไม่ได้ตั้ง'),
+      card('เป้าหมายเดือน', num(k.target), k.targetRef ? (k.targetRef.source === 'SHEET' ? 'จากชีต · ' + esc(k.targetRef.note.replace('จากชีต ', '')) : 'เวอร์ชัน ' + k.targetRef.version) : 'ยังไม่ได้ตั้ง'),
       card('ทำได้แล้ว', pct(k.achievementPct), 'เวลาผ่านไป ' + pct(k.timeProgressPct)),
       card('ควรได้ ณ วันนี้', num(k.expectedToDate), 'ส่วนต่าง ' + (k.gap === null ? 'N/A' : (k.gap >= 0 ? '+' : '') + num(k.gap))),
       card('ต้องทำต่อวัน', k.requiredState === 'ACHIEVED' ? 'ถึงเป้าแล้ว' : (k.requiredState === 'CLOSING' ? 'ปิดเดือน' : num(k.dailyRequired)), 'ค่าเฉลี่ยที่ทำได้ ' + num(k.avgDaily) + '/วัน'),
@@ -684,12 +684,17 @@
     rpc('aceListTargets', [f.period], function(d) {
       var nameOf = function(t) {
         if (t.scopeType === 'ORG') return 'ทั้งองค์กร';
-        if (t.scopeType === 'PERSON') { var p = state.boot.people.filter(function(x) { return x.personId === t.scopeId; })[0]; return p ? p.stgeName + ' · ' + p.team : t.scopeId; }
+        if (t.scopeType === 'PERSON') { var p = state.boot.people.filter(function(x) { return x.personId === t.scopeId; })[0]; return p ? p.stgeName + ' · ' + p.team : t.label || t.scopeId; }
         return 'ทีม ' + t.scopeId;
       };
-      el('aceTargets').innerHTML = table(['ขอบเขต', 'หน่วย', 'เป้าหมาย', 'เวอร์ชัน', 'โดย', 'หมายเหตุ', ''], d.targets.map(function(t) {
-        return [esc(nameOf(t)), esc(unitLabel(t.unit)), num(t.targetValue), String(t.version), esc(t.createdBy), esc(t.note),
-          can('kpi.target') ? T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-ace-retire="' + esc(t.targetId) + '"', 'ยกเลิก') : ''];
+      var sh = d.sheet, about = '';
+      if (sh && sh.error) about = T('div', 'class="ace-banner"', esc(sh.error) + ' ตอนนี้ใช้เฉพาะเป้าหมายที่ตั้งในระบบ');
+      else if (sh && sh.ok) about = T('div', 'class="ace-banner info"', 'อ่านเป้ารายคนจากแผ่นงาน KPI_Targets ' + sh.people + ' คน เมื่อ ' + esc(sh.readAt) + ' เป้าของทีมและองค์กรคือผลรวมเป้ารายคน ถ้าตั้งเป้าในหน้านี้ ระบบจะใช้ค่าที่ตั้งแทนชีต' +
+        (sh.withoutTarget.length ? T('div', 'class="mt-1"', T('strong', '', 'ยังไม่มีเป้า ' + sh.withoutTarget.length + ' คน: ') + esc(sh.withoutTarget.join(', '))) : '') +
+        (sh.unmatched.length ? T('div', 'class="mt-1"', T('strong', '', 'มีเป้าแต่ไม่มีชื่อในแผ่นงานของเดือนนี้ จึงไม่นับ: ') + esc(sh.unmatched.join(', '))) : ''));
+      el('aceTargets').innerHTML = about + table(['ขอบเขต', 'หน่วย', 'เป้าหมาย', 'เวอร์ชัน', 'โดย', 'หมายเหตุ', ''], d.targets.map(function(t) {
+        return [esc(nameOf(t)), esc(unitLabel(t.unit)), num(t.targetValue), t.source === 'SHEET' ? 'ชีต' : String(t.version), esc(t.createdBy || '-'), t.source === 'SHEET' ? T('span', 'class="text-nowrap"', esc(t.note)) : esc(t.note),
+          t.source !== 'SHEET' && can('kpi.target') ? T('button', 'type="button" class="btn btn-sm btn-outline-secondary" data-ace-retire="' + esc(t.targetId) + '"', 'ยกเลิก') : ''];
       }), [2, 3]);
     }, function(e) { el('aceTargets').innerHTML = T('div', 'class="ace-banner err"', esc(e.message)); });
   }

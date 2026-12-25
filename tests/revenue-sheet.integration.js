@@ -82,6 +82,32 @@ if (typeof s.aceLineKpiText_ === 'function') {
   check('LINE', 'An employee asking in LINE is not shown sheet figures', !own.some(f => /^SHEET/.test(f.source)) && !/700/.test(s.aceLineKpiText_(db, person)), s.aceLineKpiText_(db, person));
 }
 
+// Targets from the KPI_Targets tab
+const full = NAMES[Number(month.slice(5)) - 1] + ' ' + month.slice(0, 4);
+const targetSheet = new Sheet('KPI_Targets', [['VJ_Name', 'Target_Diamond', 'UpdatedBy', 'UpdatedAt', 'month'],
+  ['Mint', 100, 'Meen', '', full], ['mint ', '4,000', 'Meen', '', full.toLowerCase()], ['Achi', 0, 'Meen', '', full], ['Newcomer', ' ', 'Meen', '', full],
+  ['Ghost', 900, 'Meen', '', full], ['Mint', 55, 'Meen', '', tabName(prev)]]);
+const freshTargets = () => { freshCall(); s.ACE_HUB_TARGET_TAB_MEMO = null; s.CacheService.getScriptCache().remove('KPI_TARGET_TAB_V1_KPI'); };
+freshTargets();
+let list = s.aceListTargets(sa, month);
+check('TARGET', 'No KPI_Targets tab: reason given, page still works', list.ok && list.data.targets.length === 0 && /KPI_Targets/.test(list.data.sheet.error), list);
+book.sheets.push(targetSheet);
+freshTargets();
+list = s.aceListTargets(sa, month).data;
+const tg = (l, type) => l.targets.filter(t => t.scopeType === type);
+check('TARGET', 'Last row of a name wins, text number read, name matched to the employee', tg(list, 'PERSON').length === 1 && tg(list, 'PERSON')[0].scopeId === 'EMP0001' && tg(list, 'PERSON')[0].targetValue === 4000, list.targets);
+check('TARGET', 'Team and company are the sum of VJ targets', tg(list, 'TEAM').length === 1 && tg(list, 'TEAM')[0].scopeId === 'T-ACE' && tg(list, 'TEAM')[0].targetValue === 4000 && tg(list, 'ORG')[0].targetValue === 4000, list.targets);
+check('TARGET', '0 and blank mean no target; a name outside the month tab is listed, not counted', list.sheet.withoutTarget.length === 2 && list.sheet.unmatched.join() === 'Ghost', list.sheet);
+let dash = s.aceGetDashboard(sa, { type: 'TEAM', id: 'T-ACE' }, month, 'DIAMONDS', '');
+check('TARGET', 'Dashboard measures against the sheet target', dash.ok && dash.data.kpi.target === 4000 && dash.data.kpi.targetRef.source === 'SHEET', dash.data ? dash.data.kpi.targetRef : dash);
+check('TARGET', 'Other units and other months do not take it', s.aceGetSmartKpi(sa, { type: 'ORG' }, month, 'COINS', '').data.target === null && s.aceListTargets(sa, prev).data.targets.filter(t => t.scopeType === 'ORG')[0].targetValue === 55);
+const saved = s.aceSaveTarget(sa, { scopeType: 'PERSON', scopeId: 'EMP0001', period: month, unit: 'DIAMONDS', targetValue: 6000 });
+list = s.aceListTargets(sa, month).data;
+check('TARGET', 'A target set in the system wins and feeds the sums', saved.ok && saved.data.version === 1 && tg(list, 'PERSON').length === 1 && tg(list, 'PERSON')[0].targetValue === 6000 && tg(list, 'TEAM')[0].targetValue === 6000, list.targets);
+s.aceRetireTarget(sa, saved.data.targetId);
+check('TARGET', 'Retiring it returns to the sheet', tg(s.aceListTargets(sa, month).data, 'PERSON')[0].targetValue === 4000);
+check('TARGET', 'Employees: refused on the page, no sheet targets in LINE', !s.aceListTargets(emp, month).ok && !s.aceHubShared_(s.getDatabase(), month, true).targets.some(t => t.source === 'SHEET'));
+
 // The sheet cannot be opened
 env.props && (env.props.WORKGRID_SOURCE_ID = 'NOPE');
 s.PropertiesService.getScriptProperties().setProperty('WORKGRID_SOURCE_ID', 'NOPE');
@@ -89,6 +115,10 @@ freshCall();
 r = s.getRevenueMonth('', false, sa);
 check('ERROR', 'Clear message when the sheet cannot be opened', !r.success && /เปิดชีตยอดไม่ได้/.test(r.message), r);
 check('ERROR', 'KPI pages fall back to imported figures', s.aceHubActiveFacts_([month]).some(f => f.value === 7777));
+
+s.ACE_HUB_TARGET_TAB_MEMO = null;
+list = s.aceListTargets(sa, month);
+check('ERROR', 'Targets fall back to the ones set in the system', list.ok && list.data.targets.length === 0 && !!list.data.sheet.error, list);
 
 console.log(out.join('\n'));
 console.log(pass + ' passed, ' + fail + ' failed');
