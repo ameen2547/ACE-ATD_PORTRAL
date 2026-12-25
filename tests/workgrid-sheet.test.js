@@ -115,6 +115,24 @@ r = s.getMonthlyWorkGrid('2026-07', 'MC', 'ALL', sa);
 check('RPC', 'Missing month tab → clear message', !r.success && /JULY 2026/.test(r.message));
 r = s.getMonthlyWorkGrid('2026-12', 'MC', 'ALL', emp);
 check('AUTH', 'Employee refused', !r.success);
+
+// The employee's own schedule: only their row, same numbers as the admin page
+const mine = (name, team, id, role, month) => s.getMyWorkGrid(month || '2026-12', employeeSession(env, name, team, id, role));
+const adminRow = (role, pick) => s.getMonthlyWorkGrid('2026-12', role, 'ALL', sa).rows.find(pick);
+s.saveWorkGridCell('2026-12', 'MC', 'Cherlyn', 4, { status: 'W', otHours: 0, note: 'บันทึกภายใน' }, sa, '1.1.1.1');
+let my = mine('Cherlyn', 'MC', 'MC-01', 'MC');
+let same = adminRow('MC', x => x.stgeName === 'Cherlyn');
+check('MINE', 'MC sees own days, teams and OT as on the admin page', my.success && my.source === 'SHEET' && my.row.days === same.days && my.row.dayTeams[11] === 'Z-ACE' && my.row.otHours === same.otHours && my.row.workedDays === same.workedDays, my.message);
+check('MINE', 'No other person, admin note, editor or workbook link in the answer', !/Naphat|JyA|Meen|บันทึกภายใน|spreadsheets/.test(JSON.stringify(my)) && !my.rows && !my.row.edits && !my.sourceUrl);
+my = mine('Mint', 'T-STAR', 'EMP0004');
+same = adminRow('VJ', x => x.employeeId === 'EMP0004');
+check('MINE', 'Same stage name in two teams: own row by employee ID', my.success && my.row.teams.join() === same.teams.join() && my.row.teams.indexOf('T-ACE') < 0 && my.row.days === same.days);
+my = mine('Fah', 'T-ACE', 'EMP0003');
+check('MINE', 'Approved leave shown', my.success && my.row.days.split(',')[9] === 'L' && my.row.leaveDays === 1);
+my = mine('Cherlyn', 'MC', 'MC-01', 'MC', '2026-07');
+check('MINE', 'MC month without a sheet tab falls back to scans', my.success && my.source === 'SCAN', my.message);
+check('MINE', 'Bad month, admin session and no session refused', !mine('Mint', 'T-ACE', 'EMP0001', 'VJ', '2026-13').success && !s.getMyWorkGrid('2026-12', sa).success && !s.getMyWorkGrid('2026-12', null).success);
+check('MINE', 'Forged name in the request is ignored (server session decides)', s.getMyWorkGrid('2026-12', Object.assign({}, emp, { stgeName: 'Bow', employeeId: 'EMP0002' })).row.stgeName === 'Mint');
 const srcBefore = JSON.stringify(book.sheets.map(x => x.data));
 s.getMonthlyWorkGrid('2026-12', 'MC', 'T-ACE', sa);
 check('SAFE', 'Source workbook is read-only', JSON.stringify(book.sheets.map(x => x.data)) === srcBefore);

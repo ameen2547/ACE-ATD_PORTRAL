@@ -22,9 +22,14 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.17.0';
+const APP_VERSION = '1.18.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.18.0', date: '2026-12-25', title: 'ตารางงานรายเดือนในหน้าพนักงาน',
+    notes: ['พนักงานเห็นตารางงานรายเดือนของตัวเองบนหน้าหลัก: วันทำงาน วันหยุด วันลา และ OT',
+      'กดลูกศรเพื่อดูเดือนก่อนหน้าหรือเดือนถัดไป แตะวันที่เพื่อดูรายละเอียดของวันนั้น',
+      'MC เห็นด้วยว่าวันไหนอยู่ทีมไหน',
+      'ข้อมูลชุดเดียวกับหน้า "ตารางงานรายเดือน" ของแอดมิน แต่ละคนเห็นเฉพาะของตัวเอง'] },
   { version: '1.17.0', date: '2026-12-25', title: 'ดีไซน์ใหม่ทั้งบนคอมและมือถือ',
     notes: ['หน้าตาใหม่ทั้งบนคอมและมือถือ อ่านง่ายขึ้น ฟีเจอร์และข้อมูลเดิมอยู่ครบ',
       'คอม: แถบเมนูสีดำตามโลโก้ แถบบนบอกชื่อหน้าที่เปิดอยู่ ตัวเลขสรุปใหญ่ขึ้น',
@@ -4323,6 +4328,11 @@ function getMonthlyWorkGrid(yearMonth, role, team, currentUser, source) {
   if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
   const month = String(yearMonth || '').trim();
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือนในรูปแบบ YYYY-MM' };
+  return monthlyWorkGridResult_(month, role, team, source);
+}
+
+// The grid itself, shared by the admin page and the employee's own schedule (callers check access first).
+function monthlyWorkGridResult_(month, role, team, source) {
   const roleText = String(role || 'ALL').trim().toUpperCase().slice(0, 40);
   const teamText = String(team || 'ALL').trim().slice(0, 80);
   const defaultSource = roleText === 'MC' ? 'SHEET' : roleText === 'VJ' ? 'AUTO' : 'SCAN';
@@ -4366,6 +4376,43 @@ function getMonthlyWorkGrid(yearMonth, role, team, currentUser, source) {
     });
   } catch (e) {
     return { success: false, message: 'สร้างตารางงานไม่สำเร็จ: ' + e.toString() };
+  }
+}
+
+// The signed-in employee's own row of the monthly schedule, same numbers as the admin page.
+// Only this person's row leaves the server: no other names, no admin notes, no link to the source workbook.
+function getMyWorkGrid(yearMonth, currentUser) {
+  const session = isAuthorizedUser_(currentUser, 'Employee');
+  if (!session) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const month = String(yearMonth || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือน' };
+  try {
+    const person = findRosterPersonForSession_(getDatabase(), session);
+    if (!person) return { success: false, message: 'ไม่สามารถยืนยันข้อมูลพนักงานได้ กรุณาออกจากระบบแล้วเข้าใหม่' };
+    const isMc = person.role.toUpperCase() === 'MC' || person.team.toUpperCase() === 'MC';
+    const role = isMc ? 'MC' : person.role.toUpperCase();
+    let grid = monthlyWorkGridResult_(month, role, 'ALL');
+    // No monthly MC tab for this month (or it cannot be read): the scans still tell which days were worked.
+    if (isMc && !grid.success) grid = monthlyWorkGridResult_(month, role, 'ALL', 'SCAN');
+    if (!grid.success) return grid;
+    const nameKey = workGridNameKey_(person.stgeName), teamKey = person.team.toLowerCase();
+    const sameName = grid.rows.filter(r => !r.notOnRoster && workGridNameKey_(r.stgeName) === nameKey);
+    // An MC is one row per name; everyone else can share a stage name with someone in another team.
+    const row = isMc ? sameName[0]
+      : sameName.filter(r => person.employeeId && r.employeeId === person.employeeId)[0]
+        || sameName.filter(r => !(person.employeeId && r.employeeId) && (r.teams || []).some(t => t.toLowerCase() === teamKey))[0];
+    const result = { success: true, month: month, daysInMonth: grid.daysInMonth, weekdays: grid.weekdays, source: grid.source,
+      countedDays: grid.countedDays, judgeUntil: grid.judgeUntil, holidays: [], row: null };
+    const teams = (row ? row.teams : [person.team]).map(t => String(t).toLowerCase());
+    result.holidays = (grid.holidays || []).filter(h => h.team.toUpperCase() === 'ALL' || teams.indexOf(h.team.toLowerCase()) >= 0)
+      .map(h => ({ day: h.day, name: h.fromSheet ? 'วันหยุด' : h.name }));
+    if (row) {
+      result.row = { stgeName: row.stgeName, teams: row.teams, days: row.days, dayTeams: row.dayTeams || null, ot: row.ot, flags: row.flags, otLogs: row.otLogs || {},
+        workedDays: row.workedDays, offDays: row.offDays, leaveDays: row.leaveDays, holidayDays: row.holidayDays, otDays: row.otDays, otHours: row.otHours };
+    }
+    return result;
+  } catch (e) {
+    return { success: false, message: 'โหลดตารางงานไม่สำเร็จ: ' + e.toString() };
   }
 }
 

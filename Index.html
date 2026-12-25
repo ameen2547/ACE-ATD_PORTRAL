@@ -1067,6 +1067,17 @@
     .emp-quick button:hover { border-color: var(--lx-accent); }
     .emp-quick i { color: var(--lx-accent); font-size: 1.2rem; }
     #view-emp-dashboard [id$="Section"] { scroll-margin-top: 76px; }
+    .my-sched-month { display: flex; align-items: center; gap: .25rem; }
+    .my-sched-month strong { min-width: 8.5rem; text-align: center; font-weight: 600; }
+    .my-sched-month .btn { min-width: 44px; min-height: 44px; }
+    .my-sched-sum { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin-bottom: .9rem; color: var(--lx-muted); font-size: .9rem; }
+    .my-sched-sum b { margin-left: .3rem; color: var(--lx-ink); font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    #mySchedBody .wg-cal-day { width: 100%; min-width: 0; min-height: 54px; padding: .25rem .1rem; overflow: hidden; font-family: inherit; }
+    #mySchedBody .wg-cal-day .wg-cal-team { max-width: 100%; font-size: .68rem; }
+    #mySchedBody .wg-cal-day.my-today b { padding: 0 .4rem; border-radius: 99px; background: var(--lx-ink); color: #fff; }
+    #mySchedBody .wg-cal-day.my-picked { outline: 2px solid var(--lx-accent); outline-offset: -1px; }
+    .my-sched-key { margin-top: .7rem; color: var(--lx-muted); font-size: .85rem; }
+    .my-sched-day { margin-top: .8rem; padding: .75rem .9rem; border-radius: 12px; background: var(--lx-bg); }
 
     @media (min-width: 769px) {
       body #btnCloseSidebar { display: none; }
@@ -1186,6 +1197,9 @@
         <a class="nav-link active" data-tab="emp-dashboard">
           <i class="fa-solid fa-gauge"></i> <span data-i18n="navDashboard">หน้าหลัก (Dashboard)</span>
         </a>
+        <a class="nav-link" data-tab="emp-schedule">
+          <i class="fa-solid fa-calendar-days"></i> <span>ตารางงานของฉัน</span>
+        </a>
         <a class="nav-link" data-tab="emp-history">
           <i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="navHistory">ประวัติเข้า-ออกงาน</span>
         </a>
@@ -1275,6 +1289,7 @@
   <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="เมนูหลักบนมือถือ">
     <div id="mobileNavEmployee" class="d-none" style="display:contents">
       <a class="mobile-nav-item" data-tab="emp-dashboard" href="javascript:void(0)"><i class="fa-solid fa-house"></i><span>หน้าหลัก</span></a>
+      <a class="mobile-nav-item" data-tab="emp-schedule" href="javascript:void(0)"><i class="fa-solid fa-calendar-days"></i><span>ตารางงาน</span></a>
       <a class="mobile-nav-item" data-tab="emp-history" href="javascript:void(0)"><i class="fa-solid fa-clock-rotate-left"></i><span>ประวัติงาน</span></a>
       <a class="mobile-nav-item" data-tab="emp-overtime" href="javascript:void(0)"><i class="fa-solid fa-business-time"></i><span>OT</span></a>
       <button class="mobile-nav-item" type="button" data-mobile-action="menu"><i class="fa-solid fa-bars"></i><span>เมนู</span></button>
@@ -1543,6 +1558,19 @@
           </div>
 
           <div class="col-12 col-md-8">
+            <div class="card card-custom p-3 p-md-4 mb-3 mb-md-4" id="empScheduleSection">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-calendar-days me-2 text-primary"></i>ตารางงานของฉัน</h5>
+                <div class="my-sched-month">
+                  <button type="button" id="btnMySchedPrev" class="btn btn-light" aria-label="เดือนก่อนหน้า"><i class="fa-solid fa-chevron-left"></i></button>
+                  <strong id="mySchedMonth" aria-live="polite">-</strong>
+                  <button type="button" id="btnMySchedNext" class="btn btn-light" aria-label="เดือนถัดไป"><i class="fa-solid fa-chevron-right"></i></button>
+                </div>
+              </div>
+              <div id="mySchedBody"><div class="text-center text-muted py-4">กำลังโหลดข้อมูล...</div></div>
+              <div id="mySchedDay" class="my-sched-day d-none" aria-live="polite"></div>
+            </div>
+
             <div class="card card-custom p-3 p-md-4 mb-3 mb-md-4">
               <h6 class="fw-bold mb-3"><i class="fa-solid fa-chart-pie me-2 text-primary"></i> <span data-i18n="lblSummaryChart">สรุปสถานะการลงเวลาของฉัน</span></h6>
               <div style="max-height: 180px;" class="d-flex justify-content-center">
@@ -3148,7 +3176,7 @@
           getHistoricalAnalyticsData: 1, getWorkdayCalc: 1, getComprehensiveSummaries: 1, getShiftSettings: 1, getImportShiftThresholds: 1,
           getOvertimeLogs: 1, getMyOvertimeLogs: 1, getOvertimeTeamOptions: 1, getPositionsList: 1,
           getEmployeeAttendance: 1, getMemberProfileDetails: 1, getLeaveOptions: 1, getHolidays: 1,
-          getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1, getMonthlyWorkGrid: 1,
+          getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1, getMonthlyWorkGrid: 1, getMyWorkGrid: 1,
           getTimeCorrections: 1, getMyTimeCorrections: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
         };
         const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1 };
@@ -6901,10 +6929,13 @@ function handleAddMemberToTeam(e) {
       window.aceCurrentTab = tabName;
       if (typeof appFormDirty !== 'undefined') appFormDirty = false;
       $('.mobile-nav-item, #sidebar .nav-link').each(function() { $(this).toggleClass('active', $(this).data('tab') === tabName); });
-      if (tabName === 'emp-dashboard' || tabName === 'emp-history' || tabName === 'emp-overtime' || tabName === 'emp-leave') {
+      if (tabName === 'emp-dashboard' || tabName === 'emp-schedule' || tabName === 'emp-history' || tabName === 'emp-overtime' || tabName === 'emp-leave') {
         showView('view-emp-dashboard');
         window.setTimeout(function() {
-          if (tabName === 'emp-history') {
+          if (tabName === 'emp-schedule') {
+            const scheduleSection = document.getElementById('empScheduleSection');
+            if (scheduleSection) scheduleSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (tabName === 'emp-history') {
             const historySection = document.getElementById('empAttendanceSection');
             if (historySection) historySection.scrollIntoView({ behavior: 'smooth', block: 'start' });
           } else if (tabName === 'emp-overtime') {
@@ -7076,6 +7107,7 @@ function handleAddMemberToTeam(e) {
       $('#empTikTokId').text(currentUser.idTikTok || '-');
 
       const selectedMonth = $('#inputEmpMonthFilter').val();
+      loadMySchedule_();
       loadMyOvertimePage();
       if (typeof loadMyLeavePage === 'function') loadMyLeavePage();
       if (typeof loadMyCorrections === 'function') loadMyCorrections();
@@ -9027,28 +9059,107 @@ function handleSavePositions() {
     }
     let workGridShownRows = [];
     let workGridPersonIndex = -1;
-    function showWorkGridPerson(index) {
-      const res = workGridCache, r = workGridShownRows[index];
-      if (!res || !r) return;
-      workGridPersonIndex = index;
+    // One person's month as a calendar. extraClass(day, mark) adds classes; the day cells carry data-day.
+    function workGridCalendarHtml_(res, r, extraClass) {
       const marks = workGridSplit_(r.days, res.daysInMonth), ot = workGridSplit_(r.ot, res.daysInMonth), flags = workGridSplit_(r.flags, res.daysInMonth);
-      const box = function(label, value, color) { return '\x3Cdiv class="flex-fill border rounded-3 p-2">\x3Cdiv class="small text-muted">' + label + '\x3C/div>\x3Cdiv class="fs-4 fw-bold"' + (color ? ' style="color:' + color + '"' : '') + '>' + value + '\x3C/div>\x3C/div>'; };
-      let html = '\x3Cdiv class="d-flex flex-wrap gap-2 mb-3 text-center">' + box('ทำงาน', r.workedDays, '#1f7a4d') + box('หยุด', r.offDays) +
-        box('วันหยุด', r.holidayDays || 0, '#c0284a') + box('OT', (r.otDays || 0) + (r.otHours ? ' \x3Csmall class="fs-6 fw-normal">' + r.otHours + ' ชม.\x3C/small>' : ''), '#c46a00') +
-        (r.leaveDays ? box('ในนั้นลา', r.leaveDays, '#b35a00') : '') + '\x3C/div>\x3Cdiv class="wg-cal">';
+      let html = '\x3Cdiv class="wg-cal">';
       [1, 2, 3, 4, 5, 6, 7].forEach(function(wd) { html += '\x3Cdiv class="wg-cal-head' + (wd === 7 ? ' wg-sun' : '') + '">' + WG_WEEKDAYS[wd] + '\x3C/div>'; });
       for (let i = 1; i < res.weekdays[0]; i++) html += '\x3Cdiv>\x3C/div>';
       for (let d = 1; d <= res.daysInMonth; d++) {
         const m = marks[d - 1] || '', f = flags[d - 1] || '', hours = Number(ot[d - 1]) || 0;
         const dayTeam = r.dayTeams && r.dayTeams[d - 1] ? r.dayTeams[d - 1] : '';
-        const cls = (m ? 'wg-' + m.toLowerCase() : 'wg-future') + (f.indexOf('h') >= 0 ? ' wg-hw' : '') + (hours > 0 || f.indexOf('h') >= 0 ? ' wg-has-ot' : '') + (f.indexOf('e') >= 0 ? ' wg-edited' : '');
-        html += '\x3Cdiv class="wg-cal-day ' + cls + '" data-day="' + d + '" title="' + escapeHtml((WG_LABELS[m] || 'ยังไม่นับ') + (dayTeam ? ' · ' + dayTeam : '') + (hours ? ' · OT ' + hours + ' ชม.' : '')) + '">\x3Cb>' + d + '\x3C/b>\x3Cspan>' + (WG_MARKS[m] || '') + '\x3C/span>' + (dayTeam ? '\x3Csmall class="wg-cal-team">' + escapeHtml(dayTeam) + '\x3C/small>' : '') + (hours ? '\x3Csmall class="wg-cal-team" style="color:#c46a00">OT ' + hours + '\x3C/small>' : '') + '\x3C/div>';
+        const cls = (m ? 'wg-' + m.toLowerCase() : 'wg-future') + (f.indexOf('h') >= 0 ? ' wg-hw' : '') + (hours > 0 || f.indexOf('h') >= 0 ? ' wg-has-ot' : '') + (f.indexOf('e') >= 0 ? ' wg-edited' : '') + (extraClass ? ' ' + extraClass(d, m) : '');
+        html += '\x3Cbutton type="button" class="wg-cal-day ' + cls + '" data-day="' + d + '" title="' + escapeHtml((WG_LABELS[m] || 'ยังไม่นับ') + (dayTeam ? ' · ' + dayTeam : '') + (hours ? ' · OT ' + hours + ' ชม.' : '')) + '">\x3Cb>' + d + '\x3C/b>\x3Cspan>' + (WG_MARKS[m] || '') + '\x3C/span>' + (dayTeam ? '\x3Csmall class="wg-cal-team">' + escapeHtml(dayTeam) + '\x3C/small>' : '') + (hours ? '\x3Csmall class="wg-cal-team" style="color:#c46a00">OT ' + hours + '\x3C/small>' : '') + '\x3C/button>';
       }
-      html += '\x3C/div>\x3Cdiv class="small text-muted mt-2">แตะวันที่เพื่อแก้ไข · ' + escapeHtml(workGridSubtitle_(res)) + (r.fullName ? ' · ' + escapeHtml(r.fullName) : '') + '\x3C/div>';
+      return html + '\x3C/div>';
+    }
+    function showWorkGridPerson(index) {
+      const res = workGridCache, r = workGridShownRows[index];
+      if (!res || !r) return;
+      workGridPersonIndex = index;
+      const box = function(label, value, color) { return '\x3Cdiv class="flex-fill border rounded-3 p-2">\x3Cdiv class="small text-muted">' + label + '\x3C/div>\x3Cdiv class="fs-4 fw-bold"' + (color ? ' style="color:' + color + '"' : '') + '>' + value + '\x3C/div>\x3C/div>'; };
+      let html = '\x3Cdiv class="d-flex flex-wrap gap-2 mb-3 text-center">' + box('ทำงาน', r.workedDays, '#1f7a4d') + box('หยุด', r.offDays) +
+        box('วันหยุด', r.holidayDays || 0, '#c0284a') + box('OT', (r.otDays || 0) + (r.otHours ? ' \x3Csmall class="fs-6 fw-normal">' + r.otHours + ' ชม.\x3C/small>' : ''), '#c46a00') +
+        (r.leaveDays ? box('ในนั้นลา', r.leaveDays, '#b35a00') : '') + '\x3C/div>';
+      html += workGridCalendarHtml_(res, r);
+      html += '\x3Cdiv class="small text-muted mt-2">แตะวันที่เพื่อแก้ไข · ' + escapeHtml(workGridSubtitle_(res)) + (r.fullName ? ' · ' + escapeHtml(r.fullName) : '') + '\x3C/div>';
       $('#wgPersonName').text(r.stgeName + ' · ' + workGridMonthTitle_(res.month));
       $('#wgPersonTeams').text(r.teams.join(', '));
       $('#wgPersonBody').html(html);
       bootstrap.Modal.getOrCreateInstance(document.getElementById('wgPersonModal')).show();
+    }
+
+    /* ---------- Employee: my monthly schedule ---------- */
+    let myScheduleMonth = '', mySchedule = null;
+    function myScheduleMonthLabel_(month) {
+      return new Date(month + '-15T12:00:00').toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+    }
+    function moveMyScheduleMonth_(step) {
+      const p = (myScheduleMonth || currentLocalDateString().slice(0, 7)).split('-');
+      const d = new Date(Number(p[0]), Number(p[1]) - 1 + step, 1);
+      myScheduleMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      loadMySchedule_();
+    }
+    function loadMySchedule_() {
+      if (!currentUser || currentUser.userType !== 'Employee') return;
+      const month = myScheduleMonth = myScheduleMonth || currentLocalDateString().slice(0, 7);
+      const user = currentUser;
+      mySchedule = null;
+      $('#mySchedMonth').text(myScheduleMonthLabel_(month));
+      $('#mySchedDay').addClass('d-none');
+      $('#mySchedBody').html('\x3Cdiv class="text-center text-muted py-4">กำลังโหลดข้อมูล...\x3C/div>');
+      const stale = function() { return month !== myScheduleMonth || user !== currentUser; };
+      const failed = function(message) {
+        $('#mySchedBody').html('\x3Cdiv class="text-center py-4">\x3Cdiv class="text-muted mb-2">' + escapeHtml(message || 'โหลดตารางงานไม่สำเร็จ') + '\x3C/div>\x3Cbutton type="button" class="btn btn-outline-primary btn-sm" id="btnMySchedRetry">ลองใหม่\x3C/button>\x3C/div>');
+      };
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (stale()) return;
+          if (!res || !res.success) return failed(res && res.message);
+          mySchedule = res;
+          renderMySchedule_();
+        })
+        .withFailureHandler(function() { if (!stale()) failed('โหลดตารางงานไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองใหม่'); })
+        .getMyWorkGrid(month, currentUser);
+    }
+    function renderMySchedule_() {
+      const res = mySchedule, today = currentLocalDateString();
+      // Someone without a row yet (new, or nothing recorded) still sees the month and its holidays.
+      const r = res.row || { teams: [], days: '', ot: '', flags: '' };
+      const holidayDays = {};
+      res.holidays.forEach(function(h) { holidayDays[h.day] = true; });
+      const sum = function(label, value) { return '\x3Cspan>' + label + '\x3Cb>' + value + '\x3C/b>\x3C/span>'; };
+      let html = '';
+      if (res.row) {
+        html += '\x3Cdiv class="my-sched-sum">' + sum('ทำงาน', r.workedDays) + sum('หยุด', r.offDays - r.leaveDays) + sum('ลา', r.leaveDays) + sum('วันหยุด', r.holidayDays) +
+          sum('OT', r.otDays + (r.otDays ? ' วัน' : '') + (r.otHours ? ' (' + r.otHours + ' ชม.)' : '')) + '\x3C/div>';
+      }
+      html += workGridCalendarHtml_(res, r, function(d, mark) {
+        return (!mark && holidayDays[d] ? 'wg-h' : '') + (res.month + '-' + String(d).padStart(2, '0') === today ? ' my-today' : '');
+      });
+      const until = res.countedDays ? 'มีข้อมูลถึงวันที่ ' + res.countedDays : 'ยังไม่มีข้อมูลของเดือนนี้';
+      html += '\x3Cdiv class="my-sched-key">✓ ทำงาน · – หยุด · ล ลา · H วันหยุด · แตะวันที่เพื่อดูรายละเอียด\x3Cbr>' + escapeHtml(until) + '\x3C/div>';
+      $('#mySchedBody').html(html);
+      if (res.month === today.slice(0, 7)) showMyScheduleDay_(Number(today.slice(8, 10)));
+    }
+    function showMyScheduleDay_(day) {
+      const res = mySchedule;
+      if (!res || !day) return;
+      const r = res.row || {};
+      const at = function(text) { return workGridSplit_(text, res.daysInMonth)[day - 1] || ''; };
+      const mark = at(r.days), hours = Number(at(r.ot)) || 0;
+      const log = r.otLogs && r.otLogs[day], team = r.dayTeams && r.dayTeams[day - 1];
+      const holiday = res.holidays.filter(function(h) { return h.day === day; }).map(function(h) { return h.name; }).join(', ');
+      const labels = { W: 'ทำงาน', O: 'หยุด', L: 'ลา', H: 'วันหยุด' };
+      const parts = [labels[mark] || (holiday ? 'วันหยุด' : 'ยังไม่มีข้อมูล')];
+      if (team) parts.push('ทีม ' + team);
+      if (holiday && holiday !== parts[0]) parts.push(holiday);
+      if (at(r.flags).indexOf('h') >= 0) parts.push('ทำงานวันหยุด นับเป็นวัน OT');
+      if (hours) parts.push('OT ' + hours + ' ชม.');
+      if (log && log.pending) parts.push('OT รออนุมัติ ' + log.pending + ' ชม.');
+      const date = new Date(res.month + '-' + String(day).padStart(2, '0') + 'T12:00:00').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long' });
+      $('#mySchedDay').removeClass('d-none').html('\x3Cb>' + escapeHtml(date) + '\x3C/b>\x3Cdiv>' + escapeHtml(parts.join(' · ')) + '\x3C/div>');
+      $('#mySchedBody .wg-cal-day').removeClass('my-picked').filter('[data-day="' + day + '"]').addClass('my-picked');
     }
 
     /* Day cell: view the day and edit status / OT / note (by name, not tied to a team). */
@@ -9370,7 +9481,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.17.0';
+    const CLIENT_APP_VERSION = '1.18.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -9807,6 +9918,9 @@ function handleSavePositions() {
       $('#btnAddHoliday').on('click', addHoliday);
       $('#btnSaveLeaveQuotas').on('click', saveLeaveQuotas);
       $('#btnLoadExceptions').on('click', loadExceptions);
+      $('#btnMySchedPrev').on('click', function() { moveMyScheduleMonth_(-1); });
+      $('#btnMySchedNext').on('click', function() { moveMyScheduleMonth_(1); });
+      $('#mySchedBody').on('click', '.wg-cal-day', function() { showMyScheduleDay_(Number($(this).data('day'))); }).on('click', '#btnMySchedRetry', loadMySchedule_);
       $('#btnLoadWorkGrid').on('click', loadWorkGrid);
       $('#wgMonth, #wgRole, #wgTeam, #wgSource').on('change', loadWorkGrid);
       $(document).on('click', '#wgUseScan', function() { $('#wgSource').val('SCAN'); loadWorkGrid(); });
