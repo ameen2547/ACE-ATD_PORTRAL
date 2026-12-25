@@ -371,6 +371,8 @@ function aceSchedAvailability_(ss, people, dates) {
     var map = {};
     var member = g.members[0];
     var workDays = resolveWorkDays_(member, ctx.teamMap, ctx.scheduleMap).split(',');
+    // Someone with two home teams is off only when both have a holiday.
+    var homes = g.teams && g.teams.length ? g.teams : [member.team];
     var mine = leaves.filter(function(l) { return g.members.some(function(m) { return leaveBelongsTo_(l, m); }); });
     dates.forEach(function(date) {
       var st = { state: 'AVAILABLE', reason: '' };
@@ -378,7 +380,7 @@ function aceSchedAvailability_(ss, people, dates) {
       else {
         var lv = mine.filter(function(l) { return l.startDate <= date && l.endDate >= date; })[0];
         if (lv) st = { state: lv.portion === 'FULL' ? 'LEAVE' : 'HALF_LEAVE', reason: lv.typeLabel };
-        else if (ctx.isHoliday(date, member.team)) st = { state: 'HOLIDAY', reason: '' };
+        else if (homes.every(function(t) { return ctx.isHoliday(date, t); }) || aceSchedMcHoliday_(ctx, g, date)) st = { state: 'HOLIDAY', reason: (ctx.isHoliday(date, homes[0]) || aceSchedMcHoliday_(ctx, g, date)).name };
         else if (workDays.indexOf(String(isoWeekday_(date))) < 0) st = { state: 'DAY_OFF', reason: '' };
       }
       map[date] = st;
@@ -386,6 +388,11 @@ function aceSchedAvailability_(ss, people, dates) {
     out[g.personId] = map;
   });
   return out;
+}
+
+// Holiday set for the "MC" team, for someone who is on it.
+function aceSchedMcHoliday_(ctx, g, date) {
+  return g.members.some(function(m) { return String(m.team || '').toUpperCase() === 'MC'; }) ? ctx.isHoliday(date, 'MC') : null;
 }
 
 function aceSchedDates_(from, to) {
@@ -914,7 +921,7 @@ function aceSchedHomeEntries_(ss, mcs, dates, source, teamFilter) {
       var workDays = resolveWorkDays_(m, ctx.teamMap, ctx.scheduleMap).split(',');
       dates.forEach(function(date) {
         if (m.startDate && date < m.startDate) return;
-        if (ctx.isHoliday(date, m.team)) return;
+        if (ctx.isHoliday(date, m.team) || aceSchedMcHoliday_(ctx, g, date)) return;
         if (workDays.indexOf(String(isoWeekday_(date))) < 0) return;
         var lv = leaveOf(g, date);
         entries.push({ date: date, team: m.team, personId: g.personId, stgeName: g.stgeName, state: lv ? (lv.portion === 'FULL' ? 'LEAVE' : 'HALF_LEAVE') : 'AVAILABLE', reason: lv ? lv.typeLabel : '' });

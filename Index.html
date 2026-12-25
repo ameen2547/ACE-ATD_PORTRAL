@@ -1106,6 +1106,26 @@
     .emp-quick button:hover { border-color: var(--lx-accent); }
     .emp-quick i { color: var(--lx-accent); font-size: 1.2rem; }
     #view-emp-dashboard [id$="Section"] { scroll-margin-top: 76px; }
+    .my-sched-hol { list-style: none; margin: .8rem 0 0; padding: .7rem 0 0; border-top: 1px solid var(--lx-line); }
+    .my-sched-hol li { display: flex; gap: .75rem; padding: .2rem 0; }
+    .my-sched-hol span:first-child { flex: 0 0 5.5rem; white-space: nowrap; color: #c0284a; font-weight: 600; }
+    /* Holidays per team */
+    .th-pick { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .th-pick label { cursor: pointer; }
+    .th-pick input { position: absolute; opacity: 0; }
+    .th-pick span { display: inline-flex; align-items: center; min-height: 44px; padding: .35rem .95rem; border: 1px solid var(--lx-line); border-radius: 999px; background: var(--lx-surface); }
+    .th-pick input:checked + span { border-color: var(--lx-ink); background: var(--lx-ink); color: #fff; }
+    .th-pick input:focus-visible + span { outline: 2px solid var(--lx-accent); outline-offset: 2px; }
+    .th-pick input:disabled + span { opacity: .45; }
+    .th-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1rem; align-items: start; }
+    .th-team { border: 1px solid var(--lx-line); border-radius: var(--lx-radius); padding: 1rem; background: var(--lx-surface); min-width: 0; }
+    .th-team h6 { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+    .th-list { list-style: none; margin: .7rem 0 0; padding: 0; }
+    .th-list li { display: flex; align-items: center; gap: .6rem; padding: .3rem 0; border-top: 1px solid var(--lx-line); }
+    .th-list .th-what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .th-list .th-when { display: block; font-size: .85rem; color: var(--lx-muted); }
+    .th-list .th-past { opacity: .55; }
+    .th-list .btn { min-width: 44px; min-height: 44px; }
     .my-sched-month { display: flex; align-items: center; gap: .25rem; }
     .my-sched-month strong { min-width: 8.5rem; text-align: center; font-weight: 600; }
     .my-sched-month .btn { min-width: 44px; min-height: 44px; }
@@ -1293,6 +1313,9 @@
           <i class="fa-solid fa-umbrella-beach"></i> <span>วันลา &amp; วันหยุด</span> <span class="badge bg-danger ms-1 d-none" id="navLeavePendingBadge">0</span>
         </a>
         <div class="nav-section-title">ทีมและกะเวลา</div>
+        <a class="nav-link" data-tab="admin-team-holidays">
+          <i class="fa-solid fa-calendar-xmark"></i> <span>วันหยุดประจำทีม</span>
+        </a>
         <a class="nav-link" data-tab="admin-shifts">
           <i class="fa-solid fa-business-time"></i> <span data-i18n="navShifts">ตั้งค่ากะเวลาตามทีม & ตำแหน่ง</span>
         </a>
@@ -1635,6 +1658,7 @@
               </div>
               <div id="mySchedBody"><div class="text-center text-muted py-4">กำลังโหลดข้อมูล...</div></div>
               <div id="mySchedDay" class="my-sched-day d-none" aria-live="polite"></div>
+              <ul class="my-sched-hol d-none" id="mySchedHol" aria-label="วันหยุดเดือนนี้"></ul>
             </div>
 
             <div class="card card-custom p-3 p-md-4 mb-3 mb-md-4">
@@ -2333,6 +2357,31 @@
               <div id="hrTeams" class="small text-muted">กำลังโหลด...</div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- ADMIN: HOLIDAYS PER TEAM -->
+      <section id="view-admin-team-holidays" class="d-none">
+        <div class="card card-custom p-3 p-md-4 mb-4">
+          <h5 class="fw-bold mb-3">ตั้งวันหยุดให้ทีม</h5>
+          <fieldset class="mb-3">
+            <legend class="form-label small fw-bold mb-2">ทีมที่หยุด (เลือกได้หลายทีม)</legend>
+            <div class="th-pick" id="thPick"></div>
+          </fieldset>
+          <div class="row g-2 align-items-end">
+            <div class="col-6 col-lg-2"><label class="form-label small fw-bold" for="thFrom">วันแรก</label><input type="date" id="thFrom" class="form-control"></div>
+            <div class="col-6 col-lg-2"><label class="form-label small fw-bold" for="thTo">ถึงวันที่</label><input type="date" id="thTo" class="form-control"></div>
+            <div class="col-12 col-lg-5"><label class="form-label small fw-bold" for="thName">ชื่อวันหยุด</label><input type="text" id="thName" class="form-control" maxlength="150" placeholder="เช่น วันหยุดประจำทีม"></div>
+            <div class="col-12 col-lg-3"><button type="button" class="btn btn-primary w-100" id="btnThAdd">เพิ่มวันหยุด</button></div>
+          </div>
+          <div class="small text-muted mt-3">วันหยุดเข้าตารางงาน คำนวณวันทำงาน วันลา และคิว MC ของทีมนั้นให้เอง ถ้ามาทำงานในวันหยุดจะนับเป็นวัน OT ในตารางงาน</div>
+        </div>
+        <div class="card card-custom p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0">วันหยุดของแต่ละทีม</h5>
+            <div class="d-flex gap-2 align-items-center"><label class="small fw-bold" for="thYear">ปี ค.ศ.</label><input type="number" id="thYear" class="form-control form-control-sm" style="width:100px" min="2000" max="2100"></div>
+          </div>
+          <div class="th-teams" id="thTeams"></div>
         </div>
       </section>
 
@@ -3282,7 +3331,7 @@
         const READ_METHODS = {
           getHistoricalAnalyticsData: 1, getWorkdayCalc: 1, getComprehensiveSummaries: 1, getShiftSettings: 1, getImportShiftThresholds: 1,
           getOvertimeLogs: 1, getMyOvertimeLogs: 1, getOvertimeTeamOptions: 1, getPositionsList: 1,
-          getEmployeeAttendance: 1, getMemberProfileDetails: 1, getLeaveOptions: 1, getHolidays: 1,
+          getEmployeeAttendance: 1, getMemberProfileDetails: 1, getLeaveOptions: 1, getHolidays: 1, getTeamHolidays: 1,
           getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1, getMonthlyWorkGrid: 1, getMyWorkGrid: 1,
           getTimeCorrections: 1, getMyTimeCorrections: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
         };
@@ -7267,6 +7316,9 @@ function handleAddMemberToTeam(e) {
       } else if (tabName === 'admin-leave') {
         showView('view-admin-leave');
         initAdminLeavePage();
+      } else if (tabName === 'admin-team-holidays') {
+        showView('view-admin-team-holidays');
+        initTeamHolidaysPage();
       } else if (tabName === 'admin-workdays') {
         showView('view-admin-workdays');
         initWorkdaysPage();
@@ -7289,7 +7341,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-dev-mode').addClass('d-none');
+      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-admin-team-holidays, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-dev-mode').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -9123,6 +9175,89 @@ function handleSavePositions() {
       });
     }
 
+    /* ---------- Admin: holidays per team ---------- */
+    let teamHolidays = null;
+    function initTeamHolidaysPage() {
+      if (!$('#thYear').val()) $('#thYear').val(currentLocalDateString().slice(0, 4));
+      loadTeamHolidays_();
+    }
+    function loadTeamHolidays_() {
+      const year = String($('#thYear').val());
+      if (!teamHolidays) $('#thTeams').html('\x3Cdiv class="text-muted">กำลังโหลดวันหยุด...\x3C/div>');
+      callServer('getTeamHolidays', [year, currentUser], function(res) {
+        if (year !== String($('#thYear').val())) return;
+        if (!res || !res.success) { $('#thTeams').html('\x3Cdiv class="text-danger">' + escapeHtml((res && res.message) || 'โหลดวันหยุดไม่สำเร็จ') + '\x3C/div>'); return; }
+        teamHolidays = res;
+        renderTeamHolidayPick_();
+        renderTeamHolidays_();
+      });
+    }
+    function renderTeamHolidayPick_() {
+      const picked = pickedHolidayTeams_();
+      const chip = function(value, label) { return '\x3Clabel>\x3Cinput type="checkbox" value="' + escapeHtml(value) + '"' + (picked.indexOf(value) >= 0 ? ' checked' : '') + '>\x3Cspan>' + escapeHtml(label) + '\x3C/span>\x3C/label>'; };
+      $('#thPick').html(chip('ALL', 'ทุกทีม') + teamHolidays.teams.map(function(t) { return chip(t.team, t.team); }).join(''));
+      syncTeamHolidayPick_();
+    }
+    function pickedHolidayTeams_() { return $('#thPick input:checked').map(function() { return this.value; }).get(); }
+    // "All teams" already covers every team, so the single teams are switched off while it is on.
+    function syncTeamHolidayPick_() {
+      const all = $('#thPick input[value="ALL"]').is(':checked');
+      $('#thPick input').not('[value="ALL"]').each(function() { this.disabled = all; if (all) this.checked = false; });
+    }
+    function thaiDayLabel_(key) { return new Date(key + 'T12:00:00').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' }); }
+    function thaiMonthShort_(key) { return new Date(key + 'T12:00:00').toLocaleDateString('th-TH', { month: 'short' }); }
+    // Days in a row with the same name are one line: [{ from, to, name, days }].
+    function holidayRuns_(list) {
+      const runs = [];
+      list.forEach(function(h) {
+        const last = runs[runs.length - 1];
+        const next = last ? new Date(Date.parse(last.to + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10) : '';
+        if (last && last.name === h.name && next === h.date) { last.to = h.date; last.days++; }
+        else runs.push({ from: h.date, to: h.date, name: h.name, days: 1 });
+      });
+      return runs;
+    }
+    function renderTeamHolidays_() {
+      const res = teamHolidays;
+      const listHtml = function(team, list) {
+        if (!list.length) return '\x3Cdiv class="small text-muted mt-2">ยังไม่มีวันหยุดในปีนี้\x3C/div>';
+        return '\x3Cul class="th-list">' + holidayRuns_(list).map(function(h) {
+          const when = thaiDayLabel_(h.from) + (h.days > 1 ? ' – ' + thaiDayLabel_(h.to) + ' (' + h.days + ' วัน)' : '');
+          return '\x3Cli>\x3Cspan class="th-what' + (h.to < res.today ? ' th-past' : '') + '">' + escapeHtml(h.name) + '\x3Cspan class="th-when">' + escapeHtml(when) + '\x3C/span>\x3C/span>' +
+            '\x3Cbutton type="button" class="btn btn-sm btn-outline-danger btn-th-del" data-team="' + escapeHtml(team) + '" data-from="' + h.from + '" data-to="' + h.to + '" data-name="' + escapeHtml(h.name) + '" aria-label="' + escapeHtml('ลบ ' + h.name + ' ' + when) + '">\x3Ci class="fa-solid fa-trash">\x3C/i>\x3C/button>\x3C/li>';
+        }).join('') + '\x3C/ul>';
+      };
+      const card = function(team, title, info, list) { return '\x3Cdiv class="th-team">\x3Ch6>' + escapeHtml(title) + '\x3C/h6>\x3Cdiv class="small text-muted">' + info + '\x3C/div>' + listHtml(team, list) + '\x3C/div>'; };
+      const weekly = function(days) { return WEEKDAY_LABELS.filter(function(d) { return String(days).split(',').indexOf(d[0]) < 0; }).map(function(d) { return d[1]; }).join(' '); };
+      $('#thTeams').html(card('ALL', 'ทุกทีม', 'ใช้กับพนักงานทุกคน', res.all) + res.teams.map(function(t) {
+        const off = weekly(t.workDays);
+        return card(t.team, t.team, t.people + ' คน · ' + (off ? 'หยุดทุกสัปดาห์: ' + off : 'ไม่มีวันหยุดประจำสัปดาห์') + ' \x3Ca href="javascript:void(0)" class="hr-go" data-tab="admin-shifts" aria-label="' + escapeHtml('แก้วันทำงานของทีม ' + t.team) + '">แก้วันทำงาน\x3C/a>', t.holidays);
+      }).join(''));
+    }
+    function addTeamHolidays_() {
+      const item = { teams: pickedHolidayTeams_(), from: $('#thFrom').val(), to: $('#thTo').val(), name: String($('#thName').val()).trim() };
+      const missing = !item.teams.length ? 'เลือกทีมอย่างน้อย 1 ทีม' : !item.from ? 'เลือกวันแรกของวันหยุด' : !item.name ? 'ใส่ชื่อวันหยุด' : '';
+      if (missing) { showModalAlert('ข้อมูลยังไม่ครบ', missing, 'warning'); return; }
+      callServer('saveTeamHolidays', [item, currentUser, clientIp], function(res) {
+        showModalAlert(res && res.success ? 'เพิ่มวันหยุดแล้ว' : 'เพิ่มไม่ได้', (res && res.message) || 'ลองใหม่อีกครั้ง', res && res.success ? 'success' : 'error');
+        if (!res || !res.success) return;
+        $('#thFrom, #thTo, #thName').val('');
+        $('#thPick input').prop('checked', false);
+        $('#thYear').val(item.from.slice(0, 4));
+        loadTeamHolidays_();
+      }, 'กำลังบันทึกวันหยุด...');
+    }
+    function deleteTeamHolidays_($btn) {
+      const item = { team: String($btn.data('team')), from: $btn.attr('data-from'), to: $btn.attr('data-to'), name: $btn.attr('data-name') };
+      const when = thaiDayLabel_(item.from) + (item.to !== item.from ? ' – ' + thaiDayLabel_(item.to) : '');
+      showModalConfirm('ลบวันหยุด', 'ลบ ' + item.name + ' (' + when + ') ของ' + (item.team === 'ALL' ? 'ทุกทีม' : 'ทีม ' + item.team) + ' ใช่ไหม', function() {
+        callServer('deleteTeamHolidays', [item, currentUser, clientIp], function(res) {
+          if (!res || !res.success) showModalAlert('ลบไม่ได้', (res && res.message) || 'ลองใหม่อีกครั้ง', 'error');
+          loadTeamHolidays_();
+        });
+      });
+    }
+
     function saveLeaveQuotas() {
       const quotas = {};
       $('.leave-quota').each(function() { quotas[$(this).data('code')] = Number($(this).val()); });
@@ -9432,7 +9567,7 @@ function handleSavePositions() {
       const user = currentUser;
       mySchedule = null;
       $('#mySchedMonth').text(myScheduleMonthLabel_(month));
-      $('#mySchedDay').addClass('d-none');
+      $('#mySchedDay, #mySchedHol').addClass('d-none');
       $('#mySchedBody').html('\x3Cdiv class="text-center text-muted py-4">กำลังโหลดข้อมูล...\x3C/div>');
       const stale = function() { return month !== myScheduleMonth || user !== currentUser; };
       const failed = function(message) {
@@ -9466,6 +9601,10 @@ function handleSavePositions() {
       const until = res.countedDays ? 'มีข้อมูลถึงวันที่ ' + res.countedDays : 'ยังไม่มีข้อมูลของเดือนนี้';
       html += '\x3Cdiv class="my-sched-key">✓ ทำงาน · – หยุด · ล ลา · H วันหยุด · แตะวันที่เพื่อดูรายละเอียด\x3Cbr>' + escapeHtml(until) + '\x3C/div>';
       $('#mySchedBody').html(html);
+      const runs = holidayRuns_(res.holidays.map(function(h) { return { date: res.month + '-' + String(h.day).padStart(2, '0'), name: h.name }; }));
+      $('#mySchedHol').toggleClass('d-none', !runs.length).html(runs.map(function(h) {
+        return '\x3Cli>\x3Cspan>' + escapeHtml(Number(h.from.slice(8)) + (h.days > 1 ? '–' + Number(h.to.slice(8)) : '') + ' ' + thaiMonthShort_(h.from)) + '\x3C/span>\x3Cspan>' + escapeHtml(h.name) + '\x3C/span>\x3C/li>';
+      }).join(''));
       if (res.month === today.slice(0, 7)) showMyScheduleDay_(Number(today.slice(8, 10)));
     }
     function showMyScheduleDay_(day) {
@@ -9499,11 +9638,11 @@ function handleSavePositions() {
       const m = marks[day - 1] || '';
       const base = edit ? edit.base : m;
       const date = res.month + '-' + String(day).padStart(2, '0');
-      const hols = workGridHolidaysOn_(res, day).filter(function(h) { return String(h.team).toUpperCase() === 'ALL' || r.teams.some(function(t) { return t.toLowerCase() === String(h.team).toLowerCase(); }); });
+      const holiday = (r.holidayNames && r.holidayNames[day]) || '';
       const dayTeam = r.dayTeams && r.dayTeams[day - 1] ? r.dayTeams[day - 1] : '';
       const srcName = res.source === 'SCAN' ? 'สแกนนิ้ว' : res.source === 'AUTO' ? 'สแกนนิ้ว / ชีตรายเดือน' : 'ชีตรายเดือน';
       let info = '\x3Cdiv>ข้อมูลเดิม (' + escapeHtml(srcName) + '): \x3Cb>' + escapeHtml(WG_LABELS[base] || 'ยังไม่นับ') + '\x3C/b>' + (dayTeam ? ' · ' + escapeHtml(dayTeam) : '') + '\x3C/div>';
-      if (hols.length) info += '\x3Cdiv class="text-danger">\x3Ci class="fa-solid fa-umbrella-beach me-1">\x3C/i>' + escapeHtml(hols.map(function(h) { return h.name; }).join(', ')) + (flags[day - 1].indexOf('h') >= 0 ? ' · ทำงานวันหยุด นับเป็นวัน OT' : '') + '\x3C/div>';
+      if (holiday) info += '\x3Cdiv class="text-danger">\x3Ci class="fa-solid fa-umbrella-beach me-1">\x3C/i>' + escapeHtml(holiday) + (flags[day - 1].indexOf('h') >= 0 ? ' · ทำงานวันหยุด นับเป็นวัน OT' : '') + '\x3C/div>';
       if (log) info += '\x3Cdiv style="color:#c46a00">\x3Ci class="fa-solid fa-clock me-1">\x3C/i>จากหน้า OT: อนุมัติ ' + (log.approved || 0) + ' ชม.' + (log.pending ? ' · รออนุมัติ ' + log.pending + ' ชม. (ยังไม่นับ)' : '') + '\x3C/div>';
       if (edit) info += '\x3Cdiv class="text-primary">\x3Ci class="fa-solid fa-pen me-1">\x3C/i>แก้ไขโดย ' + escapeHtml(edit.by || '-') + ' · ' + escapeHtml(edit.at || '') + '\x3C/div>';
       workGridCellTarget = { role: r.role || res.role, name: r.stgeName, day: day };
@@ -9807,7 +9946,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.24.0';
+    const CLIENT_APP_VERSION = '1.25.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -10243,6 +10382,11 @@ function handleSavePositions() {
       $('#btnAdminRecordLeave').on('click', adminRecordLeave);
       $('#holidayYear').on('change', loadHolidays);
       $('#btnAddHoliday').on('click', addHoliday);
+      $('#thYear').on('change', loadTeamHolidays_);
+      $('#btnThAdd').on('click', addTeamHolidays_);
+      $('#thPick').on('change', 'input', syncTeamHolidayPick_);
+      $('#thFrom').on('change', function() { $('#thTo').attr('min', this.value); if (!$('#thTo').val() || $('#thTo').val() < this.value) $('#thTo').val(this.value); });
+      $('#thTeams').on('click', '.btn-th-del', function() { deleteTeamHolidays_($(this)); });
       $('#btnSaveLeaveQuotas').on('click', saveLeaveQuotas);
       $('#btnLoadExceptions').on('click', loadExceptions);
       $('#btnMySchedPrev').on('click', function() { moveMyScheduleMonth_(-1); });
