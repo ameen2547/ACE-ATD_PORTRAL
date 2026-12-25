@@ -2278,11 +2278,11 @@
             <div class="d-flex flex-wrap gap-2 kc-filters">
               <div class="btn-group btn-group-sm" role="group" aria-label="กรอง VJ" id="kcShow"></div>
               <select id="kcTeam" class="form-select form-select-sm" aria-label="ทีมล่าสุด" style="width:130px"></select>
-              <input type="search" id="kcSearch" class="form-control form-control-sm" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ" style="width:150px">
+              <input type="search" id="kcSearch" class="form-control form-control-sm" placeholder="ค้นหาชื่อหรือ ID" aria-label="ค้นหาชื่อหรือ ID" style="width:150px">
             </div>
           </div>
           <div class="table-responsive wg-scroll"><table class="wg-table kc-table" id="kcPeople"></table></div>
-          <p class="small text-muted mt-2 mb-0">% คือยอดเทียบกับเดือนก่อน ถ้าเดือนก่อนไม่มียอดจะเป็น +100% · VJ ใหม่ คือคนที่มีชื่อในชีตครั้งแรกในเดือนสุดท้ายที่เลือก</p>
+          <p class="small text-muted mt-2 mb-0">% คือยอดเทียบกับเดือนก่อน ถ้าเดือนก่อนไม่มียอดจะเป็น +100% · VJ ใหม่ คือคนที่มีชื่อในชีตครั้งแรกในเดือนสุดท้ายที่เลือก · นับคนตามรหัสพนักงาน (ID) คนที่ไม่มีในทะเบียนพนักงานนับตามชื่อ</p>
           <details class="small mt-2 d-none" id="kcNotes"><summary class="fw-bold"></summary><ul class="mb-0 mt-2"></ul></details>
         </div>
       </section>
@@ -9760,7 +9760,7 @@ function handleSavePositions() {
     function kpiComparePeople_() {
       const team = $('#kcTeam').val() || 'ALL', q = String($('#kcSearch').val() || '').trim().toLowerCase();
       return kpiCompare.people.filter(function(p) {
-        return (kpiCompareShow === 'ALL' || (kpiCompareShow === 'MOVED' ? p.moves.length > 0 : p.isNew)) && (team === 'ALL' || revenueTeamKey_(p.team) === revenueTeamKey_(team)) && (!q || p.name.toLowerCase().indexOf(q) >= 0);
+        return (kpiCompareShow === 'ALL' || (kpiCompareShow === 'MOVED' ? p.moves.length > 0 : kpiCompareShow === 'NOID' ? !p.id : p.isNew)) && (team === 'ALL' || revenueTeamKey_(p.team) === revenueTeamKey_(team)) && (!q || (p.name + ' ' + p.id).toLowerCase().indexOf(q) >= 0);
       });
     }
     function renderKpiComparePeople_() {
@@ -9768,7 +9768,7 @@ function handleSavePositions() {
       $('#kcCount').text(list.length + ' คน');
       $('#kcPeople').html(kpiCompareHead_('VJ / ทีมล่าสุด', true) + '\x3Ctbody>' + (list.map(function(p) {
         const note = (p.isNew ? '\x3Cspan class="kc-tag new">VJ ใหม่\x3C/span> ' : '') + (p.moves.length ? '\x3Cspan class="kc-tag moved">ย้ายทีม\x3C/span> ' + escapeHtml(kpiMovesText_(p)) : '');
-        return '\x3Ctr>\x3Ctd class="wg-name">' + escapeHtml(p.name) + '\x3Cspan class="kc-team">' + escapeHtml(p.team) + '\x3C/span>\x3C/td>' + kpiCompareCells_(p.values, p.mom, p.total) + '\x3Ctd class="kc-note">' + note + '\x3C/td>\x3C/tr>';
+        return '\x3Ctr>\x3Ctd class="wg-name">' + escapeHtml(p.name) + '\x3Cspan class="kc-team">' + escapeHtml(p.team) + '\x3C/span>\x3Cspan class="kc-team">' + escapeHtml(p.id || 'ไม่มี ID') + '\x3C/span>\x3C/td>' + kpiCompareCells_(p.values, p.mom, p.total) + '\x3Ctd class="kc-note">' + note + '\x3C/td>\x3C/tr>';
       }).join('') || '\x3Ctr>\x3Ctd colspan="' + (kpiCompare.months.length + 3) + '" class="text-muted p-4">ไม่พบ VJ ตามที่เลือก\x3C/td>\x3C/tr>') + '\x3C/tbody>');
     }
     function renderKpiCompare_() {
@@ -9779,7 +9779,7 @@ function handleSavePositions() {
       $('#kcTeams').html(kpiCompareHead_('ทีม', false) + '\x3Ctbody>' + d.teams.map(function(t) {
         return '\x3Ctr>\x3Ctd class="wg-name">' + escapeHtml(t.team) + '\x3C/td>' + kpiCompareCells_(t.values, t.mom, t.total) + '\x3C/tr>';
       }).join('') + '\x3Ctr class="kc-total">\x3Ctd class="wg-name">รวมทุกทีม\x3C/td>' + kpiCompareCells_(d.months.map(function(m) { return m.total; }), d.months.map(function(m) { return m.mom; }), d.total) + '\x3C/tr>\x3C/tbody>');
-      $('#kcShow').html([['ALL', 'ทั้งหมด'], ['MOVED', 'ย้ายทีม ' + d.moved], ['NEW', 'VJ ใหม่ ' + d.fresh]].map(function(o) {
+      $('#kcShow').html([['ALL', 'ทั้งหมด'], ['MOVED', 'ย้ายทีม ' + d.moved], ['NEW', 'VJ ใหม่ ' + d.fresh], ['NOID', 'ไม่มี ID ' + d.noId]].map(function(o) {
         const on = o[0] === kpiCompareShow;
         return '\x3Cbutton type="button" class="btn btn-outline-primary' + (on ? ' active' : '') + '" data-kc-show="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '\x3C/button>';
       }).join(''));
@@ -9821,7 +9821,7 @@ function handleSavePositions() {
       };
       add('รายทีม', 'ยอด Diamonds รายทีม', ['ทีม'].concat(monthHeads, 'รวม'), d.teams.map(function(t) { return [t.team].concat(line(t.values, t.mom), t.total); })
         .concat([['รวมทุกทีม'].concat(line(d.months.map(function(m) { return m.total; }), d.months.map(function(m) { return m.mom; })), d.total)]), 1);
-      add('ราย VJ', 'ยอด Diamonds ราย VJ', ['#', 'ชื่อ VJ', 'ทีมล่าสุด'].concat(monthHeads, 'รวม', 'หมายเหตุ'), d.people.map(function(p, i) { return [i + 1, p.name, p.team].concat(line(p.values, p.mom), p.total, kpiCompareNote_(p)); }), 3);
+      add('ราย VJ', 'ยอด Diamonds ราย VJ', ['#', 'ID พนักงาน', 'ชื่อ VJ', 'ทีมล่าสุด'].concat(monthHeads, 'รวม', 'หมายเหตุ'), d.people.map(function(p, i) { return [i + 1, p.id || 'ไม่มี ID', p.name, p.team].concat(line(p.values, p.mom), p.total, kpiCompareNote_(p)); }), 4);
       writeReportXlsx_(book, 'ACE_KPI_Compare_' + d.from + '_' + d.to + '.xlsx');
     }
     function exportKpiComparePdf_() {
@@ -9843,7 +9843,7 @@ function handleSavePositions() {
         '*{box-sizing:border-box}body{font-family:Kanit,"Noto Sans SC","Microsoft YaHei","PingFang SC",Arial,sans-serif;color:#141225;background:#f3f2f8;margin:0;padding:18px;font-size:10px}.actions{max-width:' + width + 'px;margin:0 auto 12px;display:flex;justify-content:flex-end;align-items:center;gap:12px;font-size:12px}.actions button{border:0;border-radius:6px;padding:8px 14px;font:600 12px Kanit;cursor:pointer;background:#7254cc;color:#fff}' +
         '.report{width:' + width + 'px;margin:auto;background:#fff;padding:14px 16px}.rh{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#15112b;color:#fff;border-radius:10px;border-bottom:3px solid #8b6fd6;padding:12px 16px}.brand{display:flex;align-items:center;gap:12px}.brand img{width:48px;height:48px;border-radius:8px}h1{font-size:19px;margin:0;line-height:1.25}.rh .s{color:#d9d5ec}.doc{text-align:right;line-height:1.7;color:#d9d5ec}.doc b{color:#fff}' +
         '.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.kpi{border:1px solid #e3e0ee;border-radius:8px;text-align:center;padding:8px}.kpi span{display:block;color:#5c5970}.kpi b{font-size:18px}.kpi.a b{color:#1a7044}.kpi.b b{color:#9a5b00}.kpi.c b{color:#5b35b8}' +
-        'h2{font-size:13px;margin:12px 0 6px;padding-bottom:4px;border-bottom:2px solid #7254cc}table{width:100%;border-collapse:collapse;font-size:9px}th{background:#15112b;color:#fff;font-weight:600;padding:5px 4px;text-align:right;line-height:1.2}th small{display:block;font-weight:400;font-size:7.5px}th.mh{background:#2b2547;font-weight:400;text-align:center}th.l,td.l{text-align:left}td{padding:4px;border-bottom:1px solid #eceaf4;vertical-align:middle}td.l{font-weight:600}td.n{text-align:right;white-space:nowrap}td.z{color:#8d8a9c}td.m{text-align:center;white-space:nowrap}td.sum{font-weight:700;background:#f7f3ff;color:#4d2fa8}th.sum{background:#5b35b8}' +
+        'h2{font-size:13px;margin:12px 0 6px;padding-bottom:4px;border-bottom:2px solid #7254cc}table{width:100%;border-collapse:collapse;font-size:9px}th{background:#15112b;color:#fff;font-weight:600;padding:5px 4px;text-align:right;line-height:1.2}th small{display:block;font-weight:400;font-size:7.5px}th.mh{background:#2b2547;font-weight:400;text-align:center}th.l,td.l{text-align:left}td{padding:4px;border-bottom:1px solid #eceaf4;vertical-align:middle}td.l{font-weight:600}td small{display:block;font-weight:400;font-size:7.5px;color:#77748a;white-space:nowrap}td.n{text-align:right;white-space:nowrap}td.z{color:#8d8a9c}td.m{text-align:center;white-space:nowrap}td.sum{font-weight:700;background:#f7f3ff;color:#4d2fa8}th.sum{background:#5b35b8}' +
         '.up{color:#1a7044}.down{color:#b3263f}.flat{color:#77748a}td.note{font-size:8.5px;min-width:120px;max-width:190px}.moved{color:#7a4a00;font-weight:600}.new{color:#5b35b8;font-weight:600}.ok{color:#77748a}tr.total td{background:#f0eafd;font-weight:700}tr{break-inside:avoid}' +
         '.signs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}.end{break-inside:avoid}.sign{border:1px solid #d3cfe2;border-radius:8px;text-align:center;padding:10px}.sign.ack{border-color:#7254cc;background:#f9f6ff}.sign.ack b{color:#5b35b8}.line{height:32px;border-bottom:1px dashed #6b6880;margin:0 18px 6px}.dt{color:#77748a;margin-top:4px}.foot{display:flex;justify-content:space-between;color:#77748a;font-size:8.5px;margin-top:10px}' +
         '@page{size:A4 landscape;margin:8mm}@media print{body{padding:0;background:#fff}.actions{display:none}.report{padding:0;width:auto}thead{display:table-header-group}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}' +
@@ -9854,7 +9854,7 @@ function handleSavePositions() {
         d.teams.map(function(t) { return '\x3Ctr>\x3Ctd class="l">' + escapeHtml(t.team) + '\x3C/td>' + cells(t.values, t.mom, t.total) + '\x3C/tr>'; }).join('') +
         '\x3Ctr class="total">\x3Ctd class="l">รวมทุกทีม\x3C/td>' + cells(d.months.map(function(m) { return m.total; }), d.months.map(function(m) { return m.mom; }), d.total) + '\x3C/tr>\x3C/tbody>\x3C/table>' +
         '\x3Ch2>2. ยอด Diamonds ราย VJ (主播多月明细)\x3C/h2>\x3Ctable>\x3Cthead>\x3Ctr>\x3Cth class="l">#\x3C/th>\x3Cth class="l">VJ / 主播\x3C/th>\x3Cth class="l">ทีมล่าสุด / 团队\x3C/th>' + monthHeads + '\x3Cth class="sum">รวม / 累计\x3C/th>\x3Cth class="l">หมายเหตุ / 备注\x3C/th>\x3C/tr>\x3C/thead>\x3Ctbody>' +
-        d.people.map(function(p, i) { return '\x3Ctr>\x3Ctd>' + (i + 1) + '\x3C/td>\x3Ctd class="l">' + escapeHtml(p.name) + '\x3C/td>\x3Ctd>' + escapeHtml(p.team) + '\x3C/td>' + cells(p.values, p.mom, p.total) + '\x3Ctd class="note">' + note(p) + '\x3C/td>\x3C/tr>'; }).join('') + '\x3C/tbody>\x3C/table>' +
+        d.people.map(function(p, i) { return '\x3Ctr>\x3Ctd>' + (i + 1) + '\x3C/td>\x3Ctd class="l">' + escapeHtml(p.name) + '\x3Csmall>' + escapeHtml(p.id || 'ไม่มี ID') + '\x3C/small>\x3C/td>\x3Ctd>' + escapeHtml(p.team) + '\x3C/td>' + cells(p.values, p.mom, p.total) + '\x3Ctd class="note">' + note(p) + '\x3C/td>\x3C/tr>'; }).join('') + '\x3C/tbody>\x3C/table>' +
         '\x3Cdiv class="end">\x3Csection class="signs">' + sign('ผู้รายงานข้อมูล (Prepared By)') + sign('ผู้ตรวจสอบ (Verified By)') + sign('ผู้รับทราบ (Acknowledged By)', 'ack') + sign('ผู้อนุมัติ (Approved By)') + '\x3C/section>' +
         '\x3Cdiv class="foot">\x3Cspan>MoM % คือยอดเทียบกับเดือนก่อน ถ้าเดือนก่อนไม่มียอดจะเป็น +100%\x3C/span>\x3Cspan>เอกสารสำหรับใช้ภายในองค์กร ห้ามเผยแพร่\x3C/span>\x3C/div>\x3C/div>\x3C/main>\x3C/body>\x3C/html>';
       const doc = mountReportDocument_(w, html);
