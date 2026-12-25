@@ -22,9 +22,12 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.21.0';
+const APP_VERSION = '1.22.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.22.0', date: '2026-12-25', title: 'บัตรพนักงานบนหน้าหลักพนักงาน',
+    notes: ['การ์ดบนหน้าหลักพนักงานเป็นบัตรพนักงาน: รูป ชื่อ ตำแหน่ง ทีม รหัสพนักงาน และ TikTok ID',
+      'แสดงวันเริ่มงานและอายุงาน แทนเวลาเข้างานกะและเวลาถือว่าสาย'] },
   { version: '1.21.0', date: '2026-12-25', title: 'สรุปข้อมูลและแท็บสถานะในหน้าจัดการพนักงาน',
     notes: ['หน้า "จัดการพนักงาน" แสดงจำนวนพนักงานทั้งหมด ทำงานอยู่ พ้นสภาพ บัญชีถูกล็อก และเข้าใหม่เดือนนี้ พร้อมจำนวนแยกตามตำแหน่งและทีม',
       'มีแท็บ ทั้งหมด / ทำงานอยู่ / พ้นสภาพ/ลาออก / บัญชีถูกล็อก พร้อมจำนวนคนในแต่ละแท็บ',
@@ -453,7 +456,11 @@ function resumeAuthSession(clientUser) {
   const session = getAuthenticatedSession_(clientUser);
   if (!session || !clientUser) return { success: false };
   const same = String(session.userType) === String(clientUser.userType || '') && String(session.sessionId) === String(clientUser.sessionId || '');
-  return { success: same };
+  if (!same || session.userType !== 'Employee') return { success: same };
+  // Pages signed in before 1.22.0 do not hold the start date shown on the employee card.
+  let found = null;
+  try { found = findEmployeeRow_(getDatabase(), session); } catch (e) { console.warn('resumeAuthSession: ' + e); }
+  return found ? { success: true, startDate: employeeStartDate_(found.row, found.idx) } : { success: true };
 }
 
 // Public clock endpoint: returns only server time and its display timezone.
@@ -1394,6 +1401,12 @@ function loginEmployee(stgeName, password, clientIp, team) {
   }
 }
 
+// First working day (yyyy-MM-dd) from the WORK START column, or '' when the cell is empty or holds only a time.
+function employeeStartDate_(row, idx) {
+  const key = idx.workStart >= 0 ? hrDateText_(row[idx.workStart]) : '';
+  return key >= '1950' ? key : '';
+}
+
 // What the employee pages know about the signed-in person, from one row of 'vj mc all'.
 function employeeUserData_(ss, row, idx) {
   const curStge = String(row[idx.stgeName] || row[idx.name]).trim();
@@ -1401,6 +1414,7 @@ function employeeUserData_(ss, row, idx) {
   const shiftConfig = getTeamShiftConfig_(ss, teamName);
 
   return {
+    startDate: employeeStartDate_(row, idx),
     name: row[idx.name] || curStge,
     stgeName: curStge,
     employeeId: idx.employeeId >= 0 ? String(row[idx.employeeId] || '') : '',

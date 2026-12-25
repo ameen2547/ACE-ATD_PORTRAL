@@ -30,6 +30,11 @@ check('EMP', 'Code is not stored in any sheet or log', !JSON.stringify(env.db.sh
 let l = s.loginWithQr(t1, '');
 check('EMP', 'QR signs in as the same person (same Stage Name in two teams)', l.success && l.user.employeeId === 'EMP0001' && l.user.team === 'T-ACE');
 check('EMP', 'Session from QR is valid', s.resumeAuthSession(l.user).success);
+check('EMP', 'Employee card gets the start date at sign-in and after an app update', l.user.startDate === '2026-01-01' && s.resumeAuthSession(l.user).startDate === '2026-01-01');
+{
+  const idx = { workStart: 0 };
+  check('EMP', 'Start date: date cell read, time-only, text and empty cells give none', s.employeeStartDate_([new Date('2025-03-09T17:00:00Z')], idx) === '2025-03-10' && [new Date('1899-12-30T07:30:00Z'), '14:30:00', '', null].every(v => s.employeeStartDate_([v], idx) === '') && s.employeeStartDate_([''], { workStart: -1 }) === '');
+}
 check('EMP', 'QR works again', s.loginWithQr(t1, '').success);
 check('EMP', 'Page shows own QR and no staff list', s.getQrAccess(mint).mine && !s.getQrAccess(mint).people && !s.getQrAccess(mint).canManage);
 const t2 = tok(s.createMyLoginQr(mint, ''));
