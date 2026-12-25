@@ -737,7 +737,7 @@ function aceLineScheduleText_(ss, person) {
   if (shift.workStart) lines.push('เวลางาน: ' + String(shift.workStart).slice(0, 5) + '–' + String(shift.workEnd || '').slice(0, 5));
   var off = [];
   for (var k = today; k <= monthLastDay_(month) && off.length < 6; k = addDaysToKey_(k, 1)) if (ctx.isHoliday(k, person.team)) off.push(aceLineDayLabel_(k));
-  if (off.length) lines.push('วันหยุดบริษัทที่เหลือเดือนนี้: ' + off.join(', '));
+  if (off.length) lines.push('วันหยุดที่เหลือเดือนนี้: ' + off.join(', '));
   var myLeaves = readLeaves_(ss).filter(function(l) { return leaveBelongsTo_(l, person) && l.endDate >= today && (l.status === 'Approved' || l.status === 'Pending'); });
   if (myLeaves.length) { lines.push('วันลาที่จะถึง:'); myLeaves.slice(0, 5).forEach(function(l) { lines.push('• ' + l.startDate + (l.endDate !== l.startDate ? '–' + l.endDate : '') + ' ' + l.typeLabel + (l.status === 'Pending' ? ' (รออนุมัติ)' : '')); }); }
   return lines.join('\n');

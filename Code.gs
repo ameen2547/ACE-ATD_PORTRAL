@@ -29,6 +29,11 @@ const APP_CHANGELOG_ = [
     notes: ['หน้าใหม่ "ยอดรายวัน / รายเดือน" แสดงยอด Diamonds รายวัน รายคน และรายเดือนของทุกทีมจากชีต ACE Content โดยอ่านใหม่เองทุก 2 นาที',
       'หน้า KPI ใช้ยอดจากชีตเดียวกันโดยไม่ต้องกดนำเข้า และเริ่มที่หน่วย Diamonds',
       'แจ้งจุดที่ยอดรวมในชีตไม่ตรงกับผลบวกยอดรายวัน'] },
+  { version: '1.25.0', date: '2026-12-25', title: 'วันหยุดประจำทีม',
+    notes: ['เมนูใหม่ "วันหยุดประจำทีม" ตั้งวันหยุดให้ทีมเดียว หลายทีม หรือทุกทีมได้ในครั้งเดียว เลือกเป็นช่วงวันได้',
+      'เห็นวันหยุดของแต่ละทีม วันหยุดที่จะถึง และวันหยุดประจำสัปดาห์ในหน้าเดียว',
+      'วันหยุดเข้าตารางงานรายเดือน คำนวณวันทำงาน ขาดงาน วันลา และคิว MC ให้เอง พนักงานเห็นรายการวันหยุดของทีมตัวเองใต้ปฏิทิน',
+      'MC ใช้วันหยุดของทีมประจำ และของทีมที่ลงงานในวันนั้น ไม่รวมทีมอื่นที่เคยไปช่วยในเดือนเดียวกัน'] },
   { version: '1.24.0', date: '2026-12-25', title: 'บัตรพร้อมข้อมูล TikTok ในหน้าแอดมิน',
     notes: ['แอดมินมีบัตรของตัวเองพร้อมข้อมูล TikTok เปิดได้จากรูปหรือปุ่มบัตรที่มุมล่างของเมนู และแก้ TikTok ID ได้ในหน้าต่างเดียวกัน',
       'หน้าโปรไฟล์และแฟ้มพนักงานแสดงเป็นบัตรพนักงานแบบเดียวกับที่พนักงานเห็น'] },
@@ -4097,6 +4102,126 @@ function deleteHoliday(date, team, currentUser, clientIp) {
   }
 }
 
+// ---------------------------- Holidays per team -----------------------------
+// Same Holidays sheet as above (one row per date and team), so everything that reads holidays follows.
+const TEAM_HOLIDAY_MAX_DAYS_ = 62;
+
+// Teams that can get their own holidays: the shift settings plus any team on the active roster.
+function holidayTeams_(ss, roster) {
+  const teams = {};
+  const add = function(name) {
+    const team = String(name || '').trim();
+    if (team && ['ALL', 'DEFAULT'].indexOf(team.toUpperCase()) < 0 && !teams[team.toUpperCase()]) teams[team.toUpperCase()] = team;
+  };
+  const shifts = ss.getSheetByName('Shift_Settings');
+  if (shifts && shifts.getLastRow() > 1) shifts.getDataRange().getValues().slice(1).forEach(row => add(row[0]));
+  roster.forEach(p => add(p.team));
+  return teams;
+}
+
+// One entry per team: weekly work days, people, and the year's holidays that apply to that team only.
+function getTeamHolidays(year, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  const y = String(year || '').trim();
+  if (!/^\d{4}$/.test(y)) return { success: false, message: 'ปีไม่ถูกต้อง' };
+  try {
+    const ss = getDatabase();
+    const roster = readActiveRoster_(ss);
+    const teams = holidayTeams_(ss, roster);
+    const holidays = readHolidays_(ss).filter(h => h.date.slice(0, 4) === y).sort((a, b) => a.date.localeCompare(b.date));
+    // A team that was renamed or removed still shows its holidays, so they can be deleted.
+    holidays.forEach(h => { const key = h.team.toUpperCase(); if (key !== 'ALL' && !teams[key]) teams[key] = h.team; });
+    const teamMap = getTeamWorkDaysMap_(ss);
+    const people = {};
+    roster.forEach(p => { const key = p.team.toUpperCase(); people[key] = (people[key] || 0) + 1; });
+    const list = key => holidays.filter(h => h.team.toUpperCase() === key).map(h => ({ date: h.date, name: h.name }));
+    return { success: true, year: y, today: todayKey_(), all: list('ALL'),
+      teams: Object.keys(teams).sort((a, b) => a.localeCompare(b)).map(key => ({ team: teams[key], people: people[key] || 0,
+        workDays: resolveWorkDays_({ team: key }, teamMap, {}), holidays: list(key) })) };
+  } catch (e) {
+    return { success: false, message: 'โหลดวันหยุดไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  }
+}
+
+// Adds one holiday (a day or a range) for several teams at once. item: { from, to, name, teams: ['ALL'] or team names }.
+// Days a team already has, on its own or through a holiday for every team, are skipped.
+function saveTeamHolidays(item, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  item = item || {};
+  const from = normalizeImportDate_(item.from);
+  const to = item.to ? normalizeImportDate_(item.to) : from;
+  const name = String(item.name || '').trim();
+  if (!from || !to) return { success: false, message: 'กรุณาเลือกวันที่ให้ถูกต้อง' };
+  if (to < from) return { success: false, message: 'วันสุดท้ายต้องไม่อยู่ก่อนวันแรก' };
+  if (!name || name.length > 150) return { success: false, message: 'กรุณาระบุชื่อวันหยุด (ไม่เกิน 150 ตัวอักษร)' };
+  const dates = [];
+  for (let key = from; key <= to && dates.length <= TEAM_HOLIDAY_MAX_DAYS_; key = addDaysToKey_(key, 1)) dates.push(key);
+  if (dates.length > TEAM_HOLIDAY_MAX_DAYS_) return { success: false, message: 'เพิ่มได้ครั้งละไม่เกิน ' + TEAM_HOLIDAY_MAX_DAYS_ + ' วัน' };
+  const asked = Array.isArray(item.teams) ? item.teams.map(t => String(t || '').trim()).filter(Boolean) : [];
+  if (!asked.length) return { success: false, message: 'กรุณาเลือกทีมอย่างน้อย 1 ทีม' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    let teams = ['ALL'];
+    if (!asked.some(t => t.toUpperCase() === 'ALL')) {
+      const known = holidayTeams_(ss, readActiveRoster_(ss));
+      const unknown = asked.filter(t => !known[t.toUpperCase()]);
+      if (unknown.length) return { success: false, message: 'ไม่พบทีม ' + unknown[0].slice(0, 100) };
+      teams = Array.from(new Set(asked.map(t => known[t.toUpperCase()])));
+    }
+    const sheet = ensureSheetWithHeaders_(ss, HOLIDAY_SHEET_, HOLIDAY_HEADERS_);
+    const taken = {};
+    readHolidays_(ss).forEach(h => { taken[h.date + '|' + h.team.toUpperCase()] = true; });
+    const by = authUser.name || authUser.username, at = nowText_();
+    const rows = [];
+    teams.forEach(team => dates.forEach(function(date) {
+      if (!taken[date + '|ALL'] && !taken[date + '|' + team.toUpperCase()]) rows.push([date, name, team, by, at]);
+    }));
+    const skipped = teams.length * dates.length - rows.length;
+    if (!rows.length) return { success: false, message: 'ทีมที่เลือกมีวันหยุดในวันนั้นอยู่แล้ว' };
+    const range = sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, HOLIDAY_HEADERS_.length);
+    range.setNumberFormat('@');
+    range.setValues(rows.map(row => row.map(safeImportCellText_)));
+    bumpDataVersion_();
+    const days = from === to ? from : from + ' ถึง ' + to;
+    logSystemAction_('Admin', authUser.name, 'ADD_HOLIDAY', clientIp, days + ' ' + name + ' (' + teams.join(', ') + ')');
+    return { success: true, added: rows.length, skipped: skipped,
+      message: 'เพิ่ม ' + name + ' (' + days + ') ให้ ' + (teams[0] === 'ALL' ? 'ทุกทีม' : teams.join(', ')) + ' แล้ว' + (skipped ? ' ข้าม ' + skipped + ' รายการที่เป็นวันหยุดอยู่แล้ว' : '') };
+  } catch (e) {
+    return { success: false, message: 'ดำเนินการไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Removes one named holiday of one team (or 'ALL') between two dates, as listed on the page.
+function deleteTeamHolidays(item, currentUser, clientIp) {
+  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+  item = item || {};
+  const from = normalizeImportDate_(item.from), to = normalizeImportDate_(item.to || item.from);
+  const team = String(item.team || '').trim().toUpperCase(), name = String(item.name || '');
+  if (!from || !to || !team) return { success: false, message: 'ไม่พบวันหยุดที่เลือก' };
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { success: false, message: 'ระบบกำลังบันทึกข้อมูลอื่นอยู่ กรุณาลองใหม่' };
+  try {
+    const ss = getDatabase();
+    const sheet = ss.getSheetByName(HOLIDAY_SHEET_);
+    const matches = readHolidays_(ss).filter(h => h.date >= from && h.date <= to && h.team.toUpperCase() === team && h.name === name);
+    if (!sheet || !matches.length) return { success: false, message: 'ไม่พบวันหยุดที่เลือก' };
+    matches.sort((a, b) => b.row - a.row).forEach(h => sheet.deleteRow(h.row));
+    bumpDataVersion_();
+    logSystemAction_('Admin', authUser.name, 'DELETE_HOLIDAY', clientIp, from + (to === from ? '' : ' ถึง ' + to) + ' ' + name + ' (' + matches[0].team + ')');
+    return { success: true, message: 'ลบวันหยุดแล้ว' };
+  } catch (e) {
+    return { success: false, message: 'ดำเนินการไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // --------------------------------- Roster -----------------------------------
 
 function readActiveRoster_(ss, includeResigned) {
@@ -4572,7 +4697,8 @@ function computeMonthlyWorkGrid_(ss, yearMonth, roleFilter, teamFilter) {
     }
     const first = g.members[0];
     rows.push({ stgeName: g.stgeName, fullName: first.fullName || '', employeeId: g.members.length === 1 ? first.employeeId : '', role: g.role,
-      teams: teams, workedDays: worked, offDays: off, leaveDays: leave, resigned: g.resigned, days: cells.join(',') });
+      teams: teams, workedDays: worked, offDays: off, leaveDays: leave, resigned: g.resigned, days: cells.join(','),
+      memberTeams: g.members.map(m => m.team), homeTeams: g.rosterTeams });
   });
   rows.sort((a, b) => b.workedDays - a.workedDays || a.offDays - b.offDays || a.stgeName.localeCompare(b.stgeName));
 
@@ -4663,8 +4789,8 @@ function getMyWorkGrid(yearMonth, currentUser) {
         || sameName.filter(r => !(person.employeeId && r.employeeId) && (r.teams || []).some(t => t.toLowerCase() === teamKey))[0];
     const result = { success: true, month: month, daysInMonth: grid.daysInMonth, weekdays: grid.weekdays, source: grid.source,
       countedDays: grid.countedDays, judgeUntil: grid.judgeUntil, holidays: [], row: null };
-    const teams = (row ? row.teams : [person.team]).map(t => String(t).toLowerCase());
-    result.holidays = (grid.holidays || []).filter(h => h.team.toUpperCase() === 'ALL' || teams.indexOf(h.team.toLowerCase()) >= 0)
+    const forRow = row || { teams: [person.team] };
+    result.holidays = (grid.holidays || []).filter(h => workGridHolidaysFor_(grid, forRow, h.day).indexOf(h) >= 0)
       .map(h => ({ day: h.day, name: h.fromSheet ? 'วันหยุด' : h.name }));
     if (row) {
       result.row = { stgeName: row.stgeName, teams: row.teams, days: row.days, dayTeams: row.dayTeams || null, ot: row.ot, flags: row.flags, otLogs: row.otLogs || {},
@@ -4869,7 +4995,8 @@ function computeSheetWorkGrid_(ss, yearMonth, teamFilter) {
     const first = g.members[0] || {};
     rows.push({ stgeName: g.stgeName, fullName: first.fullName || '', employeeId: g.members.length === 1 ? (first.employeeId || '') : '', role: 'MC',
       teams: teams, workedDays: worked, offDays: off, leaveDays: leave, resigned: g.members.length ? g.members.every(m => m.resigned) : false,
-      notOnRoster: !g.members.length, days: cells.join(','), dayTeams: dayTeams });
+      notOnRoster: !g.members.length, days: cells.join(','), dayTeams: dayTeams,
+      memberTeams: g.members.map(m => m.team), homeTeams: g.members.map(m => m.team).filter(t => t.toUpperCase() !== 'MC') });
   });
   rows.sort((a, b) => b.workedDays - a.workedDays || a.offDays - b.offDays || a.stgeName.localeCompare(b.stgeName));
   const weekdays = [];
@@ -5199,6 +5326,15 @@ function readWorkGridOvertime_(ss, yearMonth) {
   return map;
 }
 
+// Holidays of a grid that apply to one row on one day. An MC row lists every team worked that month,
+// so an MC follows the holidays of their home team, plus the team they are booked with on that day.
+function workGridHolidaysFor_(grid, row, day) {
+  const booked = String((row.dayTeams || [])[day - 1] || '');
+  const base = row.homeTeams && row.homeTeams.length ? row.homeTeams : (booked ? [] : row.teams || []);
+  const teams = base.concat(booked ? booked.split(' + ') : [], row.memberTeams || []).map(t => String(t).toLowerCase());
+  return grid.holidays.filter(h => h.day === day && (h.team.toUpperCase() === 'ALL' || teams.indexOf(h.team.toLowerCase()) >= 0));
+}
+
 // Adds holidays, OT and admin edits to a grid and recounts every row.
 // Marks: W worked, O off, L leave, H holiday, '' not counted. Per-day flags: e edited, h worked on a holiday.
 function finishWorkGrid_(ss, grid) {
@@ -5212,25 +5348,19 @@ function finishWorkGrid_(ss, grid) {
     if (!grid.holidays.some(h => h.day === d && h.team.toUpperCase() === 'ALL')) grid.holidays.push({ day: d, date: month + '-' + String(d).padStart(2, '0'), name: 'HOLIDAY (ชีตรายเดือน)', team: 'ALL', fromSheet: true });
   });
   grid.holidays.sort((a, b) => a.day - b.day || a.team.localeCompare(b.team));
-  const holidayFor = function(day, teams) {
-    for (let i = 0; i < grid.holidays.length; i++) {
-      const h = grid.holidays[i];
-      if (h.day !== day) continue;
-      if (h.team.toUpperCase() === 'ALL' || teams.some(t => t.toLowerCase() === h.team.toLowerCase())) return h;
-    }
-    return null;
-  };
   const edits = readWorkGridEdits_(ss, month);
   const overtime = readWorkGridOvertime_(ss, month);
   grid.rows.forEach(function(r) {
     const key = workGridNameKey_(r.stgeName);
     const role = String(r.role || grid.role || '').toUpperCase();
     const marks = String(r.days || '').split(',');
-    const ot = [], flags = [], rowEdits = {}, otLogs = {};
+    const ot = [], flags = [], rowEdits = {}, otLogs = {}, names = {};
     let worked = 0, off = 0, leave = 0, hol = 0, otDays = 0, otHours = 0, holidayWork = 0;
     for (let d = 1; d <= grid.daysInMonth; d++) {
       let m = marks[d - 1] || '';
-      const holiday = holidayFor(d, r.teams || []);
+      const dayHolidays = workGridHolidaysFor_(grid, r, d);
+      const holiday = dayHolidays.length > 0;
+      if (holiday) names[d] = dayHolidays.map(h => h.name).join(', ');
       if (m === 'O' && holiday) m = 'H';
       const edit = edits[role + '|' + key + '|' + d];
       let flag = '';
@@ -5258,6 +5388,7 @@ function finishWorkGrid_(ss, grid) {
     r.flags = flags.join(',');
     r.edits = rowEdits;
     r.otLogs = otLogs;
+    r.holidayNames = names;
     r.workedDays = worked; r.offDays = off; r.leaveDays = leave; r.holidayDays = hol;
     r.otDays = otDays; r.otHours = Math.round(otHours * 100) / 100; r.holidayWorkDays = holidayWork;
   });
