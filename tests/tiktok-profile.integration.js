@@ -46,6 +46,15 @@ answers = { page: { body: '<html>challenge</html>' }, live: { body: JSON.stringi
 r = get(admin, 'mint.ace', true);
 check('Page unreadable: live room gives name and followers, no invented likes', r.status === 'ok' && r.profile.followers === 21000 && r.profile.likes === null && r.profile.videos === null);
 
+// 'saved' answers at once and leaves the reading of TikTok to a second call
+age(7 * 3600000); calls = [];
+r = get(admin, 'mint.ace', 'saved');
+check('Saved copy first: old data, marked stale, TikTok not asked', r.profile.followers === 21000 && r.stale === true && calls.length === 0);
+r = get(admin, 'never_read', 'saved');
+check('Saved copy first: nothing stored yet', r.profile === null && r.stale === true && calls.length === 0);
+get(admin, 'mint.ace');
+check('Saved copy first: fresh data is not stale', !get(admin, 'mint.ace', 'saved').stale && calls.length > 0);
+
 // Other answers
 answers = { page: { body: page({ statusCode: 10221, userInfo: {} }) } };
 check('Unknown account', get(admin, 'nobody_here').status === 'notFound' && rows().length === 1);
