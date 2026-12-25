@@ -1057,18 +1057,35 @@
     body #view-login .select2-selection { display: flex; align-items: center; }
 
     /* Employee home */
-    body .emp-hero { padding: 1.25rem !important; border: 0 !important; background: var(--ace-shell); color: #fff; }
-    .emp-hero .emp-who { display: flex; align-items: center; gap: .9rem; }
-    .emp-hero .emp-who .avatar-img { flex: none; width: 60px; height: 60px; border: 0; box-shadow: none; background: var(--ace-shell-2); }
-    body .emp-hero h5 { margin: 0; color: #fff; font-size: 1.35rem; font-weight: 600 !important; }
-    .emp-hero .emp-who p { margin: 0; color: #c9c5d6; font-size: .92rem; }
-    .emp-shift { display: grid; grid-template-columns: 1fr 1fr; margin-top: 1.25rem; }
-    .emp-shift > div + div { padding-left: 1rem; border-left: 1px solid #34323f; }
-    .emp-shift span { display: block; color: #c9c5d6; font-size: .88rem; }
-    body .emp-shift strong { display: block; color: #fff !important; font-size: 2.3rem; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-    .emp-meta { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1rem; margin: 1.1rem 0 0; padding-top: .95rem; border-top: 1px solid #34323f; font-size: .88rem; }
-    .emp-meta dt { color: #c9c5d6; font-weight: 400; }
-    .emp-meta dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+    body .emp-side .emp-badge { container-type: inline-size; padding: 0 !important; overflow: hidden; border: 0 !important; border-radius: 18px !important; background: var(--lx-surface); box-shadow: 0 1px 2px rgba(18, 17, 23, .1), 0 12px 28px rgba(18, 17, 23, .12) !important; }
+    .emp-badge-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 1.75rem 1.15rem .8rem; background: var(--ace-shell); color: #fff; }
+    .emp-badge-top::before { content: ''; position: absolute; top: .65rem; left: 50%; width: 54px; height: 9px; border-radius: 99px; transform: translateX(-50%); background: var(--lx-bg); }
+    .emp-badge-brand { display: flex; align-items: center; gap: .55rem; font-weight: 600; font-size: .95rem; line-height: 1.15; white-space: nowrap; }
+    .emp-badge-brand img { width: 32px; height: 32px; border-radius: 50%; }
+    .emp-badge-kind { color: #c9c5d6; font-size: .88rem; text-align: right; }
+    .emp-badge-line { height: 4px; background: var(--lx-brand-grad); }
+    .emp-badge-who { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 1.1rem; align-items: center; padding: 1.15rem 1.15rem 1rem; }
+    body .emp-badge-who .avatar-img { width: 112px; height: 136px; border: 0; border-radius: 12px; box-shadow: none; object-fit: cover; background: var(--lx-bg); }
+    body .emp-badge-who .avatar-img.is-logo { padding: 14px; object-fit: contain; background: var(--ace-shell); }
+    body .emp-badge h5 { margin: 0; color: var(--lx-ink); font-size: 1.6rem; font-weight: 600 !important; line-height: 1.2; overflow-wrap: anywhere; }
+    .emp-badge-full { margin: .1rem 0 0; color: var(--lx-muted); font-size: .92rem; overflow-wrap: anywhere; }
+    .emp-badge-job { margin: .6rem 0 0; color: var(--lx-accent); font-weight: 600; font-size: 1rem; overflow-wrap: anywhere; }
+    .emp-badge-info { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem 1.1rem; margin: 0 1.15rem; padding: .95rem 0 1.15rem; border-top: 1px solid var(--lx-line); }
+    .emp-badge-info dt { color: var(--lx-muted); font-size: .84rem; font-weight: 400; }
+    .emp-badge-info dd { margin: 0; color: var(--lx-ink); font-size: 1rem; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    @container (max-width: 340px) {
+      .emp-badge-who { grid-template-columns: 88px minmax(0, 1fr); gap: .9rem; }
+      body .emp-badge-who .avatar-img { width: 88px; height: 108px; }
+      body .emp-badge h5 { font-size: 1.35rem; }
+    }
+    @container (max-width: 270px) {
+      .emp-badge-kind { display: none; }
+      .emp-badge-top { padding-inline: .8rem; }
+      .emp-badge-brand { font-size: .8rem; }
+      .emp-badge-brand img { width: 28px; height: 28px; }
+      .emp-badge-who { grid-template-columns: minmax(0, 1fr); }
+      .emp-badge-info { grid-template-columns: minmax(0, 1fr); }
+    }
     .emp-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; margin-top: .9rem; }
     .emp-quick button { display: grid; justify-items: center; gap: .4rem; min-height: 80px; padding: .8rem .25rem .65rem; border: 1px solid var(--lx-line); border-radius: 14px; background: var(--lx-surface); color: var(--lx-ink); font-size: .86rem; font-weight: 500; line-height: 1.2; }
     .emp-quick button:hover { border-color: var(--lx-accent); }
@@ -1560,18 +1577,25 @@
         <div class="row g-3 g-md-4">
           <div class="col-12 col-md-4">
             <div class="emp-side">
-              <div class="card card-custom emp-hero">
-                <div class="emp-who">
+              <div class="card card-custom emp-badge" id="empBadge">
+                <div class="emp-badge-top">
+                  <div class="emp-badge-brand"><img id="empBadgeLogo" src="" alt=""><span>ACE WORK<br>ATTENDANCE</span></div>
+                  <span class="emp-badge-kind" data-i18n="lblIdCard">บัตรพนักงาน</span>
+                </div>
+                <div class="emp-badge-line"></div>
+                <div class="emp-badge-who">
                   <img id="empProfileAvatar" src="" class="avatar-img" alt="">
-                  <div class="min-w-0"><h5 id="empProfileName">-</h5><p><span id="empPosition">-</span> · <span id="empTeamLabel">-</span></p></div>
+                  <div class="min-w-0">
+                    <h5 id="empProfileName">-</h5>
+                    <p class="emp-badge-full" id="empFullName"></p>
+                    <p class="emp-badge-job"><span id="empPosition">-</span> · <span id="empTeamLabel">-</span></p>
+                  </div>
                 </div>
-                <div class="emp-shift">
-                  <div><span data-i18n="lblWorkStart">เวลาเข้างานกะ:</span><strong id="empWorkStart">-</strong></div>
-                  <div><span data-i18n="lblLateThreshold">เวลาถือว่าสาย:</span><strong id="empLateThreshold">-</strong></div>
-                </div>
-                <dl class="emp-meta">
-                  <dt>รหัสพนักงาน</dt><dd id="empEmployeeId">-</dd>
-                  <dt>TikTok ID</dt><dd id="empTikTokId">-</dd>
+                <dl class="emp-badge-info">
+                  <div><dt data-i18n="lblEmployeeId">รหัสพนักงาน</dt><dd id="empEmployeeId">-</dd></div>
+                  <div><dt>TikTok ID</dt><dd id="empTikTokId">-</dd></div>
+                  <div><dt data-i18n="lblStartDate">วันเริ่มงาน</dt><dd id="empStartDate">-</dd></div>
+                  <div><dt data-i18n="lblTenure">อายุงาน</dt><dd id="empTenure">-</dd></div>
                 </dl>
               </div>
               <div class="emp-quick">
@@ -3409,8 +3433,10 @@
         btnLoginEmp: 'เข้าสู่ระบบพนักงาน',
         btnLoginAdmin: 'เข้าสู่ระบบแอดมิน',
         lblTeam: 'ทีม',
-        lblWorkStart: 'เวลาเข้างานกะ',
-        lblLateThreshold: 'เวลาถือว่าสาย',
+        lblIdCard: 'บัตรพนักงาน',
+        lblEmployeeId: 'รหัสพนักงาน',
+        lblStartDate: 'วันเริ่มงาน',
+        lblTenure: 'อายุงาน',
         lblSummaryChart: 'สรุปสถานะการลงเวลาของฉัน',
         thDate: 'วันที่',
         thTimeIn: 'เวลาเข้า (In)',
@@ -3490,8 +3516,10 @@
         btnLoginEmp: 'Employee Login',
         btnLoginAdmin: 'Admin Login',
         lblTeam: 'Team',
-        lblWorkStart: 'Shift Start Time',
-        lblLateThreshold: 'Late Threshold',
+        lblIdCard: 'Employee card',
+        lblEmployeeId: 'Employee ID',
+        lblStartDate: 'Start date',
+        lblTenure: 'Time with ACE',
         lblSummaryChart: 'My Attendance Summary',
         thDate: 'Date',
         thTimeIn: 'Time In',
@@ -3571,8 +3599,10 @@
         btnLoginEmp: '员工登录',
         btnLoginAdmin: '管理员登录',
         lblTeam: '团队',
-        lblWorkStart: '上班时间',
-        lblLateThreshold: '迟到界限',
+        lblIdCard: '员工证',
+        lblEmployeeId: '员工编号',
+        lblStartDate: '入职日期',
+        lblTenure: '工龄',
         lblSummaryChart: '我的考勤统计',
         thDate: '日期',
         thTimeIn: '签到时间',
@@ -3716,6 +3746,7 @@
           $(this).text(translations[lang][key]);
         }
       });
+      renderEmployeeStartDate_();
     }
 
     /* Profile pictures: the TikTok picture when there is a TikTok ID, otherwise (or when TikTok
@@ -4831,6 +4862,7 @@
         $('#mobileNavAdmin, #mobileSearchNav').addClass('d-none');
         
         const avatarUrl = getTikTokAvatarUrl(currentUser.idTikTok, currentUser.stgeName);
+        $('#empProfileAvatar').off('load').on('load', function() { $(this).toggleClass('is-logo', this.src === companyLogoUrl); });
         $('#userAvatar, #empProfileAvatar').attr('src', avatarUrl);
       } else {
         $('#sidebarUserName').text(currentUser.name || currentUser.username);
@@ -7246,13 +7278,35 @@ function handleAddMemberToTeam(e) {
         .updateAdminTikTokId(currentUser.username, newId, currentUser, clientIp);
     }
 
+    // Time from the start date to today: { days } in the first month, then { years, months }. null when unknown or in the future.
+    function employeeTenure_(startDate, today) {
+      const start = String(startDate || '').split('-').map(Number), now = String(today).split('-').map(Number);
+      if (start.length !== 3 || !start[0] || String(startDate) > String(today)) return null;
+      const months = (now[0] - start[0]) * 12 + now[1] - start[1] - (now[2] < start[2] ? 1 : 0);
+      if (months < 1) return { days: Math.round((Date.UTC(now[0], now[1] - 1, now[2]) - Date.UTC(start[0], start[1] - 1, start[2])) / 86400000) + 1 };
+      return { years: Math.floor(months / 12), months: months % 12 };
+    }
+
+    function renderEmployeeStartDate_() {
+      if (!currentUser || currentUser.userType !== 'Employee') return;
+      const start = /^\d{4}-\d{2}-\d{2}$/.test(currentUser.startDate || '') ? currentUser.startDate : '';
+      const locale = { en: 'en-GB', zh: 'zh-CN' }[currentLang] || 'th-TH';
+      const unit = { en: [' yr', ' mo', ' days'], zh: ['年', '个月', '天'] }[currentLang] || [' ปี', ' เดือน', ' วัน'];
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      const t = employeeTenure_(start, today);
+      $('#empStartDate').text(start ? new Date(start + 'T00:00:00Z').toLocaleDateString(locale, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }) : '-');
+      $('#empTenure').text(!t ? '-' : t.days ? t.days + unit[2] : [t.years ? t.years + unit[0] : '', t.months ? t.months + unit[1] : ''].filter(Boolean).join(' '));
+    }
+
     function loadEmployeeDashboardData() {
       $('#empProfileName').text(currentUser.stgeName);
+      const fullName = String(currentUser.name || '').trim();
+      $('#empFullName').text(fullName === currentUser.stgeName ? '' : fullName);
+      $('#empBadgeLogo').attr('src', companyLogoUrl);
       $('#empEmployeeId').text(currentUser.employeeId || '-');
       $('#empTeamLabel').text(currentUser.team);
       $('#empPosition').text(currentUser.role || currentUser.position || 'พนักงาน');
-      $('#empWorkStart').text(String(currentUser.workStart || '-').slice(0, 5));
-      $('#empLateThreshold').text(String(currentUser.lateThreshold || '-').slice(0, 5));
+      renderEmployeeStartDate_();
       $('#empTikTokId').text(currentUser.idTikTok || '-');
 
       const selectedMonth = $('#inputEmpMonthFilter').val();
@@ -9644,7 +9698,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.21.0';
+    const CLIENT_APP_VERSION = '1.22.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -9755,6 +9809,7 @@ function handleSavePositions() {
       google.script.run.withSuccessHandler(function(res) {
         if (res && res.success && !currentUser) {
           currentUser = saved.user;
+          if (res.startDate !== undefined) currentUser.startDate = res.startDate;
           setupUserProfileUI();
           if (currentUser.userType === 'Employee') {
             showView('view-emp-dashboard');
