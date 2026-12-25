@@ -950,6 +950,22 @@
         .rv-chart { height: 190px; } #view-admin-revenue .card-custom { padding: .85rem !important; }
         .rv-table td:not(.wg-name), .rv-table th:not(.wg-name) { min-width: 64px; padding: .35rem .4rem; }
       }
+      /* Months side by side */
+      .kc-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+      .kc-table td:not(.wg-name), .kc-table th:not(.wg-name) { text-align: right; padding: .35rem .55rem; min-width: 84px; font-variant-numeric: tabular-nums; }
+      .kc-table td.wg-name { cursor: default; } .kc-table .kc-team { display: block; font-size: .7rem; font-weight: 400; color: #5c5970; }
+      .kc-table .kc-sum { font-weight: 700; background: #f8f6fd; } .kc-table .kc-zero { color: #8d8a9c; }
+      .kc-table tr.kc-total td { background: #f4f2fa; font-weight: 700; }
+      .kc-table thead th small { display: block; font-size: .68rem; font-weight: 400; color: #5c5970; }
+      .kc-mom { display: block; font-size: .72rem; font-weight: 600; line-height: 1.3; } .kc-up { color: #1a7044; } .kc-down { color: #b3263f; } .kc-flat { color: #6b6880; font-weight: 400; }
+      .kc-table td.kc-note, .kc-table th.kc-note { text-align: left; white-space: normal; min-width: 190px; font-size: .76rem; }
+      .kc-tag { display: inline-block; border-radius: 6px; padding: .1rem .45rem; font-weight: 600; } .kc-tag.moved { background: #fff1d6; color: #7a4a00; } .kc-tag.new { background: #efe8ff; color: #4d2fa8; }
+      @media (max-width: 768px) {
+        .kc-cards { grid-template-columns: 1fr 1fr; gap: .5rem; } .kc-cards .rv-card:first-child { grid-column: 1 / -1; } .kc-cards .rv-card { padding: .55rem .6rem; } .kc-cards .rv-card .v { font-size: 1rem; }
+        #view-admin-kpi-compare .card-custom { padding: .85rem !important; }
+        .kc-table td:not(.wg-name), .kc-table th:not(.wg-name) { min-width: 78px; padding: .35rem .4rem; } .kc-table .wg-name { min-width: 96px; max-width: 112px; }
+        .kc-filters { width: 100%; } .kc-filters > * { flex: 1 1 40%; width: auto !important; } .kc-filters .btn-group { flex-basis: 100%; }
+      }
       .wg-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
       .wg-cal-head { text-align: center; font-size: .75rem; color: #6b6880; font-weight: 600; padding: 2px 0; border-radius: 6px; }
       .wg-cal-day { border: 1px solid #ecebf2; border-radius: 8px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: .78rem; line-height: 1.1; }
@@ -1307,6 +1323,9 @@
         </a>
         <a class="nav-link" data-tab="admin-revenue">
           <i class="fa-solid fa-gem"></i> <span>ยอดรายวัน / รายเดือน</span>
+        </a>
+        <a class="nav-link" data-tab="admin-kpi-compare">
+          <i class="fa-solid fa-scale-balanced"></i> <span>เปรียบเทียบ KPI ย้อนหลัง</span>
         </a>
         <a class="nav-link" data-tab="admin-upload">
           <i class="fa-solid fa-file-excel"></i> <span data-i18n="navImport">นำเข้าไฟล์แสกนนิ้ว</span>
@@ -2232,6 +2251,39 @@
           </div>
           <div class="table-responsive wg-scroll"><table class="wg-table rv-table" id="rvTable"></table></div>
           <details class="small mt-3 d-none" id="rvNotes"><summary class="fw-bold"></summary><ul class="mb-0 mt-2"></ul></details>
+        </div>
+      </section>
+
+      <!-- ADMIN: SEVERAL MONTHS SIDE BY SIDE, READ FROM THE MONTHLY SHEET -->
+      <section id="view-admin-kpi-compare" class="d-none">
+        <div class="card card-custom p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+            <div>
+              <h5 class="fw-bold mb-1"><i class="fa-solid fa-scale-balanced text-primary me-2"></i>เปรียบเทียบ KPI ย้อนหลัง</h5>
+              <div class="small text-muted" id="kcSubtitle" aria-live="polite">กำลังอ่านชีต...</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-end rv-controls">
+              <div><label class="form-label small fw-bold mb-0" for="kcFrom">ตั้งแต่เดือน</label><select id="kcFrom" class="form-select form-select-sm"></select></div>
+              <div><label class="form-label small fw-bold mb-0" for="kcTo">ถึงเดือน</label><select id="kcTo" class="form-select form-select-sm"></select></div>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnKcRefresh"><i class="fa-solid fa-rotate me-1"></i>อ่านชีตใหม่</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnKcExcel" disabled><i class="fa-solid fa-file-excel me-1"></i>Excel</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnKcPdf" disabled><i class="fa-solid fa-file-pdf me-1"></i>PDF</button>
+            </div>
+          </div>
+          <div class="kc-cards mb-4" id="kcCards"></div>
+          <h6 class="fw-bold mb-2">ยอด Diamonds รายทีม</h6>
+          <div class="table-responsive wg-scroll mb-4"><table class="wg-table kc-table" id="kcTeams"></table></div>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h6 class="fw-bold mb-0">ยอด Diamonds ราย VJ <span class="fw-normal text-muted" id="kcCount"></span></h6>
+            <div class="d-flex flex-wrap gap-2 kc-filters">
+              <div class="btn-group btn-group-sm" role="group" aria-label="กรอง VJ" id="kcShow"></div>
+              <select id="kcTeam" class="form-select form-select-sm" aria-label="ทีมล่าสุด" style="width:130px"></select>
+              <input type="search" id="kcSearch" class="form-control form-control-sm" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ" style="width:150px">
+            </div>
+          </div>
+          <div class="table-responsive wg-scroll"><table class="wg-table kc-table" id="kcPeople"></table></div>
+          <p class="small text-muted mt-2 mb-0">% คือยอดเทียบกับเดือนก่อน ถ้าเดือนก่อนไม่มียอดจะเป็น +100% · VJ ใหม่ คือคนที่มีชื่อในชีตครั้งแรกในเดือนสุดท้ายที่เลือก</p>
+          <details class="small mt-2 d-none" id="kcNotes"><summary class="fw-bold"></summary><ul class="mb-0 mt-2"></ul></details>
         </div>
       </section>
 
@@ -3383,7 +3435,7 @@
           getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1, getMonthlyWorkGrid: 1, getMyWorkGrid: 1,
           getTimeCorrections: 1, getMyTimeCorrections: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
         };
-        const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1, getDevMode: 1, getRevenueMonth: 1, getRevenueHistory: 1 };
+        const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1, getDevMode: 1, getRevenueMonth: 1, getRevenueHistory: 1, getRevenueCompare: 1 };
         /* Called without an account, so they also work while an admin views an employee's pages. */
         const PUBLIC_METHODS = { getServerClockTime: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getEmployeeLoginNameOptions: 1 };
         const store = {};
@@ -4711,6 +4763,7 @@
       $('#filterMemberTeam, #filterMemberRole, #filterMemberEmpStatus, #filterMemberAccStatus').on('change', renderMembersListTable);
       $('#filterMemberSearch').on('input keyup', scheduleMemberListRender_).on('change', renderMembersListTable);
       setupRevenuePage_();
+      setupKpiComparePage_();
       $('#memberStatusTabs').on('click', '[data-member-tab]', function() {
         const filters = MEMBER_STATUS_TABS[$(this).data('member-tab')];
         $('#filterMemberEmpStatus').val(filters.employment);
@@ -7362,6 +7415,9 @@ function handleAddMemberToTeam(e) {
       } else if (tabName === 'admin-revenue') {
         showView('view-admin-revenue');
         initRevenuePage();
+      } else if (tabName === 'admin-kpi-compare') {
+        showView('view-admin-kpi-compare');
+        initKpiComparePage();
       } else if (tabName === 'admin-exceptions') {
         showView('view-admin-exceptions');
         initExceptionsPage();
@@ -7393,7 +7449,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-revenue, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-admin-team-holidays, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-dev-mode').addClass('d-none');
+      $('#view-login, #view-admin-kpi-compare, #view-admin-revenue, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-admin-team-holidays, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-dev-mode').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -9655,6 +9711,156 @@ function handleSavePositions() {
       });
     }
 
+    /* ---------- Admin: several months side by side (KPI comparison) ---------- */
+    let kpiCompare = null, kpiCompareShow = 'ALL', kpiCompareRequest = 0;
+    function initKpiComparePage() { loadKpiCompare_(false); }
+    function loadKpiCompare_(force) {
+      const request = ++kpiCompareRequest;
+      const from = $('#kcFrom').val() || '', to = $('#kcTo').val() || '';
+      $('#kcSubtitle').text('กำลังอ่านชีต...');
+      $('#btnKcRefresh, #btnKcExcel, #btnKcPdf').prop('disabled', true);
+      const fail = function(message) {
+        if (request !== kpiCompareRequest) return;
+        kpiCompare = null;
+        $('#btnKcRefresh').prop('disabled', false);
+        $('#kcSubtitle').text(message);
+        $('#kcCards, #kcTeams, #kcPeople, #kcShow, #kcCount').empty();
+        $('#kcNotes').addClass('d-none');
+      };
+      google.script.run.withSuccessHandler(function(res) {
+        if (request !== kpiCompareRequest) return;
+        if (!res || !res.success) { fail((res && res.message) || 'อ่านชีตไม่สำเร็จ'); return; }
+        kpiCompare = res;
+        $('#btnKcRefresh, #btnKcExcel, #btnKcPdf').prop('disabled', false);
+        const options = res.available.map(function(m) { return '\x3Coption value="' + m + '">' + escapeHtml(revenueMonthName_(m)) + '\x3C/option>'; }).join('');
+        $('#kcFrom').html(options).val(res.from);
+        $('#kcTo').html(options).val(res.to);
+        const team = $('#kcTeam').val();
+        $('#kcTeam').html('\x3Coption value="ALL">ทุกทีม\x3C/option>' + res.teams.map(function(t) { return '\x3Coption value="' + escapeHtml(t.team) + '">' + escapeHtml(t.team) + '\x3C/option>'; }).join(''));
+        $('#kcTeam').val(res.teams.some(function(t) { return t.team === team; }) ? team : 'ALL');
+        renderKpiCompare_();
+      }).withFailureHandler(function(err) { fail('อ่านชีตไม่สำเร็จ: ' + ((err && err.message) || 'เชื่อมต่อไม่ได้')); }).getRevenueCompare(from, to, !!force, currentUser);
+    }
+    function kpiMomText_(mom) { return mom === null ? '–' : (mom > 0 ? '+' : '') + mom.toLocaleString('en-US') + '%'; }
+    function kpiMomClass_(mom) { return mom > 0 ? 'up' : mom < 0 ? 'down' : 'flat'; }
+    function kpiMovesText_(p) { return p.moves.map(function(m) { return m.from + ' → ' + m.to; }).join(', '); }
+    // The running month has only some of its days, so its change is not a full-month result yet.
+    function kpiMonthNote_(m) { return m.month === kpiCompare.thisMonth ? 'ถึงวันที่ ' + m.lastDay : ''; }
+    function kpiCompareHead_(first, note) {
+      return '\x3Cthead>\x3Ctr>\x3Cth scope="col" class="wg-name">' + first + '\x3C/th>' + kpiCompare.months.map(function(m) {
+        const partial = kpiMonthNote_(m);
+        return '\x3Cth scope="col">' + escapeHtml(revenueMonthName_(m.month)) + (partial ? '\x3Csmall>' + partial + '\x3C/small>' : '') + '\x3C/th>';
+      }).join('') + '\x3Cth scope="col">รวม\x3C/th>' + (note ? '\x3Cth scope="col" class="kc-note">หมายเหตุ\x3C/th>' : '') + '\x3C/tr>\x3C/thead>';
+    }
+    function kpiCompareCells_(values, mom, total) {
+      return values.map(function(v, i) {
+        return '\x3Ctd' + (v ? '' : ' class="kc-zero"') + '>' + revenueNum_(v) + (mom[i] === null || (!v && !mom[i]) ? '' : '\x3Cspan class="kc-mom kc-' + kpiMomClass_(mom[i]) + '">' + kpiMomText_(mom[i]) + '\x3C/span>') + '\x3C/td>';
+      }).join('') + '\x3Ctd class="kc-sum">' + revenueNum_(total) + '\x3C/td>';
+    }
+    function kpiComparePeople_() {
+      const team = $('#kcTeam').val() || 'ALL', q = String($('#kcSearch').val() || '').trim().toLowerCase();
+      return kpiCompare.people.filter(function(p) {
+        return (kpiCompareShow === 'ALL' || (kpiCompareShow === 'MOVED' ? p.moves.length > 0 : p.isNew)) && (team === 'ALL' || revenueTeamKey_(p.team) === revenueTeamKey_(team)) && (!q || p.name.toLowerCase().indexOf(q) >= 0);
+      });
+    }
+    function renderKpiComparePeople_() {
+      const list = kpiComparePeople_();
+      $('#kcCount').text(list.length + ' คน');
+      $('#kcPeople').html(kpiCompareHead_('VJ / ทีมล่าสุด', true) + '\x3Ctbody>' + (list.map(function(p) {
+        const note = (p.isNew ? '\x3Cspan class="kc-tag new">VJ ใหม่\x3C/span> ' : '') + (p.moves.length ? '\x3Cspan class="kc-tag moved">ย้ายทีม\x3C/span> ' + escapeHtml(kpiMovesText_(p)) : '');
+        return '\x3Ctr>\x3Ctd class="wg-name">' + escapeHtml(p.name) + '\x3Cspan class="kc-team">' + escapeHtml(p.team) + '\x3C/span>\x3C/td>' + kpiCompareCells_(p.values, p.mom, p.total) + '\x3Ctd class="kc-note">' + note + '\x3C/td>\x3C/tr>';
+      }).join('') || '\x3Ctr>\x3Ctd colspan="' + (kpiCompare.months.length + 3) + '" class="text-muted p-4">ไม่พบ VJ ตามที่เลือก\x3C/td>\x3C/tr>') + '\x3C/tbody>');
+    }
+    function renderKpiCompare_() {
+      const d = kpiCompare, last = d.months[d.months.length - 1];
+      $('#kcSubtitle').text('Diamonds จากชีต ACE Content · ' + d.months.length + ' เดือน · อ่านเมื่อ ' + d.readAt);
+      const card = function(k, v, s) { return '\x3Cdiv class="rv-card">\x3Cdiv class="k">' + escapeHtml(k) + '\x3C/div>\x3Cdiv class="v">' + escapeHtml(v) + '\x3C/div>\x3Cdiv class="s">' + escapeHtml(s) + '\x3C/div>\x3C/div>'; };
+      $('#kcCards').html(card('ยอดรวมทุกเดือน', revenueNum_(d.total), 'Diamonds') + card('VJ ที่ย้ายทีม', d.moved + ' คน', 'ในช่วงที่เลือก') + card('VJ ใหม่', d.fresh + ' คน', 'เริ่มใน ' + revenueMonthName_(last.month)));
+      $('#kcTeams').html(kpiCompareHead_('ทีม', false) + '\x3Ctbody>' + d.teams.map(function(t) {
+        return '\x3Ctr>\x3Ctd class="wg-name">' + escapeHtml(t.team) + '\x3C/td>' + kpiCompareCells_(t.values, t.mom, t.total) + '\x3C/tr>';
+      }).join('') + '\x3Ctr class="kc-total">\x3Ctd class="wg-name">รวมทุกทีม\x3C/td>' + kpiCompareCells_(d.months.map(function(m) { return m.total; }), d.months.map(function(m) { return m.mom; }), d.total) + '\x3C/tr>\x3C/tbody>');
+      $('#kcShow').html([['ALL', 'ทั้งหมด'], ['MOVED', 'ย้ายทีม ' + d.moved], ['NEW', 'VJ ใหม่ ' + d.fresh]].map(function(o) {
+        const on = o[0] === kpiCompareShow;
+        return '\x3Cbutton type="button" class="btn btn-outline-primary' + (on ? ' active' : '') + '" data-kc-show="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '\x3C/button>';
+      }).join(''));
+      renderKpiComparePeople_();
+      const notes = d.notes.map(function(x) { return revenueMonthName_(x.month) + ': ' + x.text; }).concat(d.unreadable.map(function(m) { return revenueMonthName_(m) + ': อ่านแผ่นงานไม่ได้ จึงไม่อยู่ในตาราง'; }));
+      $('#kcNotes').toggleClass('d-none', !notes.length);
+      $('#kcNotes summary').text('จุดที่ควรตรวจในชีต ' + notes.length + ' จุด');
+      $('#kcNotes ul').html(notes.map(function(x) { return '\x3Cli>' + escapeHtml(x) + '\x3C/li>'; }).join(''));
+    }
+    function setupKpiComparePage_() {
+      $('#kcFrom, #kcTo').on('change', function() { loadKpiCompare_(false); });
+      $('#btnKcRefresh').on('click', function() { loadKpiCompare_(true); });
+      $('#kcTeam').on('change', function() { if (kpiCompare) renderKpiComparePeople_(); });
+      $('#kcSearch').on('input', function() { if (kpiCompare) renderKpiComparePeople_(); });
+      $('#kcShow').on('click', '[data-kc-show]', function() { kpiCompareShow = this.getAttribute('data-kc-show'); renderKpiCompare_(); });
+      $('#btnKcExcel').on('click', exportKpiCompareExcel_);
+      $('#btnKcPdf').on('click', exportKpiComparePdf_);
+    }
+    function kpiCompareRange_() {
+      const from = revenueMonthName_(kpiCompare.from), to = revenueMonthName_(kpiCompare.to);
+      return from === to ? from : from + ' – ' + to;
+    }
+    function kpiCompareNote_(p) { return [p.isNew ? 'VJ ใหม่' : '', p.moves.length ? 'ย้ายทีม: ' + kpiMovesText_(p) : ''].filter(Boolean).join(' | ') || 'ปกติ'; }
+    // Exports hold every team and VJ of the chosen months; the filters on screen only narrow the table there.
+    function exportKpiCompareExcel_() {
+      if (!kpiCompare || typeof XLSX === 'undefined') { showModalAlert('ยังไม่มีข้อมูล', 'รอให้ตารางขึ้นก่อน แล้วลองใหม่', 'warning'); return; }
+      const d = kpiCompare, book = XLSX.utils.book_new();
+      const monthHeads = [];
+      d.months.forEach(function(m) { const partial = kpiMonthNote_(m); monthHeads.push(revenueMonthName_(m.month) + (partial ? ' (' + partial + ')' : ''), 'MoM %'); });
+      const line = function(values, mom) { const out = []; values.forEach(function(v, i) { out.push(v, mom[i] === null ? '' : mom[i] / 100); }); return out; };
+      const add = function(name, title, heads, rows, lead) {
+        const sheet = XLSX.utils.aoa_to_sheet([[title + ' · ' + kpiCompareRange_()], ['Diamonds จากชีต ACE Content · อ่านเมื่อ ' + d.readAt], [], heads].concat(rows));
+        rows.forEach(function(r, y) { r.forEach(function(v, x) {
+          const cell = sheet[XLSX.utils.encode_cell({ r: y + 4, c: x })];
+          if (cell && cell.t === 'n' && x >= lead) cell.z = x < lead + d.months.length * 2 && (x - lead) % 2 ? '+0.0%;-0.0%;0%' : '#,##0';
+        }); });
+        sheet['!cols'] = heads.map(function(h, i) { return { wch: h === 'หมายเหตุ' ? 48 : h === 'MoM %' ? 9 : h === '#' ? 5 : 15 }; });
+        XLSX.utils.book_append_sheet(book, sheet, name);
+      };
+      add('รายทีม', 'ยอด Diamonds รายทีม', ['ทีม'].concat(monthHeads, 'รวม'), d.teams.map(function(t) { return [t.team].concat(line(t.values, t.mom), t.total); })
+        .concat([['รวมทุกทีม'].concat(line(d.months.map(function(m) { return m.total; }), d.months.map(function(m) { return m.mom; })), d.total)]), 1);
+      add('ราย VJ', 'ยอด Diamonds ราย VJ', ['#', 'ชื่อ VJ', 'ทีมล่าสุด'].concat(monthHeads, 'รวม', 'หมายเหตุ'), d.people.map(function(p, i) { return [i + 1, p.name, p.team].concat(line(p.values, p.mom), p.total, kpiCompareNote_(p)); }), 3);
+      writeReportXlsx_(book, 'ACE_KPI_Compare_' + d.from + '_' + d.to + '.xlsx');
+    }
+    function exportKpiComparePdf_() {
+      if (!kpiCompare) return showModalAlert('ยังไม่มีข้อมูล', 'รอให้ตารางขึ้นก่อน แล้วลองใหม่', 'warning');
+      const w = window.open('', '_blank');
+      if (!w) return showModalAlert('ถูกบล็อกการเปิดแท็บใหม่', 'โปรดอนุญาต Pop-up บนเบราว์เซอร์เพื่อแสดงรายงาน', 'warning');
+      const d = kpiCompare, issuer = reportIssuer_(), title = 'รายงานเปรียบเทียบ KPI ย้อนหลัง', width = Math.max(1120, 420 + d.months.length * 100);
+      const cells = function(values, mom, total) {
+        return values.map(function(v, i) { return '\x3Ctd class="n' + (v ? '' : ' z') + '">' + revenueNum_(v) + '\x3C/td>\x3Ctd class="m">\x3Cspan class="' + kpiMomClass_(mom[i]) + '">' + kpiMomText_(mom[i]) + '\x3C/span>\x3C/td>'; }).join('') + '\x3Ctd class="n sum">' + revenueNum_(total) + '\x3C/td>';
+      };
+      const monthHeads = d.months.map(function(m) { const partial = kpiMonthNote_(m); return '\x3Cth>' + escapeHtml(revenueMonthName_(m.month)) + (partial ? '\x3Csmall>' + partial + '\x3C/small>' : '') + '\x3C/th>\x3Cth class="mh">MoM %\x3C/th>'; }).join('');
+      const kpi = function(cls, label, value) { return '\x3Cdiv class="kpi ' + cls + '">\x3Cspan>' + label + '\x3C/span>\x3Cb>' + value + '\x3C/b>\x3C/div>'; };
+      const note = function(p) {
+        if (!p.isNew && !p.moves.length) return '\x3Cspan class="ok">ปกติ\x3C/span>';
+        return (p.isNew ? '\x3Cspan class="new">VJ ใหม่ (新主播)\x3C/span> ' : '') + (p.moves.length ? '\x3Cspan class="moved">ย้ายทีม: ' + escapeHtml(kpiMovesText_(p)) + ' (换团队)\x3C/span>' : '');
+      };
+      const sign = function(label, cls) { return '\x3Cdiv class="sign ' + (cls || '') + '">\x3Cb>' + label + '\x3C/b>\x3Cdiv class="line">\x3C/div>\x3Cdiv>( ........................................ )\x3C/div>\x3Cdiv class="dt">วันที่ ....... / ....... / .......\x3C/div>\x3C/div>'; };
+      const html = '\x3C!doctype html>\x3Chtml lang="th">\x3Chead>\x3Cmeta charset="utf-8">\x3Ctitle>' + title + ' ' + escapeHtml(kpiCompareRange_()) + '\x3C/title>\x3Clink href="https:\/\/fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">\x3Cstyle>' +
+        '*{box-sizing:border-box}body{font-family:Kanit,"Noto Sans SC","Microsoft YaHei","PingFang SC",Arial,sans-serif;color:#141225;background:#f3f2f8;margin:0;padding:18px;font-size:10px}.actions{max-width:' + width + 'px;margin:0 auto 12px;display:flex;justify-content:flex-end;align-items:center;gap:12px;font-size:12px}.actions button{border:0;border-radius:6px;padding:8px 14px;font:600 12px Kanit;cursor:pointer;background:#7254cc;color:#fff}' +
+        '.report{width:' + width + 'px;margin:auto;background:#fff;padding:14px 16px}.rh{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#15112b;color:#fff;border-radius:10px;border-bottom:3px solid #8b6fd6;padding:12px 16px}.brand{display:flex;align-items:center;gap:12px}.brand img{width:48px;height:48px;border-radius:8px}h1{font-size:19px;margin:0;line-height:1.25}.rh .s{color:#d9d5ec}.doc{text-align:right;line-height:1.7;color:#d9d5ec}.doc b{color:#fff}' +
+        '.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}.kpi{border:1px solid #e3e0ee;border-radius:8px;text-align:center;padding:8px}.kpi span{display:block;color:#5c5970}.kpi b{font-size:18px}.kpi.a b{color:#1a7044}.kpi.b b{color:#9a5b00}.kpi.c b{color:#5b35b8}' +
+        'h2{font-size:13px;margin:12px 0 6px;padding-bottom:4px;border-bottom:2px solid #7254cc}table{width:100%;border-collapse:collapse;font-size:9px}th{background:#15112b;color:#fff;font-weight:600;padding:5px 4px;text-align:right;line-height:1.2}th small{display:block;font-weight:400;font-size:7.5px}th.mh{background:#2b2547;font-weight:400;text-align:center}th.l,td.l{text-align:left}td{padding:4px;border-bottom:1px solid #eceaf4;vertical-align:middle}td.l{font-weight:600}td.n{text-align:right;white-space:nowrap}td.z{color:#8d8a9c}td.m{text-align:center;white-space:nowrap}td.sum{font-weight:700;background:#f7f3ff;color:#4d2fa8}th.sum{background:#5b35b8}' +
+        '.up{color:#1a7044}.down{color:#b3263f}.flat{color:#77748a}td.note{font-size:8.5px;min-width:120px;max-width:190px}.moved{color:#7a4a00;font-weight:600}.new{color:#5b35b8;font-weight:600}.ok{color:#77748a}tr.total td{background:#f0eafd;font-weight:700}tr{break-inside:avoid}' +
+        '.signs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}.end{break-inside:avoid}.sign{border:1px solid #d3cfe2;border-radius:8px;text-align:center;padding:10px}.sign.ack{border-color:#7254cc;background:#f9f6ff}.sign.ack b{color:#5b35b8}.line{height:32px;border-bottom:1px dashed #6b6880;margin:0 18px 6px}.dt{color:#77748a;margin-top:4px}.foot{display:flex;justify-content:space-between;color:#77748a;font-size:8.5px;margin-top:10px}' +
+        '@page{size:A4 landscape;margin:8mm}@media print{body{padding:0;background:#fff}.actions{display:none}.report{padding:0;width:auto}thead{display:table-header-group}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}' +
+        '\x3C/style>\x3C/head>\x3Cbody>\x3Cdiv class="actions">\x3Cspan>เลือกปลายทางเป็น "บันทึกเป็น PDF" เพื่อเก็บเป็นไฟล์\x3C/span>\x3Cbutton id="printKpiCompare">พิมพ์ / บันทึก PDF\x3C/button>\x3C/div>\x3Cmain class="report" id="report">' +
+        '\x3Cheader class="rh">\x3Cdiv class="brand">\x3Cimg src="' + escapeHtml(companyLogoUrl) + '" alt="ACE">\x3Cdiv>\x3Ch1>ACE WORK ATTENDANCE\x3C/h1>\x3Cdiv class="s">' + title + ' (多月业绩对比) · ' + escapeHtml(kpiCompareRange_()) + '\x3C/div>\x3C/div>\x3C/div>\x3Cdiv class="doc">วันที่พิมพ์: \x3Cb>' + escapeHtml(issuer.dateTime) + '\x3C/b>\x3Cbr>ผู้ออกรายงาน: \x3Cb>' + escapeHtml(issuer.name) + '\x3C/b>\x3Cbr>อ่านชีตเมื่อ: \x3Cb>' + escapeHtml(d.readAt) + '\x3C/b>\x3C/div>\x3C/header>' +
+        '\x3Csection class="kpis">' + kpi('a', 'ยอด Diamonds รวมทุกเดือน (累计)', revenueNum_(d.total)) + kpi('b', 'VJ ที่ย้ายทีม (换团队)', d.moved + ' คน') + kpi('c', 'VJ ใหม่ (新主播)', d.fresh + ' คน') + '\x3C/section>' +
+        '\x3Ch2>1. ยอด Diamonds รายทีม (团队多月分析)\x3C/h2>\x3Ctable>\x3Cthead>\x3Ctr>\x3Cth class="l">ทีม / 团队\x3C/th>' + monthHeads + '\x3Cth class="sum">รวม / 累计\x3C/th>\x3C/tr>\x3C/thead>\x3Ctbody>' +
+        d.teams.map(function(t) { return '\x3Ctr>\x3Ctd class="l">' + escapeHtml(t.team) + '\x3C/td>' + cells(t.values, t.mom, t.total) + '\x3C/tr>'; }).join('') +
+        '\x3Ctr class="total">\x3Ctd class="l">รวมทุกทีม\x3C/td>' + cells(d.months.map(function(m) { return m.total; }), d.months.map(function(m) { return m.mom; }), d.total) + '\x3C/tr>\x3C/tbody>\x3C/table>' +
+        '\x3Ch2>2. ยอด Diamonds ราย VJ (主播多月明细)\x3C/h2>\x3Ctable>\x3Cthead>\x3Ctr>\x3Cth class="l">#\x3C/th>\x3Cth class="l">VJ / 主播\x3C/th>\x3Cth class="l">ทีมล่าสุด / 团队\x3C/th>' + monthHeads + '\x3Cth class="sum">รวม / 累计\x3C/th>\x3Cth class="l">หมายเหตุ / 备注\x3C/th>\x3C/tr>\x3C/thead>\x3Ctbody>' +
+        d.people.map(function(p, i) { return '\x3Ctr>\x3Ctd>' + (i + 1) + '\x3C/td>\x3Ctd class="l">' + escapeHtml(p.name) + '\x3C/td>\x3Ctd>' + escapeHtml(p.team) + '\x3C/td>' + cells(p.values, p.mom, p.total) + '\x3Ctd class="note">' + note(p) + '\x3C/td>\x3C/tr>'; }).join('') + '\x3C/tbody>\x3C/table>' +
+        '\x3Cdiv class="end">\x3Csection class="signs">' + sign('ผู้รายงานข้อมูล (Prepared By)') + sign('ผู้ตรวจสอบ (Verified By)') + sign('ผู้รับทราบ (Acknowledged By)', 'ack') + sign('ผู้อนุมัติ (Approved By)') + '\x3C/section>' +
+        '\x3Cdiv class="foot">\x3Cspan>MoM % คือยอดเทียบกับเดือนก่อน ถ้าเดือนก่อนไม่มียอดจะเป็น +100%\x3C/span>\x3Cspan>เอกสารสำหรับใช้ภายในองค์กร ห้ามเผยแพร่\x3C/span>\x3C/div>\x3C/div>\x3C/main>\x3C/body>\x3C/html>';
+      const doc = mountReportDocument_(w, html);
+      doc.getElementById('printKpiCompare').addEventListener('click', function() { w.print(); });
+    }
+
     /* ---------- Admin: monthly work schedule grid ---------- */
     let workGridCache = null;
     const WG_WEEKDAYS = { 1: 'จ', 2: 'อ', 3: 'พ', 4: 'พฤ', 5: 'ศ', 6: 'ส', 7: 'อา' };
@@ -10195,7 +10401,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.27.0';
+    const CLIENT_APP_VERSION = '1.29.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';

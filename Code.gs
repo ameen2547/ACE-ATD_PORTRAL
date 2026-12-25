@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.27.0';
+const APP_VERSION = '1.29.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.29.0', date: '2026-12-25', title: 'เปรียบเทียบ KPI ย้อนหลังหลายเดือน',
+    notes: ['หน้าใหม่ "เปรียบเทียบ KPI ย้อนหลัง" เทียบยอด Diamonds ของทุกทีมและ VJ ทุกคนหลายเดือนในตารางเดียว พร้อม % เปลี่ยนจากเดือนก่อน (MoM)',
+      'บอกว่า VJ คนไหนย้ายทีมจากไหนไปไหน และใครเป็น VJ ใหม่ของเดือนล่าสุด',
+      'เลือกช่วงเดือน ค้นหาชื่อ กรองทีม และส่งออกเป็น PDF หรือ Excel ได้'] },
   { version: '1.27.0', date: '2026-12-25', title: 'ยอดรายวัน / รายเดือนจากชีตอัตโนมัติ',
     notes: ['หน้าใหม่ "ยอดรายวัน / รายเดือน" แสดงยอด Diamonds รายวัน รายคน และรายเดือนของทุกทีมจากชีต ACE Content โดยอ่านใหม่เองทุก 2 นาที',
       'หน้า KPI ใช้ยอดจากชีตเดียวกันโดยไม่ต้องกดนำเข้า และเริ่มที่หน่วย Diamonds',
@@ -5186,6 +5190,101 @@ function getRevenueHistory(force, currentUser) {
         teams: teams.map(t => ({ team: t.team, total: t.total })) };
     });
     return { success: true, unit: 'Diamonds', months: months, unreadable: read.months.filter(m => read.byMonth[m] && !read.byMonth[m].ok) };
+  } catch (e) {
+    return { success: false, message: 'อ่านยอดจากชีตไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
+  }
+}
+
+/* ---------- Several months side by side (เปรียบเทียบ KPI ย้อนหลัง) ---------- */
+// Change from the month before, as the ACE LIVE multi-month report counts it: one decimal, and +100
+// when the month before had nothing. null for the first month shown.
+function revenueMoM_(values) {
+  return values.map(function(v, i) {
+    if (!i) return null;
+    const before = values[i - 1];
+    return before > 0 ? Math.round((v - before) / before * 1000) / 10 : v > 0 ? 100 : 0;
+  });
+}
+
+// Pure: month tabs (oldest first, every readable month) → teams and VJs over months[from..to].
+// A VJ is one name over all months. A move is a month whose team differs from the last month the VJ was in;
+// a new VJ is one whose first month in the whole sheet is the last month shown.
+function buildRevenueCompare_(all, from, to) {
+  const shown = all.filter(d => d.month >= from && d.month <= to);
+  const col = {};
+  shown.forEach(function(d, i) { col[d.month] = i; });
+  const n = shown.length, zeros = () => Array(n).fill(0);
+  const teams = {}, people = {}, notes = [], totals = zeros();
+  all.forEach(function(d) {
+    const at = col[d.month];
+    const inMonth = {};
+    d.rows.forEach(function(r) {
+      const sum = r.days.reduce((a, v) => a + (v || 0), 0);
+      const teamKey = revenueTeamKey_(r.team), teamName = r.team || 'ไม่ระบุทีม';
+      const key = workGridNameKey_(r.name) || r.name;
+      const p = people[key] = people[key] || { name: r.name, first: d.month, values: zeros(), months: [] };
+      const m = inMonth[key] = inMonth[key] || { index: at, month: d.month, teams: [] };
+      const same = m.teams.filter(t => t.key === teamKey)[0];
+      if (same) same.total += sum; else m.teams.push({ key: teamKey, team: teamName, total: sum });
+      if (at === undefined) return;
+      p.name = r.name;
+      p.values[at] += sum;
+      totals[at] += sum;
+      const t = teams[teamKey] = teams[teamKey] || { team: teamName, values: zeros() };
+      t.team = teamName;
+      t.values[at] += sum;
+    });
+    if (at === undefined) return;
+    Object.keys(inMonth).forEach(function(key) {
+      const m = inMonth[key];
+      m.teams.sort((a, b) => b.total - a.total);
+      people[key].months.push(m);
+      if (m.teams.length > 1) notes.push({ month: d.month, text: 'ชื่อ ' + people[key].name + ' อยู่ในหลายทีม (' + m.teams.map(t => t.team).join(', ') + ') จึงรวมยอดเป็นคนเดียว ถ้าเป็นคนละคนให้ตั้งชื่อในชีตให้ต่างกัน' });
+    });
+  });
+  const add = list => list.reduce((a, v) => a + v, 0);
+  const byTotal = (a, b) => b.total - a.total || String(a.team + a.name).localeCompare(String(b.team + b.name));
+  const vjs = Object.keys(people).filter(key => people[key].months.length).map(function(key) {
+    const p = people[key], moves = [];
+    p.months.forEach(function(m, i) {
+      if (!i) return;
+      const last = p.months[i - 1].teams[0];
+      if (!m.teams.some(t => t.key === last.key)) moves.push({ month: m.month, from: last.team, to: m.teams[0].team });
+    });
+    return { name: p.name, team: p.months[p.months.length - 1].teams[0].team, total: add(p.values), values: p.values, mom: revenueMoM_(p.values), moves: moves,
+      isNew: n > 0 && p.first === shown[n - 1].month && p.first !== all[0].month };
+  }).sort(byTotal);
+  const mom = revenueMoM_(totals);
+  return {
+    months: shown.map(function(d, i) {
+      let lastDay = 0;
+      d.rows.forEach(r => r.days.forEach(function(v, x) { if (v > 0 && x + 1 > lastDay) lastDay = x + 1; }));
+      return { month: d.month, total: totals[i], mom: mom[i], lastDay: lastDay };
+    }),
+    teams: Object.keys(teams).map(k => ({ team: teams[k].team, total: add(teams[k].values), values: teams[k].values, mom: revenueMoM_(teams[k].values) })).sort(byTotal),
+    people: vjs, total: add(totals), moved: vjs.filter(p => p.moves.length).length, fresh: vjs.filter(p => p.isNew).length, notes: notes
+  };
+}
+
+// Months fromMonth..toMonth side by side (admins only). Empty months mean: from the first tab to the last one with an amount.
+function getRevenueCompare(fromMonth, toMonth, force, currentUser) {
+  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงหน้านี้' };
+  const valid = m => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+  let from = String(fromMonth || '').trim(), to = String(toMonth || '').trim();
+  if ((from && !valid(from)) || (to && !valid(to))) return { success: false, message: 'เดือนไม่ถูกต้อง' };
+  try {
+    const read = readRevenueMonths_('ALL', force === true);
+    const all = read.months.map(m => read.byMonth[m]).filter(d => d && d.ok).sort((a, b) => a.month.localeCompare(b.month));
+    if (!all.length) return { success: false, message: 'ไม่พบแผ่นงานรายเดือนในชีต' };
+    const filled = all.filter(d => d.rows.some(r => r.days.some(v => v > 0)));
+    from = from || all[0].month;
+    to = to || (filled.length ? filled[filled.length - 1] : all[all.length - 1]).month;
+    if (from > to) { const swap = from; from = to; to = swap; }
+    const out = buildRevenueCompare_(all, from, to);
+    if (!out.months.length) return { success: false, message: 'ไม่พบแผ่นงานในช่วงเดือนที่เลือก' };
+    return Object.assign(out, { success: true, unit: 'Diamonds', from: from, to: to, available: all.map(d => d.month), thisMonth: todayKey_().slice(0, 7),
+      unreadable: read.months.filter(m => read.byMonth[m] && !read.byMonth[m].ok),
+      readAt: all.map(d => d.readAt).sort().pop() });
   } catch (e) {
     return { success: false, message: 'อ่านยอดจากชีตไม่สำเร็จ: ' + (e && e.message ? e.message : e) };
   }
