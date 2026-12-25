@@ -4013,7 +4013,7 @@
       const img = event.target;
       if (!img || img.tagName !== 'IMG' || !img.src || img.src === companyLogoUrl) return;
       const spare = img.dataset.tiktokPicture, owner = tiktokPictureOwner_[img.src];
-      if (/^https:\/\/unavatar\.io\//.test(img.src)) {
+      if (img.src.indexOf('https:\/\/unavatar.io/') === 0) {
         img.dataset.tiktokNoUnavatar = '1';
         img.src = spare && img.dataset.tiktokFailed !== spare ? spare : companyLogoUrl;
       } else if (owner) {
