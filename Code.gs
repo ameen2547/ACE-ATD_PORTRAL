@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.24.0';
+const APP_VERSION = '1.26.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.26.0', date: '2026-12-25', title: 'ดีไซน์ใหม่โทนฟ้า เมนูด้านบน',
+    notes: ['บนคอม เมนูย้ายจากแถบซ้ายไปอยู่ด้านบน จัดเป็นหมวด ทำให้ตารางและกราฟกว้างเต็มจอ เมนูบัญชีและออกจากระบบอยู่ที่ชื่อของคุณมุมขวาบน',
+      'บนมือถือ แถบเมนูล่างชิดขอบจอ และเมนูทั้งหมดเป็นปุ่มไอคอน 3 คอลัมน์',
+      'โทนสีใหม่ ฟ้า ขาว และชมพูจากโลโก้ และหน้าเข้าสู่ระบบเป็นภาพท้องฟ้าที่เปลี่ยนตามเวลาจริง'] },
   { version: '1.24.0', date: '2026-12-25', title: 'บัตรพร้อมข้อมูล TikTok ในหน้าแอดมิน',
     notes: ['แอดมินมีบัตรของตัวเองพร้อมข้อมูล TikTok เปิดได้จากรูปหรือปุ่มบัตรที่มุมล่างของเมนู และแก้ TikTok ID ได้ในหน้าต่างเดียวกัน',
       'หน้าโปรไฟล์และแฟ้มพนักงานแสดงเป็นบัตรพนักงานแบบเดียวกับที่พนักงานเห็น'] },
