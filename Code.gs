@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.20.0';
+const APP_VERSION = '1.21.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.21.0', date: '2026-12-25', title: 'สรุปข้อมูลและแท็บสถานะในหน้าจัดการพนักงาน',
+    notes: ['หน้า "จัดการพนักงาน" แสดงจำนวนพนักงานทั้งหมด ทำงานอยู่ พ้นสภาพ บัญชีถูกล็อก และเข้าใหม่เดือนนี้ พร้อมจำนวนแยกตามตำแหน่งและทีม',
+      'มีแท็บ ทั้งหมด / ทำงานอยู่ / พ้นสภาพ/ลาออก / บัญชีถูกล็อก พร้อมจำนวนคนในแต่ละแท็บ',
+      'พิมพ์ PDF และดาวน์โหลด Excel ได้เฉพาะคนในแท็บที่เลือก'] },
   { version: '1.20.0', date: '2026-12-25', title: 'โหมดนักพัฒนา: แอดมินเปิดดูหน้าของพนักงาน',
     notes: ['Super Admin เปิดโหมดนักพัฒนาได้ที่เมนู "โหมดนักพัฒนา" เมื่อเปิดแล้ว แอดมินเลือกพนักงานและดูหน้าระบบแบบที่คนนั้นเห็นได้',
       'ดูได้อย่างเดียว ระบบไม่ให้ส่งหรือแก้ข้อมูลแทนพนักงาน และไม่แสดงสลิปเงินเดือน',

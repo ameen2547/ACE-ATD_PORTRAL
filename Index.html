@@ -795,6 +795,13 @@
     .sys-check .sys-hint { font-size: .8rem; color: #9a6410; margin-top: .15rem; }
     .sys-check .sys-meta { font-size: .75rem; color: var(--lx-muted, #686676); white-space: nowrap; text-align: right; }
     .sys-stat { font-size: 1.6rem; font-weight: 600; line-height: 1.1; }
+    .member-breakdown { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: baseline; }
+    .member-breakdown ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+    .member-breakdown li { font-variant-numeric: tabular-nums; }
+    .member-status-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+    .member-status-tabs .nav-link { white-space: nowrap; min-height: 44px; }
+    .member-tab-count { display: inline-block; min-width: 1.9em; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--lx-bg); font-size: .8em; text-align: center; font-variant-numeric: tabular-nums; }
+    @media (max-width: 575.98px) { .member-breakdown { grid-template-columns: 1fr; gap: 2px; } .member-breakdown ul + .text-muted { margin-top: 8px; } }
     .sys-version-chip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; padding: .1rem .45rem; border-radius: 6px; background: var(--lx-accent-soft, #f1edfb); color: var(--lx-accent, #7254cc); }
     .sys-timeline { list-style: none; padding-left: 0; margin: 0; }
     .sys-timeline li { position: relative; padding: 0 0 .7rem 1.1rem; font-size: .85rem; }
@@ -2370,6 +2377,20 @@
           <div id="memberRosterSyncNotice" class="alert d-none mb-3" role="status"></div>
           <div id="memberRosterModeNote" class="small text-muted mb-3"></div>
 
+          <div id="memberSummary" class="d-none border rounded-3 p-3 mb-4" role="group" aria-label="สรุปข้อมูลพนักงาน">
+            <div class="row g-3">
+              <div class="col-6 col-md-4 col-xl"><div class="small text-muted">พนักงานทั้งหมด</div><div class="sys-stat" id="memberSumTotal">-</div><div class="small text-muted" id="memberSumTeams"></div></div>
+              <div class="col-6 col-md-4 col-xl"><div class="small text-muted">ทำงานอยู่</div><div class="sys-stat" style="color:var(--lx-ok)" id="memberSumActive">-</div><div class="small text-muted" id="memberSumActivePct"></div></div>
+              <div class="col-6 col-md-4 col-xl"><div class="small text-muted">พ้นสภาพ/ลาออก</div><div class="sys-stat" id="memberSumResigned">-</div></div>
+              <div class="col-6 col-md-4 col-xl"><div class="small text-muted">บัญชีถูกล็อก</div><div class="sys-stat" style="color:var(--lx-bad)" id="memberSumLocked">-</div></div>
+              <div class="col-6 col-md-4 col-xl"><div class="small text-muted">เข้าใหม่เดือนนี้</div><div class="sys-stat" id="memberSumNew">-</div></div>
+            </div>
+            <div class="member-breakdown small border-top mt-3 pt-3">
+              <div class="text-muted">ทำงานอยู่ แยกตามตำแหน่ง</div><ul id="memberSumRoles"></ul>
+              <div class="text-muted">ทำงานอยู่ แยกตามทีม</div><ul id="memberSumTeamList"></ul>
+            </div>
+          </div>
+
           <div class="row g-2 align-items-end mb-3 p-3 bg-light rounded border">
             <div class="col-12 col-md-3">
               <label class="form-label fw-bold small mb-1"><i class="fa-solid fa-magnifying-glass text-primary me-1"></i> ค้นหาพนักงาน</label>
@@ -2414,6 +2435,13 @@
               <button type="button" class="btn btn-outline-primary btn-sm fw-bold" id="btnPrintMemberReport"><i class="fa-solid fa-print me-1"></i> พิมพ์ / บันทึก PDF</button>
               <button type="button" class="btn btn-success btn-sm fw-bold" id="btnExportMemberReport"><i class="fa-solid fa-file-excel me-1"></i> ดาวน์โหลด Excel</button>
             </div>
+          </div>
+
+          <div class="nav nav-tabs member-status-tabs mb-3" id="memberStatusTabs" role="group" aria-label="แยกรายชื่อตามสถานะ">
+            <button type="button" class="nav-link active" data-member-tab="all" aria-pressed="true">ทั้งหมด<span class="member-tab-count">0</span></button>
+            <button type="button" class="nav-link" data-member-tab="active" aria-pressed="false">ทำงานอยู่<span class="member-tab-count">0</span></button>
+            <button type="button" class="nav-link" data-member-tab="resigned" aria-pressed="false">พ้นสภาพ/ลาออก<span class="member-tab-count">0</span></button>
+            <button type="button" class="nav-link" data-member-tab="locked" aria-pressed="false">บัญชีถูกล็อก<span class="member-tab-count">0</span></button>
           </div>
 
           <div class="bulk-action-bar mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -4452,6 +4480,12 @@
 
       $('#filterMemberTeam, #filterMemberRole, #filterMemberEmpStatus, #filterMemberAccStatus').on('change', renderMembersListTable);
       $('#filterMemberSearch').on('input keyup', scheduleMemberListRender_).on('change', renderMembersListTable);
+      $('#memberStatusTabs').on('click', '[data-member-tab]', function() {
+        const filters = MEMBER_STATUS_TABS[$(this).data('member-tab')];
+        $('#filterMemberEmpStatus').val(filters.employment);
+        $('#filterMemberAccStatus').val(filters.account);
+        renderMembersListTable();
+      });
       $('#btnPrintMemberReport').on('click', printEmployeeRosterReport);
       $('#btnExportMemberReport').on('click', downloadEmployeeRosterCsv);
 
@@ -6059,12 +6093,58 @@ function exportReportsToExcel() {
         .getAllMembersWithTeams(currentUser, !shouldSyncSource);
     }
 
-function getFilteredEmployeeRoster_() {
+// The status tabs set the two status filters, so the table, print and Excel all follow the same selection.
+const MEMBER_STATUS_TABS = {
+  all: { employment: 'ALL', account: 'ALL' },
+  active: { employment: 'Active', account: 'ALL' },
+  resigned: { employment: 'Resigned', account: 'ALL' },
+  locked: { employment: 'ALL', account: 'Locked' }
+};
+
+// Same rule as the badges in the table: anyone who has not resigned is working.
+function memberEmploymentStatus_(m) { return m.employmentStatus === 'Resigned' ? 'Resigned' : 'Active'; }
+
+function renderMemberStatusTabs_() {
+  const employment = $('#filterMemberEmpStatus').val() || 'ALL';
+  const account = $('#filterMemberAccStatus').val() || 'ALL';
+  $('#memberStatusTabs [data-member-tab]').each(function() {
+    const filters = MEMBER_STATUS_TABS[$(this).data('member-tab')];
+    const selected = filters.employment === employment && filters.account === account;
+    $(this).toggleClass('active', selected).attr('aria-pressed', String(selected));
+    $(this).find('.member-tab-count').text(getFilteredEmployeeRoster_(filters).length.toLocaleString('th-TH'));
+  });
+}
+
+// Whole roster, not affected by the filters.
+function renderMemberSummary_() {
+  $('#memberSummary').toggleClass('d-none', !allMembersCache.length);
+  const working = allMembersCache.filter(m => memberEmploymentStatus_(m) === 'Active');
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' }).slice(0, 7);
+  const countBy = function(keyOf) {
+    const counts = new Map();
+    working.forEach(m => counts.set(keyOf(m), (counts.get(keyOf(m)) || 0) + 1));
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  };
+  const listHtml = rows => rows.map(r => '\x3Cli>' + escapeHtml(r[0]) + ' \x3Cstrong>' + r[1].toLocaleString('th-TH') + '\x3C/strong>\x3C/li>').join('') || '\x3Cli>-\x3C/li>';
+  const teams = countBy(m => String(m.team || 'ไม่ระบุทีม'));
+  const setNumber = (id, n) => $(id).text(n.toLocaleString('th-TH'));
+  setNumber('#memberSumTotal', allMembersCache.length);
+  setNumber('#memberSumActive', working.length);
+  setNumber('#memberSumResigned', allMembersCache.length - working.length);
+  setNumber('#memberSumLocked', allMembersCache.filter(m => m.status === 'Locked').length);
+  setNumber('#memberSumNew', working.filter(m => String(m.workStart || '').slice(0, 7) === month).length);
+  $('#memberSumTeams').text(teams.length.toLocaleString('th-TH') + ' ทีม');
+  $('#memberSumActivePct').text(allMembersCache.length ? Math.round(working.length * 100 / allMembersCache.length) + '% ของทั้งหมด' : '');
+  $('#memberSumRoles').html(listHtml(countBy(m => String(m.role || m.position || 'ไม่ระบุตำแหน่ง'))));
+  $('#memberSumTeamList').html(listHtml(teams));
+}
+
+function getFilteredEmployeeRoster_(statusFilters) {
   const searchVal = String($('#filterMemberSearch').val() || '').toLowerCase().trim();
   const teamVal = $('#filterMemberTeam').val() || 'ALL';
   const roleVal = $('#filterMemberRole').val() || 'ALL';
-  const empStatusVal = $('#filterMemberEmpStatus').val() || 'ALL';
-  const accStatusVal = $('#filterMemberAccStatus').val() || 'ALL';
+  const empStatusVal = statusFilters ? statusFilters.employment : $('#filterMemberEmpStatus').val() || 'ALL';
+  const accStatusVal = statusFilters ? statusFilters.account : $('#filterMemberAccStatus').val() || 'ALL';
 
   return allMembersCache.filter(m => {
     // ป้องกัน Error โดยการแปลงค่าเป็น String() เสมอก่อนเรียก .toLowerCase()
@@ -6076,7 +6156,7 @@ function getFilteredEmployeeRoster_() {
     const matchTeam = (teamVal === 'ALL') || (m.team === teamVal);
     const mRole = m.role || m.position || '';
     const matchRole = (roleVal === 'ALL') || (mRole === roleVal);
-    const matchEmpStatus = (empStatusVal === 'ALL') || (m.employmentStatus === empStatusVal);
+    const matchEmpStatus = (empStatusVal === 'ALL') || (memberEmploymentStatus_(m) === empStatusVal);
     
     let mAcc = m.status || 'Normal';
     if (mAcc === 'Active') mAcc = 'Normal';
@@ -6095,6 +6175,8 @@ function renderMembersListTable() {
   tbody.closest('.table-responsive').removeAttr('aria-busy');
   $('#chkSelectAllMembers').prop('checked', false);
   updateSelectedCount();
+  renderMemberSummary_();
+  renderMemberStatusTabs_();
   const filteredMembers = getFilteredEmployeeRoster_();
   $('#memberReportCount').text(filteredMembers.length.toLocaleString('th-TH') + ' คน');
 
@@ -6289,7 +6371,15 @@ function downloadEmployeeRosterCsv() {
       google.script.run
         .withSuccessHandler(function(res) {
           hideModalLoading();
-          if (res.success) { showModalAlert('สำเร็จ', res.message, 'success'); }
+          if (res.success) {
+            // Keep the loaded list in step, or switching tabs would show the old team again.
+            allMembersCache.forEach(function(m) {
+              const same = member.employeeId ? String(m.employeeId || '') === member.employeeId : String(m.stgeName) === member.stgeName && String(m.team || '') === member.team;
+              if (same) m.team = newTeam;
+            });
+            renderMembersListTable();
+            showModalAlert('สำเร็จ', res.message, 'success');
+          }
           else { showModalAlert('ข้อผิดพลาด', res.message, 'error'); loadMembersList(); }
         })
         .updateMembersTeamBulk([member], newTeam, currentUser, clientIp);
@@ -9554,7 +9644,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.20.0';
+    const CLIENT_APP_VERSION = '1.21.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
