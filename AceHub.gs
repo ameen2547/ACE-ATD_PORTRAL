@@ -755,7 +755,58 @@ function aceHubCutoff_(period, asOf) {
   return cut;
 }
 
-function aceHubActiveFacts_() {
+// Facts of the KPI pages: the monthly tabs of the ACE Content sheet, read live, plus imported facts.
+// A month that has a tab in the sheet takes its Diamonds only from the sheet, so an earlier import of
+// the same month is never counted twice. Imported rows stay stored and are used again when the sheet
+// cannot be read. periods: list of 'yyyy-MM', or nothing for every month.
+var ACE_HUB_SHEET_LINK = { ok: false, readAt: '', error: '' };
+function aceHubActiveFacts_(periods) {
+  var stored = aceHubStoredFacts_();
+  var read;
+  try {
+    read = readRevenueMonths_(periods || 'ALL', false);
+  } catch (e) {
+    ACE_HUB_SHEET_LINK = { ok: false, readAt: '', error: String(e && e.message || e).slice(0, 200) };
+    return stored;
+  }
+  var months = Object.keys(read.byMonth).filter(function(m) { return read.byMonth[m].ok; });
+  ACE_HUB_SHEET_LINK = { ok: months.length > 0, readAt: months.map(function(m) { return read.byMonth[m].readAt; }).sort().pop() || '', error: '' };
+  if (!months.length) return stored;
+  var people = aceHubPeople_(getDatabase());
+  var linked = [];
+  months.forEach(function(m) { linked = linked.concat(aceHubSheetFacts_(read.byMonth[m], people)); });
+  return stored.filter(function(f) { return f.unit !== 'DIAMONDS' || months.indexOf(f.date.slice(0, 7)) < 0; }).concat(linked);
+}
+
+// One month tab → facts. People are matched to the roster by stage name + team, then by a stage name
+// that only one person has; anyone else still counts for the team and the company.
+function aceHubSheetFacts_(data, people) {
+  var byNameTeam = {}, byName = {}, teamNames = {};
+  people.forEach(function(p) {
+    var key = workGridNameKey_(p.stgeName);
+    if (p.team) teamNames[revenueTeamKey_(p.team)] = p.team;
+    if (!key) return;
+    byNameTeam[key + '|' + revenueTeamKey_(p.team)] = p;
+    (byName[key] = byName[key] || []).push(p);
+  });
+  var facts = [];
+  data.rows.forEach(function(r) {
+    var key = workGridNameKey_(r.name);
+    var person = byNameTeam[key + '|' + revenueTeamKey_(r.team)] || (byName[key] && byName[key].length === 1 ? byName[key][0] : null);
+    var personId = person ? person.personId : 'S:' + r.name + '|' + r.team;
+    var team = teamNames[revenueTeamKey_(r.team)] || r.team;
+    r.days.forEach(function(v, i) {
+      if (v === null) return;
+      var date = data.month + '-' + String(i + 1).padStart(2, '0');
+      facts.push({ factId: '', importKey: '', date: date, personId: personId, stgeName: person ? person.stgeName : r.name, team: team, channel: '', unit: 'DIAMONDS',
+        value: v, dataStatus: v === 0 ? 'TRUE_ZERO' : 'RECORDED', sessions: 0, liveMinutes: 0, source: 'SHEET:' + data.sheetName, jobId: '' });
+    });
+  });
+  return facts;
+}
+
+// Facts imported by hand (ACE_KPI_DAILY).
+function aceHubStoredFacts_() {
   return aceHubReadObjects_(ACE_HUB_SHEETS.KPI_DAILY).filter(function(f) { return String(f.RowStatus || 'ACTIVE') === 'ACTIVE'; }).map(function(f) {
     return {
       factId: String(f.FactID), importKey: String(f.ImportKey), date: aceHubDateKey_(f.BusinessDate), personId: String(f.PersonID || '').trim(),
@@ -855,12 +906,13 @@ function aceHubScopeKpi_(ss, scopeType, scopeId, period, unit, asOf, shared) {
   return kpi;
 }
 
-function aceHubShared_(ss) {
+// period: only this month and the one before are read; storedOnly: leave the live sheet out.
+function aceHubShared_(ss, period, storedOnly) {
   var people = aceHubPeople_(ss);
   var context = leaveContext_(ss);
   context.people = people;
   context.approvedLeaves = readLeaves_(ss).filter(function(l) { return l.status === 'Approved'; });
-  return { settings: aceHubSettings_(), people: people, facts: aceHubActiveFacts_(), targets: aceHubActiveTargets_(), context: context };
+  return { settings: aceHubSettings_(), people: people, facts: storedOnly ? aceHubStoredFacts_() : aceHubActiveFacts_(period ? [period, aceHubPrevPeriod_(period)] : null), targets: aceHubActiveTargets_(), context: context };
 }
 
 function aceHubNormalizeScope_(scope) {
@@ -903,7 +955,7 @@ function aceGetDashboard(clientUser, scope, period, unit, asOf) {
     var u = String(unit).toUpperCase();
     return cachedResult_('aceDashboard', [sc, period, u, String(asOf || ''), todayKey_()], function() {
       var ss = getDatabase();
-      var shared = aceHubShared_(ss);
+      var shared = aceHubShared_(ss, period);
       var kpi = aceHubScopeKpi_(ss, sc.type, sc.id, period, u, asOf, shared);
       if (kpi && kpi.__aceError) throw new Error(kpi.message);
       var teams = {};
@@ -916,8 +968,8 @@ function aceGetDashboard(clientUser, scope, period, unit, asOf) {
       });
       var lastImport = aceHubReadObjects_(ACE_HUB_SHEETS.IMPORT_JOBS).filter(function(j) { return String(j.Status) === 'COMMITTED'; })
         .map(function(j) { return String(j.CreatedAt || ''); }).sort().pop() || '';
-      return { kpi: kpi, teamMatrix: matrix, freshness: { lastImportAt: lastImport, lastFactDate: kpi.lastFactDate, cutoff: kpi.cutoff },
-        source: 'ACE_KPI_DAILY (นำเข้าแล้ว) + วันทำงาน/วันลา/วันหยุดจากระบบเดิม' };
+      return { kpi: kpi, teamMatrix: matrix, freshness: { lastImportAt: lastImport, lastFactDate: kpi.lastFactDate, cutoff: kpi.cutoff, sheetReadAt: ACE_HUB_SHEET_LINK.readAt, sheetError: ACE_HUB_SHEET_LINK.error },
+        source: (ACE_HUB_SHEET_LINK.ok && u === 'DIAMONDS' ? 'ชีตรายเดือน ACE Content (อ่านอัตโนมัติ)' : 'ACE_KPI_DAILY (นำเข้าแล้ว)') + ' + วันทำงาน/วันลา/วันหยุดจากระบบเดิม' };
     });
   });
 }
@@ -927,7 +979,7 @@ function aceGetSmartKpi(clientUser, scope, period, unit, asOf) {
     if (!aceHubValidPeriod_(period) || !aceHubValidUnit_(unit)) return aceHubFail_('BAD_INPUT', 'ข้อมูลเดือนหรือหน่วยไม่ถูกต้อง');
     var sc = aceHubNormalizeScope_(scope);
     var ss = getDatabase();
-    var k = aceHubScopeKpi_(ss, sc.type, sc.id, period, String(unit).toUpperCase(), asOf, aceHubShared_(ss));
+    var k = aceHubScopeKpi_(ss, sc.type, sc.id, period, String(unit).toUpperCase(), asOf, aceHubShared_(ss, period));
     return k;
   });
 }
@@ -937,7 +989,7 @@ function aceGetForecast(clientUser, scope, period, unit, asOf) {
     if (!aceHubValidPeriod_(period) || !aceHubValidUnit_(unit)) return aceHubFail_('BAD_INPUT', 'ข้อมูลเดือนหรือหน่วยไม่ถูกต้อง');
     var sc = aceHubNormalizeScope_(scope);
     var ss = getDatabase();
-    var k = aceHubScopeKpi_(ss, sc.type, sc.id, period, String(unit).toUpperCase(), asOf, aceHubShared_(ss));
+    var k = aceHubScopeKpi_(ss, sc.type, sc.id, period, String(unit).toUpperCase(), asOf, aceHubShared_(ss, period));
     if (k.__aceError) return k;
     return { forecasts: k.forecasts, method: k.forecastMethod, forecast: k.forecast, scenarios: k.scenarios, dataState: k.dataState,
       assumptions: { cutoff: k.cutoff, remainingWorkingDays: k.remainingDays, remainingWeight: k.remainingWeight, observedDays: k.observedDays,
@@ -950,7 +1002,7 @@ function aceGetRiskAlerts(clientUser, period, unit, asOf) {
     if (!aceHubValidPeriod_(period) || !aceHubValidUnit_(unit)) return aceHubFail_('BAD_INPUT', 'ข้อมูลเดือนหรือหน่วยไม่ถูกต้อง');
     var u = String(unit).toUpperCase();
     var ss = getDatabase();
-    var shared = aceHubShared_(ss);
+    var shared = aceHubShared_(ss, period);
     var teams = {};
     shared.people.forEach(function(p) { if (!p.resigned && p.team) teams[p.team] = true; });
     var performance = [], dataQuality = [];
@@ -982,7 +1034,7 @@ function aceGetProductivity(clientUser, period, unit, team, asOf) {
     var teamFilter = String(team || 'ALL');
     return cachedResult_('aceProductivity', [period, u, teamFilter, String(asOf || ''), todayKey_()], function() {
       var ss = getDatabase();
-      var shared = aceHubShared_(ss);
+      var shared = aceHubShared_(ss, period);
       var cutoff = aceHubCutoff_(period, asOf);
       var people = shared.people.filter(function(p) { return teamFilter === 'ALL' || p.team.toLowerCase() === teamFilter.toLowerCase(); });
       var worked = aceHubWorkedDates_(ss, period, shared.people);
@@ -1021,10 +1073,10 @@ function aceGetContribution(clientUser, period, unit, asOf) {
     if (!aceHubValidPeriod_(period) || !aceHubValidUnit_(unit)) return aceHubFail_('BAD_INPUT', 'ข้อมูลเดือนหรือหน่วยไม่ถูกต้อง');
     var u = String(unit).toUpperCase();
     var cutoff = aceHubCutoff_(period, asOf);
-    var facts = aceHubActiveFacts_().filter(function(f) { return f.unit === u && f.date.slice(0, 7) === period && f.date <= cutoff; });
+    var facts = aceHubActiveFacts_([period]).filter(function(f) { return f.unit === u && f.date.slice(0, 7) === period && f.date <= cutoff; });
     var prevPeriod = aceHubPrevPeriod_(period);
     var prevCut = prevPeriod + '-' + String(Math.min(Number(cutoff.slice(8, 10)) || 1, Number(monthLastDay_(prevPeriod).slice(8, 10)))).padStart(2, '0');
-    var prev = aceHubActiveFacts_().filter(function(f) { return f.unit === u && f.date.slice(0, 7) === prevPeriod && f.date <= prevCut; });
+    var prev = aceHubActiveFacts_([prevPeriod]).filter(function(f) { return f.unit === u && f.date.slice(0, 7) === prevPeriod && f.date <= prevCut; });
     var c = aceHubContribution_(facts);
     var pc = aceHubContribution_(prev);
     var prevTeams = {};
@@ -1090,7 +1142,7 @@ function aceGetDataQuality(clientUser, period, unit, team, asOf) {
     var u = String(unit).toUpperCase();
     var teamFilter = String(team || 'ALL');
     var ss = getDatabase();
-    var shared = aceHubShared_(ss);
+    var shared = aceHubShared_(ss, period);
     var cutoff = aceHubCutoff_(period, asOf);
     var worked = aceHubWorkedDates_(ss, period, shared.people);
     var byKey = {};
@@ -1249,7 +1301,7 @@ function aceHubHash_(text) {
 
 function aceHubExistingKeyMap_() {
   var map = {};
-  aceHubActiveFacts_().forEach(function(f) { map[f.importKey] = { factId: f.factId, value: f.value }; });
+  aceHubStoredFacts_().forEach(function(f) { map[f.importKey] = { factId: f.factId, value: f.value }; });
   return map;
 }
 

@@ -318,7 +318,7 @@
     if (!el('aceMonth').value) el('aceMonth').value = (b.today || '').slice(0, 7);
     el('aceWidePeriod').value = el('aceWidePeriod').value || (b.today || '').slice(0, 7);
     var unitOpts = b.units.map(function(u) { return T('option', 'value="' + u.code + '"', esc(u.label)); }).join('');
-    ['aceUnit', 'aceTgUnit'].forEach(function(id) { el(id).innerHTML = unitOpts; });
+    ['aceUnit', 'aceTgUnit'].forEach(function(id) { el(id).innerHTML = unitOpts; el(id).value = 'DIAMONDS'; });
     el('aceFixedUnit').innerHTML = T('option', 'value=""', '— ใช้คอลัมน์หน่วย —') + unitOpts;
     document.querySelectorAll('#view-ace-kpi [data-perm]').forEach(function(n) { n.classList.toggle('d-none', !can(n.getAttribute('data-perm'))); });
     fillScope(el('aceScopeType'), el('aceScopeId'));
@@ -390,7 +390,7 @@
     el('aceDashMatrix').innerHTML = table(['ทีม', 'ยอดจริง', 'เป้า', 'ทำได้', 'ส่วนต่างจากที่ควรได้', 'คาดการณ์', 'ต่อวันที่ต้องทำ', 'ข้อมูลครบ', 'ความเสี่ยง'],
       data.teamMatrix.map(function(t) { return [esc(t.team), num(t.actual), num(t.target), pct(t.achievementPct), t.gap === null ? 'N/A' : num(t.gap), pct(t.forecastAchievementPct),
         t.requiredState === 'ACHIEVED' ? 'ถึงเป้า' : num(t.dailyRequired), pct(t.coverage === null ? null : t.coverage * 100), badge(t.risk)]; }), [1, 2, 3, 4, 5, 6, 7]);
-    el('aceDashFresh').textContent = 'แหล่งข้อมูล: ' + data.source + ' · นำเข้าล่าสุด ' + (data.freshness.lastImportAt || '—') + ' · ยอดล่าสุดวันที่ ' + (data.freshness.lastFactDate || '—') +
+    el('aceDashFresh').textContent = 'แหล่งข้อมูล: ' + data.source + (data.freshness.sheetReadAt ? ' · อ่านชีตเมื่อ ' + data.freshness.sheetReadAt : data.freshness.sheetError ? ' · ' + data.freshness.sheetError : '') + ' · นำเข้าล่าสุด ' + (data.freshness.lastImportAt || '—') + ' · ยอดล่าสุดวันที่ ' + (data.freshness.lastFactDate || '—') +
       ' · สูตร ' + meta.calcVersion + ' · รหัสอ้างอิง ' + meta.correlationId;
   }
 
