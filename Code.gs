@@ -22,9 +22,16 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.16.0';
-const APP_RELEASE_DATE = '2026-12-24';
+const APP_VERSION = '1.17.0';
+const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.17.0', date: '2026-12-25', title: 'ดีไซน์ใหม่ทั้งบนคอมและมือถือ',
+    notes: ['หน้าตาใหม่ทั้งบนคอมและมือถือ อ่านง่ายขึ้น ฟีเจอร์และข้อมูลเดิมอยู่ครบ',
+      'คอม: แถบเมนูสีดำตามโลโก้ แถบบนบอกชื่อหน้าที่เปิดอยู่ ตัวเลขสรุปใหญ่ขึ้น',
+      'มือถือ: แถบเมนูลอยด้านล่าง เมนูทั้งหมดเปิดเป็นแผ่นปุ่มใหญ่ กดง่ายด้วยมือเดียว',
+      'หน้าหลักพนักงาน: เห็นเวลาเข้างานทันที พร้อมปุ่มลัด ขอลา ส่ง OT แก้เวลา และ QR',
+      'หน้าเข้าสู่ระบบใหม่ มีนาฬิกาเวลาไทย',
+      'กราฟใช้สีเดียวกันทุกหน้า: ปกติสีม่วง สายสีเหลืองอำพัน'] },
   { version: '1.16.0', date: '2026-12-24', title: 'เข้าสู่ระบบด้วย QR และลิงก์ไป ACE Portal / ACE Live Tracking',
     notes: ['เมนูใหม่ "QR & ระบบ ACE": สร้าง QR ส่วนตัว สแกนด้วยกล้องมือถือแล้วเข้าสู่ระบบได้ทันที ไม่ต้องพิมพ์รหัส',
       'สแกนแล้วเลือกได้ว่าจะไประบบไหน: ACE WORK ATTENDANCE, ACE Portal หรือ ACE Live Tracking',
