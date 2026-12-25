@@ -22,9 +22,12 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.23.0';
+const APP_VERSION = '1.24.0';
 const APP_RELEASE_DATE = '2026-12-25';
 const APP_CHANGELOG_ = [
+  { version: '1.24.0', date: '2026-12-25', title: 'บัตรพร้อมข้อมูล TikTok ในหน้าแอดมิน',
+    notes: ['แอดมินมีบัตรของตัวเองพร้อมข้อมูล TikTok เปิดได้จากรูปหรือปุ่มบัตรที่มุมล่างของเมนู และแก้ TikTok ID ได้ในหน้าต่างเดียวกัน',
+      'หน้าโปรไฟล์และแฟ้มพนักงานแสดงเป็นบัตรพนักงานแบบเดียวกับที่พนักงานเห็น'] },
   { version: '1.23.0', date: '2026-12-25', title: 'ข้อมูลโปรไฟล์ TikTok บนบัตรและหน้าโปรไฟล์',
     notes: ['บัตรพนักงานแสดงชื่อ คำอธิบาย ผู้ติดตาม ถูกใจ และจำนวนวิดีโอจาก TikTok',
       'แอดมินเห็นข้อมูลเดียวกันในหน้าโปรไฟล์และแฟ้มพนักงาน และกดดึงข้อมูลใหม่ได้',
@@ -2318,7 +2321,8 @@ function getMemberProfileDetails(stgeName, currentUser, team, employeeId) {
       password: headers.indexOf('PASSWORD'),
       tiktok: headers.indexOf('IDTIKTOK'),
       status: headers.indexOf('STATUS'),
-      empStatus: headers.indexOf('EMPLOYMENT_STATUS')
+      empStatus: headers.indexOf('EMPLOYMENT_STATUS'),
+      employeeId: headers.indexOf('EMPLOYEE ID')
     };
 
     let member = null;
@@ -2331,6 +2335,8 @@ function getMemberProfileDetails(stgeName, currentUser, team, employeeId) {
         const shiftConfig = getTeamShiftConfig_(ss, teamName);
 
         member = {
+          employeeId: idx.employeeId !== -1 ? String(empData[i][idx.employeeId] || '').trim() : '',
+          startDate: employeeStartDate_(empData[i], idx),
           fullName: empData[i][idx.name] || curStge,
           stgeName: curStge,
           team: teamName,

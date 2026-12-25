@@ -1057,7 +1057,7 @@
     body #view-login .select2-selection { display: flex; align-items: center; }
 
     /* Employee home */
-    body .emp-side .emp-badge { container-type: inline-size; padding: 0 !important; overflow: hidden; border: 0 !important; border-radius: 18px !important; background: var(--lx-surface); box-shadow: 0 1px 2px rgba(18, 17, 23, .1), 0 12px 28px rgba(18, 17, 23, .12) !important; }
+    body .card.emp-badge.emp-badge { container-type: inline-size; padding: 0 !important; overflow: hidden; border: 0 !important; border-radius: 18px !important; background: var(--lx-surface); box-shadow: 0 1px 2px rgba(18, 17, 23, .1), 0 12px 28px rgba(18, 17, 23, .12) !important; }
     .emp-badge-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 1.75rem 1.15rem .8rem; background: var(--ace-shell); color: #fff; }
     .emp-badge-top::before { content: ''; position: absolute; top: .65rem; left: 50%; width: 54px; height: 9px; border-radius: 99px; transform: translateX(-50%); background: var(--lx-bg); }
     .emp-badge-brand { display: flex; align-items: center; gap: .55rem; font-weight: 600; font-size: .95rem; line-height: 1.15; white-space: nowrap; }
@@ -1074,13 +1074,15 @@
     .emp-badge-info dt { color: var(--lx-muted); font-size: .84rem; font-weight: 400; }
     .emp-badge-info dd { margin: 0; color: var(--lx-ink); font-size: 1rem; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
     .tt-box { font-size: .92rem; }
+    body.is-admin #userAvatar, body.is-admin #sidebarUserName { cursor: pointer; }
+    .id-card-max { width: 100%; max-width: 400px; margin-inline: auto; }
     .emp-badge .tt-box { margin: 0 1.15rem; padding: .95rem 0 1.15rem; border-top: 1px solid var(--lx-line); }
     .tt-head { display: flex; align-items: center; gap: .5rem; min-width: 0; color: var(--lx-ink); }
     .tt-name { min-width: 0; font-weight: 600; font-size: 1rem; overflow-wrap: anywhere; }
     .tt-head .tt-ok { color: #20a7e0; font-size: .85rem; }
     .tt-head a { margin-left: auto; padding: .35rem 0; color: var(--lx-accent); font-size: .86rem; white-space: nowrap; }
     .tt-bio { display: -webkit-box; margin: .3rem 0 0; overflow: hidden; color: var(--lx-muted); white-space: pre-line; overflow-wrap: anywhere; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-    .tt-stats { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: .7rem 0 0; }
+    .tt-stats { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: .7rem 0 0; }
     .tt-stats div { display: flex; flex-direction: column-reverse; }
     .tt-stats dt { color: var(--lx-muted); font-size: .84rem; font-weight: 400; }
     .tt-stats dd { margin: 0; color: var(--lx-ink); font-size: 1.15rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
@@ -1234,8 +1236,8 @@
       <h6 id="sidebarUserName" class="mb-0 fw-bold text-white">Guest User</h6>
       <small id="sidebarUserRole" class="text-info">Role</small>
       
-      <button id="btnEditAdminTiktok" class="btn btn-xs btn-outline-light rounded-circle position-absolute top-0 end-0 m-2 d-none" title="TikTok ID">
-        <i class="fa-solid fa-camera fa-xs"></i>
+      <button id="btnEditAdminTiktok" class="btn btn-xs btn-outline-light rounded-circle position-absolute top-0 end-0 m-2 d-none" title="บัตรของฉัน" aria-label="บัตรของฉัน">
+        <i class="fa-solid fa-id-badge"></i>
       </button>
     </div>
 
@@ -2934,11 +2936,13 @@
           </ul>
           <div class="tab-content">
             <div class="tab-pane fade show active" id="hrTabOverview">
-              <div class="row g-3 mb-3" id="hrRecordStats"></div>
-              <div class="tt-box border rounded-3 p-3 mb-3 d-none" id="hrRecordTikTok"></div>
               <div class="row g-3">
-                <div class="col-12 col-lg-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">ข้อมูลการทำงาน</div><dl class="row small mb-0" id="hrRecordWork"></dl></div></div>
-                <div class="col-12 col-lg-6"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">ติดต่อ</div><dl class="row small mb-0" id="hrRecordContact"></dl></div></div>
+                <div class="col-12 col-lg-5" id="hrRecordCard"></div>
+                <div class="col-12 col-lg-7"><div class="row g-3">
+                <div class="col-12"><div class="row g-3" id="hrRecordStats"></div></div>
+                <div class="col-12"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">ข้อมูลการทำงาน</div><dl class="row small mb-0" id="hrRecordWork"></dl></div></div>
+                <div class="col-12"><div class="border rounded-3 p-3 h-100"><div class="fw-bold mb-2">ติดต่อ</div><dl class="row small mb-0" id="hrRecordContact"></dl></div></div>
+                </div></div>
               </div>
               <div class="border rounded-3 p-3 mt-3 d-none" id="hrRecordExtraBox"><div class="fw-bold mb-1">ข้อมูลอื่นจากฐานข้อมูลเดิม</div><div class="small text-muted mb-2">คอลัมน์อื่นในชีต vj mc all ของพนักงานคนนี้</div><dl class="row small mb-0" id="hrRecordExtra"></dl></div>
               <div class="fw-bold mt-3 mb-2">บันทึกเวลาล่าสุด</div>
@@ -3001,7 +3005,7 @@
   </div>
 
   <div class="modal fade" id="modalEmployeeProfile" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header bg-dark text-white">
           <div class="d-flex align-items-center gap-2">
@@ -3011,20 +3015,13 @@
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body p-4">
-          <div class="row g-4 align-items-center">
-            <div class="col-md-4 text-center border-end">
-              <img id="viewEmpAvatar" src="" class="avatar-img mb-3" style="width: 120px; height: 120px;" alt="Avatar">
-              <h5 id="viewEmpStgeName" class="fw-bold text-primary mb-1">-</h5>
-              <p id="viewEmpFullName" class="text-muted small mb-2">-</p>
-              <div class="d-flex justify-content-center gap-1 mb-2">
-                <span id="viewEmpTeamBadge" class="badge bg-primary px-3 py-2">-</span>
-                <span id="viewEmpStatusBadge" class="badge bg-success px-2 py-2">-</span>
-              </div>
-              <small class="text-muted d-block"><i class="fa-brands fa-tiktok me-1"></i> TikTok: <span id="viewEmpTikTokId">-</span></small>
+          <div class="row g-4">
+            <div class="col-md-5">
+              <div id="viewEmpCard"></div>
+              <div class="text-center mt-3"><span id="viewEmpStatusBadge" class="badge bg-success px-2 py-2">-</span></div>
             </div>
 
-            <div class="col-md-8">
-              <div class="tt-box border rounded-3 p-3 mb-4 d-none" id="viewEmpTikTok"></div>
+            <div class="col-md-7">
               <h6 class="fw-bold mb-3 text-secondary"><i class="fa-solid fa-chart-line me-1"></i> <span data-i18n="statsTitle">สรุปสถิติการมาทำงาน (รวมทั้งหมด)</span></h6>
               <div class="row g-2 text-center mb-4">
                 <div class="col-3">
@@ -3201,20 +3198,22 @@
 
   <!-- Modal: Edit Admin TikTok ID -->
   <div class="modal fade" id="adminTiktokModal" tabindex="-1">
-    <div class="modal-dialog modal-sm">
+    <div class="modal-dialog modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
-          <h6 class="modal-title fw-bold">ตั้งค่ารูปโปรไฟล์แอดมิน</h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          <h6 class="modal-title fw-bold">บัตรของฉัน</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
         </div>
         <div class="modal-body">
-          <div class="mb-3">
-            <label class="form-label fw-bold small">TikTok ID ของแอดมิน</label>
-            <input type="text" id="inputAdminTikTokId" class="form-control form-control-sm" placeholder="เช่น acework">
+          <div id="adminCard"></div>
+          <div class="id-card-max mt-4">
+            <label class="form-label fw-bold small" for="inputAdminTikTokId">TikTok ID ของฉัน</label>
+            <div class="d-flex gap-2">
+              <input type="text" id="inputAdminTikTokId" class="form-control" placeholder="เช่น acework" maxlength="100" autocapitalize="none" autocomplete="off">
+              <button type="button" class="btn btn-primary fw-bold" id="btnSaveAdminTikTokId">บันทึก</button>
+            </div>
+            <div class="small text-muted mt-2" id="adminTikTokSaved" aria-live="polite"></div>
           </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-sm btn-primary fw-bold" id="btnSaveAdminTikTokId">บันทึกรูปภาพ</button>
         </div>
       </div>
     </div>
@@ -3836,6 +3835,31 @@
       };
       google.script.run.withSuccessHandler(done).withFailureHandler(function() { done(null); }).getTikTokProfile(currentUser, String(tiktokId || ''), refresh === true);
     }
+    /* The employee-card look for the admin pages. card: { kind, name, full, job, info: [[label, value]], tiktokId } */
+    function renderIdCard_(id, card, otherPictures) {
+      const photo = id + 'Photo', tiktok = id + 'TikTok';
+      $('#' + id).html('\x3Cdiv class="card card-custom emp-badge id-card-max">' +
+        '\x3Cdiv class="emp-badge-top">\x3Cdiv class="emp-badge-brand">\x3Cimg src="' + companyLogoUrl + '" alt="">\x3Cspan>ACE WORK\x3Cbr>ATTENDANCE\x3C/span>\x3C/div>\x3Cspan class="emp-badge-kind">' + escapeHtml(card.kind) + '\x3C/span>\x3C/div>' +
+        '\x3Cdiv class="emp-badge-line">\x3C/div>' +
+        '\x3Cdiv class="emp-badge-who">\x3Cimg id="' + photo + '" class="avatar-img" alt="">\x3Cdiv class="min-w-0">\x3Ch5>' + escapeHtml(card.name) + '\x3C/h5>\x3Cp class="emp-badge-full">' + escapeHtml(card.full) + '\x3C/p>\x3Cp class="emp-badge-job">' + escapeHtml(card.job) + '\x3C/p>\x3C/div>\x3C/div>' +
+        '\x3Cdl class="emp-badge-info">' + card.info.map(function(x) { return '\x3Cdiv>\x3Cdt>' + escapeHtml(x[0]) + '\x3C/dt>\x3Cdd>' + escapeHtml(x[1] || '-') + '\x3C/dd>\x3C/div>'; }).join('') + '\x3C/dl>' +
+        '\x3Cdiv class="tt-box d-none" id="' + tiktok + '">\x3C/div>\x3C/div>');
+      $('#' + photo).on('load', function() { $(this).toggleClass('is-logo', this.src === companyLogoUrl); }).attr('src', getTikTokAvatarUrl(card.tiktokId, card.name));
+      loadTikTok_('#' + tiktok, '#' + photo + (otherPictures ? ', ' + otherPictures : ''), card.tiktokId, true);
+    }
+
+    function renderEmployeeCard_(id, m, otherPictures) {
+      const t = translations[currentLang] || translations.th, start = startDateTexts_(m.startDate);
+      renderIdCard_(id, { kind: t.lblIdCard, name: m.stgeName, full: m.fullName && m.fullName !== m.stgeName ? m.fullName : '', job: (m.role || '-') + ' · ' + m.team, tiktokId: m.idTikTok,
+        info: [[t.lblEmployeeId, m.employeeId], ['TikTok ID', m.idTikTok], [t.lblStartDate, start.date], [t.lblTenure, start.tenure]] }, otherPictures);
+    }
+
+    function renderAdminCard_() {
+      const name = currentUser.name || currentUser.username;
+      renderIdCard_('adminCard', { kind: { en: 'Admin card', zh: '管理员证' }[currentLang] || 'บัตรแอดมิน', name: name, full: '', job: currentUser.role, tiktokId: currentUser.idTikTok,
+        info: [['Username', currentUser.username], ['TikTok ID', currentUser.idTikTok]] }, '#userAvatar');
+    }
+
     $(document).on('click', '[data-tiktok-refresh]', function() {
       const box = this.dataset.tiktokRefresh, state = tiktokBoxes_[box];
       if (state) loadTikTok_(box, state.picture, state.tiktokId, state.admin, true);
@@ -4666,8 +4690,11 @@
 
       $('#btnEditAdminTiktok').on('click', function() {
         $('#inputAdminTikTokId').val(currentUser.idTikTok || '');
+        $('#adminTikTokSaved').text('');
+        renderAdminCard_();
         $('#adminTiktokModal').modal('show');
       });
+      $('#userAvatar, #sidebarUserName').on('click', function() { if (currentUser && currentUser.userType === 'Admin') $('#btnEditAdminTiktok').trigger('click'); });
 
       $('#btnSaveAdminTikTokId').on('click', handleSaveAdminTikTokId);
 
@@ -4929,6 +4956,7 @@
       $('#btnToggleSidebar').removeClass('d-none');
       $('body').addClass('mobile-nav-visible');
 
+      $('body').toggleClass('is-admin', currentUser.userType === 'Admin');
       if (currentUser.userType === 'Employee') {
         $('#sidebarUserName').text(currentUser.stgeName + ' [' + currentUser.team + ']');
         $('#sidebarUserRole').text('ทีม: ' + currentUser.team);
@@ -5967,13 +5995,7 @@ function exportReportsToExcel() {
             const stats = res.stats;
             const logs = res.recentLogs;
 
-            const avatarUrl = getTikTokAvatarUrl(m.idTikTok, m.stgeName);
-            $('#viewEmpAvatar').attr('src', avatarUrl);
-            $('#viewEmpStgeName').text(m.stgeName);
-            $('#viewEmpFullName').text(m.fullName || m.stgeName);
-            $('#viewEmpTeamBadge').text('ทีม: ' + m.team);
-            $('#viewEmpTikTokId').text(m.idTikTok || '-');
-            loadTikTok_('#viewEmpTikTok', '#viewEmpAvatar', m.idTikTok, true);
+            renderEmployeeCard_('viewEmpCard', m);
 
             const isResigned = m.employmentStatus === 'Resigned';
             if (isResigned) {
@@ -7340,16 +7362,15 @@ function handleAddMemberToTeam(e) {
 
     function handleSaveAdminTikTokId() {
       const newId = $('#inputAdminTikTokId').val().trim();
-      showModalLoading('กำลังอัปเดตรูปภาพโปรไฟล์...');
+      showModalLoading('กำลังบันทึก TikTok ID...');
       google.script.run
         .withSuccessHandler(function(res) {
           hideModalLoading();
           if (res.success) {
             currentUser.idTikTok = newId;
-            const avatarUrl = getTikTokAvatarUrl(newId, currentUser.name);
-            $('#userAvatar').attr('src', avatarUrl);
-            $('#adminTiktokModal').modal('hide');
-            showModalAlert('สำเร็จ', res.message, 'success');
+            $('#userAvatar').attr('src', getTikTokAvatarUrl(newId, currentUser.name));
+            renderAdminCard_();
+            $('#adminTikTokSaved').text('บันทึกแล้ว');
           } else {
             showModalAlert('ข้อผิดพลาด', res.message, 'error');
           }
@@ -7366,15 +7387,22 @@ function handleAddMemberToTeam(e) {
       return { years: Math.floor(months / 12), months: months % 12 };
     }
 
-    function renderEmployeeStartDate_() {
-      if (!currentUser || currentUser.userType !== 'Employee') return;
-      const start = /^\d{4}-\d{2}-\d{2}$/.test(currentUser.startDate || '') ? currentUser.startDate : '';
+    // { date, tenure } in the page language for a yyyy-MM-dd start date; '-' when unknown.
+    function startDateTexts_(value) {
+      const start = /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value : '';
       const locale = { en: 'en-GB', zh: 'zh-CN' }[currentLang] || 'th-TH';
       const unit = { en: [' yr', ' mo', ' days'], zh: ['年', '个月', '天'] }[currentLang] || [' ปี', ' เดือน', ' วัน'];
       const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
       const t = employeeTenure_(start, today);
-      $('#empStartDate').text(start ? new Date(start + 'T00:00:00Z').toLocaleDateString(locale, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }) : '-');
-      $('#empTenure').text(!t ? '-' : t.days ? t.days + unit[2] : [t.years ? t.years + unit[0] : '', t.months ? t.months + unit[1] : ''].filter(Boolean).join(' '));
+      return { date: start ? new Date(start + 'T00:00:00Z').toLocaleDateString(locale, { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }) : '-',
+        tenure: !t ? '-' : t.days ? t.days + unit[2] : [t.years ? t.years + unit[0] : '', t.months ? t.months + unit[1] : ''].filter(Boolean).join(' ') };
+    }
+
+    function renderEmployeeStartDate_() {
+      if (!currentUser || currentUser.userType !== 'Employee') return;
+      const start = startDateTexts_(currentUser.startDate);
+      $('#empStartDate').text(start.date);
+      $('#empTenure').text(start.tenure);
     }
 
     function loadEmployeeDashboardData() {
@@ -8693,13 +8721,13 @@ function handleSavePositions() {
         hrRecordCurrent = res;
         const m = res.member, p = res.profile, st = res.stats;
         $('#hrRecordAvatar').attr('src', getTikTokAvatarUrl(m.idTikTok, m.stgeName));
-        loadTikTok_('#hrRecordTikTok', '#hrRecordAvatar', m.idTikTok, true);
+        renderEmployeeCard_('hrRecordCard', m, '#hrRecordAvatar');
         $('#hrRecordTitle').text(m.stgeName + (m.fullName && m.fullName !== m.stgeName ? ' · ' + m.fullName : ''));
         $('#hrRecordSub').html(escapeHtml((m.employeeId || '-') + ' · ' + m.team + ' · ' + m.role) + ' ' + (m.employmentStatus === 'Resigned' ? '\x3Cspan class="sys-pill off">พ้นสภาพ\x3C/span>' : '\x3Cspan class="sys-pill ok">ทำงานอยู่\x3C/span>') + (m.status === 'Locked' ? ' \x3Cspan class="sys-pill error">บัญชีถูกล็อก\x3C/span>' : ''));
         const stat = function(label, value, color) { return '\x3Cdiv class="col-6 col-md-3">\x3Cdiv class="small text-muted">' + label + '\x3C/div>\x3Cdiv class="sys-stat"' + (color ? ' style="color:' + color + '"' : '') + '>' + escapeHtml(String(value)) + '\x3C/div>\x3C/div>'; };
         $('#hrRecordStats').html(stat('วันที่มาทำงาน', st.totalDays) + stat('ตรงเวลา', st.normalDays, '#2f7a4b') + stat('มาสาย', st.lateDays, '#9a6410') + stat('ชั่วโมงรวม', st.totalHours));
         const fromRoster = (hrHub && hrHub.members || []).find(function(x) { return x.employeeId && x.employeeId === m.employeeId; }) || {};
-        $('#hrRecordWork').html(hrDl([['รหัสพนักงาน', m.employeeId], ['ทีม', m.team], ['ตำแหน่ง', m.role], ['ประเภทการจ้าง', p.contractType], ['เริ่มงาน', fromRoster.workStart], ['ครบทดลองงาน', p.probationEnd], ['เวลาเข้างานของทีม', m.workStart + ' – ' + m.workEnd], ['TikTok', m.idTikTok], ['วันที่พ้นสภาพ', p.endDate]]));
+        $('#hrRecordWork').html(hrDl([['รหัสพนักงาน', m.employeeId], ['ทีม', m.team], ['ตำแหน่ง', m.role], ['ประเภทการจ้าง', p.contractType], ['เริ่มงาน', fromRoster.workStart || m.startDate], ['ครบทดลองงาน', p.probationEnd], ['เวลาเข้างานของทีม', m.workStart + ' – ' + m.workEnd], ['TikTok', m.idTikTok], ['วันที่พ้นสภาพ', p.endDate]]));
         $('#hrRecordContact').html(hrDl([['เบอร์โทร', p.phone], ['อีเมล', p.email], ['LINE', p.lineId], ['วันเกิด', p.birthday], ['ที่อยู่', p.address], ['ผู้ติดต่อฉุกเฉิน', [p.emergencyName, p.emergencyRelation ? '(' + p.emergencyRelation + ')' : '', p.emergencyPhone].filter(Boolean).join(' ')]]));
         $('#hrRecordLogs').html((res.recentLogs || []).length ? res.recentLogs.map(function(l) { return '\x3Ctr>\x3Ctd>' + escapeHtml(l.date) + '\x3C/td>\x3Ctd>' + escapeHtml(l.timeIn) + '\x3C/td>\x3Ctd>' + escapeHtml(l.timeOut) + '\x3C/td>\x3Ctd>' + escapeHtml(l.workHours) + '\x3C/td>\x3Ctd>' + escapeHtml(l.status) + '\x3C/td>\x3C/tr>'; }).join('') : '\x3Ctr>\x3Ctd colspan="5" class="text-muted text-center">ยังไม่มีบันทึกเวลา\x3C/td>\x3C/tr>');
 
@@ -9779,7 +9807,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.23.0';
+    const CLIENT_APP_VERSION = '1.24.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
