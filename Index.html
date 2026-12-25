@@ -937,6 +937,21 @@
       .wg-chip.wg-w { color: #1f7a4d; font-weight: 700; } .wg-chip.wg-o { color: #546880; background: #f4f4f6; font-size: .68rem; } .wg-chip.wg-l { color: #b35a00; background: #fff6ea; }
       .wg-table td.wg-name { cursor: pointer; }
       .wg-table .wg-name-teams, .wg-table .wg-name-count { display: none; }
+      /* Diamonds per day / month */
+      .rv-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+      .rv-card { border: 1px solid #e4e2ec; border-radius: 10px; padding: .75rem .9rem; min-width: 0; }
+      .rv-card .k { font-size: .8rem; color: #5c5970; } .rv-card .v { font-size: 1.35rem; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; } .rv-card .s { font-size: .76rem; color: #5c5970; }
+      .rv-chart { position: relative; height: 240px; }
+      .rv-table td, .rv-table th { padding: .35rem .6rem; font-variant-numeric: tabular-nums; }
+      .rv-table td:not(.wg-name), .rv-table th:not(.wg-name) { text-align: right; min-width: 74px; }
+      .rv-table td.wg-name { cursor: default; } .rv-table .rv-sum { font-weight: 700; } .rv-table .rv-team { display: block; font-size: .7rem; font-weight: 400; color: #5c5970; }
+      .rv-table tr.rv-total td { background: #f4f2fa; font-weight: 700; }
+      @media (max-width: 768px) {
+        .rv-cards { grid-template-columns: 1fr 1fr; gap: .5rem; } .rv-card { padding: .6rem .7rem; } .rv-card .v { font-size: 1.1rem; }
+        .rv-controls { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; } .rv-controls .btn { display: flex; align-items: center; justify-content: center; } .rv-controls > * { min-width: 0; }
+        .rv-chart { height: 190px; } #view-admin-revenue .card-custom { padding: .85rem !important; }
+        .rv-table td:not(.wg-name), .rv-table th:not(.wg-name) { min-width: 64px; padding: .35rem .4rem; }
+      }
       .wg-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
       .wg-cal-head { text-align: center; font-size: .75rem; color: #546880; font-weight: 600; padding: 2px 0; border-radius: 6px; }
       .wg-cal-day { border: 1px solid #ecebf2; border-radius: 8px; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: .78rem; line-height: 1.1; }
@@ -1336,6 +1351,9 @@
         <div class="nav-section-title" data-tone="pink">ภาพรวมและรายงาน</div>
         <a class="nav-link" data-tab="admin-analytics">
           <i class="fa-solid fa-chart-line"></i> <span data-i18n="navAnalytics">วิเคราะห์สถิติ & กราฟ</span>
+        </a>
+        <a class="nav-link" data-tab="admin-revenue">
+          <i class="fa-solid fa-gem"></i> <span>ยอดรายวัน / รายเดือน</span>
         </a>
         <a class="nav-link" data-tab="admin-reports">
           <i class="fa-solid fa-chart-column"></i> <span data-i18n="navReports">รายงานสรุป & Export</span>
@@ -2237,6 +2255,36 @@
           </div>
         </div>
       </div>
+
+      <!-- ADMIN: DIAMONDS PER DAY / MONTH, READ FROM THE MONTHLY SHEET -->
+      <section id="view-admin-revenue" class="d-none">
+        <div class="card card-custom p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+            <div>
+              <h5 class="fw-bold mb-1"><i class="fa-solid fa-gem text-primary me-2"></i>ยอดรายวัน / รายเดือน</h5>
+              <div class="small text-muted" id="rvSubtitle" aria-live="polite">กำลังอ่านชีต...</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-end rv-controls">
+              <div><label class="form-label small fw-bold mb-0" for="rvMonth">เดือน</label><select id="rvMonth" class="form-select form-select-sm"></select></div>
+              <div><label class="form-label small fw-bold mb-0" for="rvTeam">ทีม</label><select id="rvTeam" class="form-select form-select-sm"><option value="ALL">ทุกทีม</option></select></div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnRvRefresh"><i class="fa-solid fa-rotate me-1"></i>อ่านชีตใหม่</button>
+              <a class="btn btn-outline-secondary btn-sm d-none" id="rvSheetLink" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square me-1"></i>เปิดชีต</a>
+            </div>
+          </div>
+          <div class="rv-cards mb-3" id="rvCards"></div>
+          <div class="rv-chart mb-3"><canvas id="rvChart" role="img" aria-label="กราฟยอด Diamonds"></canvas></div>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="btn-group btn-group-sm" role="group" aria-label="รูปแบบตาราง" id="rvViews">
+              <button type="button" class="btn btn-outline-primary active" data-rv-view="day" aria-pressed="true">รายวัน</button>
+              <button type="button" class="btn btn-outline-primary" data-rv-view="person" aria-pressed="false">รายคน</button>
+              <button type="button" class="btn btn-outline-primary" data-rv-view="month" aria-pressed="false">รายเดือน</button>
+            </div>
+            <input type="search" id="rvSearch" class="form-control form-control-sm d-none" placeholder="ค้นหาชื่อ" aria-label="ค้นหาชื่อ" style="max-width:180px">
+          </div>
+          <div class="table-responsive wg-scroll"><table class="wg-table rv-table" id="rvTable"></table></div>
+          <details class="small mt-3 d-none" id="rvNotes"><summary class="fw-bold"></summary><ul class="mb-0 mt-2"></ul></details>
+        </div>
+      </section>
 
       <!-- ADMIN: WORKING-DAY CALCULATION -->
       <section id="view-admin-workdays" class="d-none">
@@ -3389,7 +3437,8 @@
         };
         const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1, getDevMode: 1,
           getEmployeeHub: 1, getTikTokProfile: 1, getQrAccess: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getArchiveStatus: 1, getPayrollProfileMap: 1, listAccountSessions: 1, registerSessionDevice: 1,
-          aceGetBootstrap: 1, aceSchedBootstrap: 1, aceWorkBootstrap: 1, acePayBootstrap: 1, aceLineBootstrap: 1, aceWorkMyNotifications: 1 };
+          aceGetBootstrap: 1, aceSchedBootstrap: 1, aceWorkBootstrap: 1, acePayBootstrap: 1, aceLineBootstrap: 1, aceWorkMyNotifications: 1,
+          getRevenueMonth: 1, getRevenueHistory: 1 };
         /* Called without an account, so they also work while an admin views an employee's pages. */
         const PUBLIC_METHODS = { getServerClockTime: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getEmployeeLoginNameOptions: 1 };
         const store = {};
@@ -4834,6 +4883,7 @@
 
       $('#filterMemberTeam, #filterMemberRole, #filterMemberEmpStatus, #filterMemberAccStatus').on('change', renderMembersListTable);
       $('#filterMemberSearch').on('input keyup', scheduleMemberListRender_).on('change', renderMembersListTable);
+      setupRevenuePage_();
       $('#memberStatusTabs').on('click', '[data-member-tab]', function() {
         const filters = MEMBER_STATUS_TABS[$(this).data('member-tab')];
         $('#filterMemberEmpStatus').val(filters.employment);
@@ -7494,6 +7544,9 @@ function handleAddMemberToTeam(e) {
       } else if (tabName === 'admin-workgrid') {
         showView('view-admin-workgrid');
         initWorkGridPage();
+      } else if (tabName === 'admin-revenue') {
+        showView('view-admin-revenue');
+        initRevenuePage();
       } else if (tabName === 'admin-exceptions') {
         showView('view-admin-exceptions');
         initExceptionsPage();
@@ -7525,7 +7578,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-admin-team-holidays, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-dev-mode').addClass('d-none');
+      $('#view-login, #view-admin-revenue, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-admin-team-holidays, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-dev-mode').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -9673,6 +9726,203 @@ function handleSavePositions() {
           showModalAlert(res && res.success ? 'เรียบร้อย' : 'ทำรายการไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', res && res.success ? 'success' : 'error');
           loadAccountSessions();
         }).signOutAccountSession(currentUser, id, clientIp);
+      });
+    }
+
+    /* ---------- Admin: Diamonds per day / month, read from the monthly sheet ---------- */
+    let revenueData = null, revenueHistory = null, revenueChart = null, revenueView = 'day', revenueTimer = null, revenueRequest = 0;
+    const REVENUE_POLL_MS = 120000;
+    function revenueNum_(v) { return v === null || v === undefined ? '' : Math.round(v).toLocaleString('en-US'); }
+    function revenueSum_(list) { return list.reduce(function(a, v) { return a + (v || 0); }, 0); }
+    function revenueTeamKey_(team) { return String(team || '').toUpperCase().replace(/[\s_\-]+/g, ''); }
+    function initRevenuePage() {
+      loadRevenue(false, !!revenueData);
+      if (revenueTimer) return;
+      // Reads the sheet again by itself while the page is open and visible.
+      revenueTimer = window.setInterval(function() {
+        if (window.aceCurrentTab !== 'admin-revenue' || !currentUser || $('#view-admin-revenue').hasClass('d-none')) { window.clearInterval(revenueTimer); revenueTimer = null; return; }
+        if (!document.hidden) loadRevenue(false, true);
+      }, REVENUE_POLL_MS);
+    }
+    function loadRevenue(force, quiet) {
+      const request = ++revenueRequest;
+      const month = $('#rvMonth').val() || '';
+      if (!quiet) $('#rvSubtitle').text('กำลังอ่านชีต...');
+      $('#btnRvRefresh').prop('disabled', true);
+      const fail = function(message) {
+        if (request !== revenueRequest) return;
+        $('#btnRvRefresh').prop('disabled', false);
+        // Figures already on screen stay there, marked as not refreshed.
+        if (revenueData && revenueData.month === month) { $('#rvSubtitle').text(message + ' · ยังแสดงยอดที่อ่านเมื่อ ' + revenueData.readAt); return; }
+        revenueData = null;
+        $('#rvSubtitle').text(message);
+        renderRevenue();
+      };
+      google.script.run.withSuccessHandler(function(res) {
+        if (request !== revenueRequest) return;
+        if (!res || !res.success) { fail((res && res.message) || 'อ่านชีตไม่สำเร็จ'); return; }
+        $('#btnRvRefresh').prop('disabled', false);
+        revenueData = res;
+        $('#rvMonth').html(res.months.map(function(m) { return '\x3Coption value="' + m + '">' + escapeHtml(revenueMonthName_(m)) + '\x3C/option>'; }).join('')).val(res.month);
+        const team = $('#rvTeam').val();
+        $('#rvTeam').html('\x3Coption value="ALL">ทุกทีม\x3C/option>' + res.teams.map(function(t) { return '\x3Coption value="' + escapeHtml(t.team) + '">' + escapeHtml(t.team) + '\x3C/option>'; }).join(''));
+        $('#rvTeam').val(res.teams.some(function(t) { return t.team === team; }) ? team : 'ALL');
+        if (revenueView === 'month') loadRevenueHistory(force); else revenueHistory = force ? null : revenueHistory;
+        renderRevenue();
+      }).withFailureHandler(function(err) { fail('อ่านชีตไม่สำเร็จ: ' + ((err && err.message) || 'เชื่อมต่อไม่ได้')); }).getRevenueMonth(month, !!force, currentUser);
+    }
+    function loadRevenueHistory(force) {
+      google.script.run.withSuccessHandler(function(res) {
+        revenueHistory = res || { success: false };
+        if (revenueView === 'month') renderRevenue();
+      }).withFailureHandler(function(err) { revenueHistory = { success: false, message: (err && err.message) || '' }; if (revenueView === 'month') renderRevenue(); }).getRevenueHistory(!!force, currentUser);
+    }
+    function revenueMonthName_(month) {
+      const names = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      return names[Number(month.slice(5, 7)) - 1] + ' ' + month.slice(0, 4);
+    }
+    function revenueShownTeams_() {
+      const team = $('#rvTeam').val();
+      return revenueData.teams.filter(function(t) { return team === 'ALL' || t.team === team; });
+    }
+    function revenueDays_(teams, n) {
+      const out = [];
+      for (let i = 0; i < n; i++) { let v = null; teams.forEach(function(t) { if (t.days[i] !== null && t.days[i] !== undefined) v = (v || 0) + t.days[i]; }); out.push(v); }
+      return out;
+    }
+    function revenuePreviousDays_() {
+      const p = revenueData.previous;
+      if (!p) return null;
+      const team = $('#rvTeam').val();
+      if (team === 'ALL') return p.days;
+      const mine = p.teams.filter(function(t) { return revenueTeamKey_(t.team) === revenueTeamKey_(team); });
+      return mine.length ? mine[0].days : null;
+    }
+    function revenueCards_(days, teams) {
+      const d = revenueData;
+      let last = 0, active = 0;
+      days.forEach(function(v, i) { if (v > 0) { last = i + 1; active++; } });
+      const total = revenueSum_(days);
+      const filled = last ? teams.filter(function(t) { return t.days[last - 1] > 0; }).length : 0;
+      const isToday = last && d.month + '-' + String(last).padStart(2, '0') === d.today;
+      // Compare whole days only: today is still being filled in.
+      const until = isToday ? last - 1 : last;
+      const before = revenuePreviousDays_();
+      const now = revenueSum_(days.slice(0, until)), then = before ? revenueSum_(before.slice(0, until)) : 0;
+      const change = then > 0 && until ? (now - then) / then * 100 : null;
+      const card = function(k, v, s) { return '\x3Cdiv class="rv-card">\x3Cdiv class="k">' + escapeHtml(k) + '\x3C/div>\x3Cdiv class="v">' + escapeHtml(v) + '\x3C/div>\x3Cdiv class="s">' + escapeHtml(s) + '\x3C/div>\x3C/div>'; };
+      return card('ยอดรวม ' + revenueMonthName_(d.month), revenueNum_(total), 'Diamonds · ' + active + ' วันที่มียอด') +
+        card(last ? 'ยอดวันที่ ' + last : 'ยอดวันล่าสุด', last ? revenueNum_(days[last - 1]) : '–', last ? (isToday ? 'วันนี้ · ' : '') + 'ลงยอดแล้ว ' + filled + ' จาก ' + teams.length + ' ทีม' : 'ยังไม่มียอด') +
+        card('เฉลี่ยต่อวัน', active ? revenueNum_(total / active) : '–', 'เฉพาะวันที่มียอด') +
+        card('เทียบเดือนก่อน', change === null ? '–' : (change >= 0 ? '+' : '') + change.toFixed(1) + '%', change === null ? 'ไม่มียอดให้เทียบ' : 'วันที่ 1–' + until + ' · เดือนก่อน ' + revenueNum_(then));
+    }
+    function revenueRowHtml_(cells, cls) {
+      return '\x3Ctr' + (cls ? ' class="' + cls + '"' : '') + '>' + cells.map(function(c, i) { return '\x3Ctd class="' + (i === 0 ? 'wg-name' : i === 1 ? 'rv-sum' : '') + '">' + c + '\x3C/td>'; }).join('') + '\x3C/tr>';
+    }
+    function revenueTable_(heads, rows, empty) {
+      const head = '\x3Cthead>\x3Ctr>' + heads.map(function(h, i) { return '\x3Cth scope="col"' + (i === 0 ? ' class="wg-name"' : '') + '>' + escapeHtml(h) + '\x3C/th>'; }).join('') + '\x3C/tr>\x3C/thead>';
+      return head + '\x3Ctbody>' + (rows.length ? rows.join('') : '\x3Ctr>\x3Ctd colspan="' + heads.length + '" class="text-center text-muted p-4">' + escapeHtml(empty) + '\x3C/td>\x3C/tr>') + '\x3C/tbody>';
+    }
+    function revenueDayTable_(teams, days) {
+      const many = teams.length > 1;
+      const rows = [revenueRowHtml_(['รวมทั้งเดือน', revenueNum_(revenueSum_(days))].concat(many ? teams.map(function(t) { return revenueNum_(t.total); }) : []), 'rv-total')];
+      // Newest day first, days nobody has reached yet left out.
+      let last = 0;
+      days.forEach(function(v, i) { if (v > 0) last = i + 1; });
+      for (let d = last; d >= 1; d--) {
+        rows.push(revenueRowHtml_([d + ' \x3Cspan class="text-muted fw-normal">' + WG_WEEKDAYS[revenueData.weekdays[d - 1]] + '\x3C/span>', revenueNum_(days[d - 1])].concat(many ? teams.map(function(t) { return revenueNum_(t.days[d - 1]); }) : [])));
+      }
+      return revenueTable_(['วันที่', 'รวม'].concat(many ? teams.map(function(t) { return t.team; }) : []), rows, 'ยังไม่มียอด');
+    }
+    function revenuePersonTable_() {
+      const team = $('#rvTeam').val(), q = String($('#rvSearch').val() || '').trim().toLowerCase();
+      const heads = ['ชื่อ', 'รวม'];
+      for (let d = 1; d <= revenueData.daysInMonth; d++) heads.push(String(d));
+      const rows = revenueData.rows.filter(function(r) { return (team === 'ALL' || revenueTeamKey_(r.team) === revenueTeamKey_(team)) && (!q || r.name.toLowerCase().indexOf(q) >= 0); })
+        .sort(function(a, b) { return b.total - a.total; })
+        .map(function(r) { return revenueRowHtml_([escapeHtml(r.name) + '\x3Cspan class="rv-team">' + escapeHtml(r.team) + '\x3C/span>', revenueNum_(r.total)].concat(r.days.map(revenueNum_))); });
+      return revenueTable_(heads, rows, 'ไม่พบชื่อนี้');
+    }
+    // Months newest first with the chosen team (or everyone) added up.
+    function revenueMonths_() {
+      const team = $('#rvTeam').val();
+      return revenueHistory.months.map(function(m) {
+        const mine = team === 'ALL' ? m.total : revenueSum_(m.teams.filter(function(t) { return revenueTeamKey_(t.team) === revenueTeamKey_(team); }).map(function(t) { return t.total; }));
+        return { month: m.month, total: mine, teams: m.teams };
+      }).filter(function(m) { return team === 'ALL' || m.teams.some(function(t) { return revenueTeamKey_(t.team) === revenueTeamKey_(team); }); });
+    }
+    function revenueMonthTable_() {
+      if (!revenueHistory) return revenueTable_(['เดือน', 'รวม'], [], 'กำลังอ่านทุกเดือนจากชีต...');
+      if (!revenueHistory.success) return revenueTable_(['เดือน', 'รวม'], [], revenueHistory.message || 'อ่านชีตไม่สำเร็จ');
+      const months = revenueMonths_(), all = $('#rvTeam').val() === 'ALL';
+      const names = [], seen = {};
+      if (all) months.forEach(function(m) { m.teams.forEach(function(t) { const k = revenueTeamKey_(t.team); if (!seen[k]) { seen[k] = true; names.push({ key: k, team: t.team }); } }); });
+      const rows = months.map(function(m, i) {
+        const prev = months[i + 1];
+        // The running month is not finished, so it is not compared with a whole month.
+        const change = m.month === revenueData.today.slice(0, 7) ? 'ยังไม่จบเดือน' : prev && prev.total > 0 ? ((m.total - prev.total) / prev.total * 100 >= 0 ? '+' : '') + ((m.total - prev.total) / prev.total * 100).toFixed(1) + '%' : '–';
+        return revenueRowHtml_([escapeHtml(revenueMonthName_(m.month)), revenueNum_(m.total), change].concat(names.map(function(n) {
+          const hit = m.teams.filter(function(t) { return revenueTeamKey_(t.team) === n.key; })[0];
+          return hit ? revenueNum_(hit.total) : '';
+        })));
+      });
+      return revenueTable_(['เดือน', 'รวม', 'เทียบเดือนก่อน'].concat(names.map(function(n) { return n.team; })), rows, 'ไม่พบแผ่นงานรายเดือน');
+    }
+    function renderRevenueChart_(days) {
+      if (revenueChart) { revenueChart.destroy(); revenueChart = null; }
+      if (!window.Chart || !revenueData) return;
+      const accent = '#22c55e'; // the chart theme maps this to the theme's first colour
+      let labels, datasets;
+      if (revenueView === 'month') {
+        if (!revenueHistory || !revenueHistory.success) return;
+        const months = revenueMonths_().slice().reverse();
+        labels = months.map(function(m) { return revenueMonthName_(m.month); });
+        datasets = [{ label: 'ยอดรวม', data: months.map(function(m) { return m.total; }), backgroundColor: accent, borderRadius: 4, maxBarThickness: 44 }];
+      } else {
+        labels = days.map(function(v, i) { return String(i + 1); });
+        datasets = [{ label: revenueMonthName_(revenueData.month), data: days, backgroundColor: accent, borderRadius: 3, order: 2 }];
+        const before = revenuePreviousDays_();
+        if (before) datasets.push({ type: 'line', label: revenueMonthName_(revenueData.previous.month), data: before.slice(0, days.length), borderColor: '#8d8a9c', backgroundColor: '#8d8a9c', borderWidth: 1.5, pointRadius: 0, tension: .25, spanGaps: true, order: 1 });
+      }
+      revenueChart = new Chart(document.getElementById('rvChart'), { type: 'bar', data: { labels: labels, datasets: datasets },
+        options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { display: datasets.length > 1, position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: function(c) { return c.dataset.label + ': ' + revenueNum_(c.parsed.y); } } } },
+          scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { callback: function(v) { return v >= 1000000 ? v / 1000000 + 'M' : v >= 1000 ? v / 1000 + 'K' : v; } } } } } });
+    }
+    function renderRevenue() {
+      const d = revenueData;
+      $('#rvSheetLink').toggleClass('d-none', !d);
+      $('#rvSearch').toggleClass('d-none', revenueView !== 'person');
+      if (!d) {
+        $('#rvCards').empty(); $('#rvNotes').addClass('d-none');
+        $('#rvTable').html(revenueTable_(['วันที่', 'รวม'], [], 'ยังไม่มียอดให้แสดง'));
+        renderRevenueChart_([]);
+        return;
+      }
+      const teams = revenueShownTeams_(), days = revenueDays_(teams, d.daysInMonth);
+      $('#rvSubtitle').text('จากแผ่นงาน ' + d.sheetName + ' · อ่านเมื่อ ' + d.readAt + ' · อ่านใหม่เองทุก 2 นาที');
+      $('#rvSheetLink').attr('href', d.sourceUrl);
+      $('#rvCards').html(revenueCards_(days, teams));
+      const scroller = document.querySelector('#view-admin-revenue .wg-scroll'), left = scroller.scrollLeft, top = scroller.scrollTop;
+      $('#rvTable').html(revenueView === 'day' ? revenueDayTable_(teams, days) : revenueView === 'person' ? revenuePersonTable_() : revenueMonthTable_());
+      scroller.scrollLeft = left; scroller.scrollTop = top;
+      $('#rvNotes').toggleClass('d-none', !d.notes.length);
+      $('#rvNotes summary').text('จุดที่ควรตรวจในชีต ' + d.notes.length + ' จุด (หน้านี้ใช้ผลบวกยอดรายวันของแต่ละคน)');
+      $('#rvNotes ul').html(d.notes.map(function(n) { return '\x3Cli>' + escapeHtml(n) + '\x3C/li>'; }).join(''));
+      renderRevenueChart_(days);
+    }
+    function setupRevenuePage_() {
+      $('#rvMonth').on('change', function() { loadRevenue(false, false); });
+      $('#rvTeam').on('change', renderRevenue);
+      $('#rvSearch').on('input', function() { if (revenueData) $('#rvTable').html(revenuePersonTable_()); });
+      $('#btnRvRefresh').on('click', function() { loadRevenue(true, false); });
+      $('#rvViews').on('click', '[data-rv-view]', function() {
+        revenueView = this.getAttribute('data-rv-view');
+        $('#rvViews [data-rv-view]').each(function() { const on = this.getAttribute('data-rv-view') === revenueView; $(this).toggleClass('active', on).attr('aria-pressed', on ? 'true' : 'false'); });
+        const scroller = document.querySelector('#view-admin-revenue .wg-scroll');
+        scroller.scrollLeft = 0; scroller.scrollTop = 0;
+        if (revenueView === 'month' && (!revenueHistory || !revenueHistory.success)) loadRevenueHistory(false);
+        renderRevenue();
       });
     }
 
