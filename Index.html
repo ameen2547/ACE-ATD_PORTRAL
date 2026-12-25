@@ -11,7 +11,7 @@
   <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
   <style>
     :root {
@@ -55,7 +55,7 @@
 
     #sidebar.collapsed { margin-left: calc(-1 * var(--sidebar-width)); }
     #sidebar.compact { width: 76px; }
-    #sidebar.compact + #main-content { margin-left: 76px; }
+    #sidebar.compact:not(.collapsed) ~ #main-content { margin-left: 76px; }
     #sidebar.compact .sidebar-brand { justify-content: center !important; padding: .75rem .35rem; }
     #sidebar.compact .sidebar-brand > div:first-child span, #sidebar.compact .user-profile-card h6, #sidebar.compact .user-profile-card small, #sidebar.compact .nav-section-title, #sidebar.compact .nav-link span { display: none !important; }
     #sidebar.compact .sidebar-brand > div:last-child { display: flex !important; }
@@ -375,7 +375,6 @@
       #sidebar { width: min(86vw, 320px); margin-left: 0; transform: translateX(-105%); }
       #sidebar.active { transform: translateX(0); }
       #sidebar.compact { width: min(86vw, 320px); }
-      #sidebar.compact + #main-content { margin-left: 0 !important; }
       #btnSidebarCompact { display: none; }
       #sidebar.compact .sidebar-brand { justify-content: space-between !important; padding: 1rem 1.2rem; }
       #sidebar.compact .sidebar-brand > div:first-child span, #sidebar.compact .user-profile-card h6, #sidebar.compact .user-profile-card small, #sidebar.compact .nav-link span { display: initial !important; }
@@ -428,7 +427,7 @@
 
     /* ACE Work visual system: one consistent style layer for admin and employee screens */
     :root {
-      --sidebar-width: 272px;
+      --sidebar-width: 256px;
       --primary-color: #4f46e5;
       --brand-primary: #4f46e5;
       --brand-primary-dark: #3730a3;
@@ -636,11 +635,11 @@
        ===================================================================== */
     :root {
       /* ACE brand: black with a magenta → violet → sky-blue gradient (from the logo) */
-      --lx-bg: #f6f6f9;
+      --lx-bg: #f3f2f5;
       --lx-surface: #ffffff;
-      --lx-line: #e4e3ec;
-      --lx-line-soft: #efeef4;
-      --lx-ink: #0f0e17;
+      --lx-line: #dfdde5;
+      --lx-line-soft: #ebe9ef;
+      --lx-ink: #121117;
       --lx-ink-2: #34323f;
       --lx-muted: #686676;
       --lx-accent: #7254cc;
@@ -648,21 +647,24 @@
       --lx-magenta: #d94fd9;
       --lx-sky: #3f9be0;
       --lx-brand-grad: linear-gradient(100deg, #e255e6 0%, #8b6fd6 50%, #4ba3e3 100%);
-      --lx-ok: #3f6b4e;
-      --lx-warn: #a8329f;
-      --lx-bad: #9b3b32;
+      --lx-ok: #1f7a4d;
+      --lx-warn: #8f5600;
+      --lx-bad: #b3261e;
       --lx-radius: 14px;
+      --ace-shell: #121117;
+      --ace-shell-2: #24222d;
+      --ace-shell-muted: #9d99ac;
       --primary-color: var(--lx-ink);
       --brand-primary: var(--lx-ink);
-      --bs-body-font-family: 'IBM Plex Sans Thai', 'Kanit', system-ui, sans-serif;
+      --bs-body-font-family: 'Anuphan', 'Kanit', system-ui, sans-serif;
       --bs-body-color: var(--lx-ink);
       --bs-body-bg: var(--lx-bg);
       --bs-border-color: var(--lx-line);
-      --bs-primary: #0f0e17; --bs-primary-rgb: 15,14,23;
+      --bs-primary: #121117; --bs-primary-rgb: 15,14,23;
       --bs-link-color: var(--lx-ink); --bs-link-color-rgb: 15,14,23; --bs-link-hover-color: var(--lx-accent);
       --page-line: var(--lx-line); --page-shadow: none; --page-radius: var(--lx-radius);
     }
-    html body { font-family: 'IBM Plex Sans Thai', 'Kanit', system-ui, sans-serif; background: var(--lx-bg); color: var(--lx-ink); font-weight: 400; letter-spacing: .005em; -webkit-font-smoothing: antialiased; }
+    html body { font-family: 'Anuphan', 'Kanit', system-ui, sans-serif; background: var(--lx-bg); color: var(--lx-ink); font-weight: 400; letter-spacing: .005em; -webkit-font-smoothing: antialiased; }
     body h1, body h2, body h3, body h4, body h5, body h6 { font-weight: 500; letter-spacing: -.01em; color: var(--lx-ink); }
     body .fw-bold, body strong, body b { font-weight: 600 !important; }
     body .text-muted, body .text-secondary { color: var(--lx-muted) !important; }
@@ -673,34 +675,6 @@
     body .text-danger { color: var(--lx-bad) !important; }
     body a { color: var(--lx-ink); text-underline-offset: 3px; }
     body a:hover { color: var(--lx-accent); }
-
-    /* Sidebar */
-    body #sidebar { background: var(--lx-surface); color: var(--lx-ink); border-right: 1px solid var(--lx-line); box-shadow: none; }
-    body .sidebar-brand { background: transparent; border-bottom: 1px solid var(--lx-line-soft); color: var(--lx-ink); font-weight: 600; letter-spacing: .02em; min-height: 68px; }
-    body .sidebar-brand .btn { color: var(--lx-muted) !important; }
-    body .sidebar-brand .btn:hover { color: var(--lx-ink) !important; background: var(--lx-bg); }
-    body .user-profile-card { background: transparent; border-bottom: 1px solid var(--lx-line-soft); padding: 1.1rem 1rem; }
-    body .user-profile-card h6 { color: var(--lx-ink) !important; font-weight: 500 !important; }
-    body .user-profile-card small { color: var(--lx-muted) !important; letter-spacing: .04em; }
-    body .avatar-img { border: 1px solid var(--lx-line); box-shadow: 0 0 0 4px var(--lx-bg); width: 64px; height: 64px; }
-    body #btnEditAdminTiktok { border-color: var(--lx-line) !important; color: var(--lx-muted) !important; }
-    body .nav-section-title { color: #9b978f !important; font-size: .68rem !important; font-weight: 500 !important; letter-spacing: .14em !important; text-transform: uppercase; border: 0 !important; margin-top: .9rem !important; padding: .4rem .85rem !important; }
-    body .nav-menu .nav-link { color: var(--lx-ink-2) !important; border-radius: 10px; border-left: 0 !important; font-size: .9rem; font-weight: 400; min-height: 40px; padding: .55rem .85rem; background: transparent !important; box-shadow: none !important; position: relative; }
-    body .nav-menu .nav-link i { color: #8f8b84 !important; font-size: .92rem; width: 18px; }
-    body .nav-menu .nav-link:hover { background: var(--lx-bg) !important; color: var(--lx-ink) !important; transform: none !important; }
-    body .nav-menu .nav-link.active { background: var(--lx-accent-soft) !important; color: var(--lx-ink) !important; font-weight: 500; }
-    body .nav-menu .nav-link.active::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: linear-gradient(180deg, #e255e6, #8b6fd6, #4ba3e3); }
-    body .nav-menu .nav-link.active i { color: var(--lx-accent) !important; }
-    body #btnConfirmLogout { color: var(--lx-bad) !important; }
-    body #btnConfirmLogout i { color: var(--lx-bad) !important; }
-    body .nav-menu { scrollbar-color: var(--lx-line) transparent; }
-    body .nav-menu::-webkit-scrollbar-thumb { background: var(--lx-line); }
-
-    /* Top bar */
-    body .top-navbar { background: rgba(246,246,249,.86); border-bottom: 1px solid var(--lx-line); box-shadow: none; backdrop-filter: saturate(1.2) blur(12px); }
-    body #pageTitle { color: var(--lx-ink) !important; font-weight: 500 !important; letter-spacing: -.005em; font-size: 1.02rem; }
-    body .top-navbar .btn, body .top-navbar .badge, body .server-clock-badge { background: var(--lx-surface) !important; color: var(--lx-ink-2) !important; border: 1px solid var(--lx-line) !important; box-shadow: none !important; border-radius: 999px !important; font-weight: 500 !important; }
-    body .server-clock-label { color: var(--lx-muted) !important; }
 
     /* Surfaces */
     body .card-custom, body .kpi-card, body .card, body .upload-page-card { background: var(--lx-surface); border: 1px solid var(--lx-line) !important; border-radius: var(--lx-radius) !important; box-shadow: none !important; transform: none !important; }
@@ -723,7 +697,7 @@
     body .btn-primary:hover, body .btn-dark:hover { background: #000 !important; }
     body .btn-success { background: var(--lx-ok) !important; border-color: var(--lx-ok) !important; color: #fff !important; background-image: none !important; }
     body .btn-danger { background: var(--lx-bad) !important; border-color: var(--lx-bad) !important; color: #fff !important; background-image: none !important; }
-    body .btn-warning { background: #e9dcc4 !important; border-color: #e9dcc4 !important; color: var(--lx-ink) !important; }
+    body .btn-warning { background: #f6dfae !important; border-color: #f6dfae !important; color: var(--lx-ink) !important; }
     body .btn-info { background: var(--lx-accent) !important; border-color: var(--lx-accent) !important; color: #fff !important; }
     body .btn-light, body .btn-secondary { background: var(--lx-surface) !important; border: 1px solid var(--lx-line) !important; color: var(--lx-ink) !important; }
     body [class*="btn-outline-"] { background: transparent !important; border: 1px solid var(--lx-line) !important; color: var(--lx-ink-2) !important; }
@@ -746,7 +720,7 @@
 
     /* Tables */
     body .table { --bs-table-bg: transparent; --bs-table-striped-bg: #fafafc; --bs-table-hover-bg: #f7f6fb; color: var(--lx-ink); border-color: var(--lx-line-soft); }
-    body .table > thead th, body .table thead.table-light th, body .table thead.table-dark th { background: var(--lx-surface) !important; color: var(--lx-muted) !important; font-weight: 500 !important; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--lx-line) !important; border-top: 0 !important; }
+    body .table > thead th, body .table thead.table-light th, body .table thead.table-dark th { background: var(--lx-surface) !important; color: var(--lx-muted) !important; font-weight: 500 !important; font-size: .82rem; letter-spacing: 0; text-transform: none; border-bottom: 1px solid var(--lx-line) !important; border-top: 0 !important; }
     body .table td { border-color: var(--lx-line-soft) !important; vertical-align: middle; }
 
     /* Badges and alerts */
@@ -773,10 +747,6 @@
     body .modal-backdrop.show { opacity: .28; }
     body .dropdown-menu { border: 1px solid var(--lx-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(27,27,26,.08); }
 
-    /* Login */
-    body .auth-container .card-custom { padding: 2.25rem !important; }
-    body .auth-container h3, body .auth-container h4 { font-weight: 500 !important; letter-spacing: -.01em; }
-
     /* Upload */
     body .file-drop-zone { background: var(--lx-surface) !important; border: 1px dashed #cfcac1 !important; border-radius: var(--lx-radius) !important; box-shadow: none !important; }
     body .file-drop-zone::before, body .file-drop-zone::after { display: none !important; }
@@ -784,11 +754,6 @@
     body .upload-cloud-icon, body .upload-heading-icon { background: var(--lx-bg) !important; color: var(--lx-accent) !important; box-shadow: none !important; border: 1px solid var(--lx-line); }
     body .upload-format-chip { background: var(--lx-bg) !important; border: 1px solid var(--lx-line) !important; color: var(--lx-ink-2) !important; }
 
-    /* Mobile */
-    body .mobile-bottom-nav { background: rgba(255,255,255,.96) !important; border-top: 1px solid var(--lx-line) !important; box-shadow: none !important; }
-    body .mobile-bottom-nav .mobile-nav-item { color: var(--lx-muted) !important; }
-    body .mobile-bottom-nav .mobile-nav-item.active { color: var(--lx-ink) !important; background: transparent !important; }
-    body .mobile-bottom-nav .mobile-nav-item.active i { color: var(--lx-accent) !important; }
     @media (max-width: 768px) {
       body .mobile-card-table tbody tr:not(.data-group-row) { border-color: var(--lx-line) !important; box-shadow: none !important; }
       body .mobile-card-table tbody tr:not(.data-group-row) td { border-bottom-color: var(--lx-line-soft) !important; }
@@ -806,15 +771,8 @@
     body .data-group-row td i { color: var(--lx-accent) !important; }
     body .data-group-row td::after { color: var(--lx-muted) !important; }
 
-    body .sidebar-brand { position: relative; }
-    body .sidebar-brand::after { content: ''; position: absolute; left: 1.2rem; right: 1.2rem; bottom: -1px; height: 1px; background: var(--lx-brand-grad); opacity: .7; }
-    body .sidebar-logo-img, body .login-logo-img, body .top-navbar img[alt="ACE Logo"] { border-radius: 8px; }
-    body #view-login .card-custom { position: relative; overflow: hidden; }
-    body #view-login .card-custom::before { content: ''; display: block !important; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--lx-brand-grad); }
-    body .badge.bg-warning, body .badge-late { background: #fbe9fb !important; color: #a32ba6 !important; }
+    body .badge.bg-warning, body .badge-late { background: #fbeccf !important; color: #7a4a00 !important; }
     body #sidebar.d-none ~ #main-content { margin-left: 0 !important; }
-    body #view-login.auth-container { min-height: calc(100vh - 160px); display: flex; flex-direction: column; justify-content: center; }
-    body #view-login .card-custom { max-width: 440px; margin-left: auto; margin-right: auto; width: 100%; }
 
     /* Quiet loading indicator used instead of the full-screen dialog for page reads */
     .lx-loading-bar { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 2000; pointer-events: none; opacity: 0; transition: opacity .2s; overflow: hidden; }
@@ -842,13 +800,13 @@
     .sys-timeline li { position: relative; padding: 0 0 .7rem 1.1rem; font-size: .85rem; }
     .sys-timeline li::before { content: ''; position: absolute; left: 0; top: .45rem; width: 7px; height: 7px; border-radius: 50%; background: var(--lx-line, #e4e3ec); }
     .sys-timeline li.current::before { background: var(--lx-accent, #7254cc); }
-    #appUpdateBanner { position: fixed; overflow: hidden; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 2100; max-width: calc(100vw - 2rem); display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem .6rem 1rem; border-radius: 12px; background: var(--lx-ink, #0f0e17); color: #fff; box-shadow: 0 10px 30px rgba(15, 14, 23, .25); font-size: .88rem; }
+    #appUpdateBanner { position: fixed; overflow: hidden; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 2100; max-width: calc(100vw - 2rem); display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem .6rem 1rem; border-radius: 12px; background: var(--lx-ink, #121117); color: #fff; box-shadow: 0 10px 30px rgba(15, 14, 23, .25); font-size: .88rem; }
     #appUpdateBanner .btn { white-space: nowrap; }
     #appUpdateBanner > i, #desktopUpdateBanner > i { color: #c9b8ff; font-size: 1.05rem; }
     #appUpdateBanner .aub-text, #desktopUpdateBanner .aub-text { display: flex; flex-direction: column; line-height: 1.25; }
     #appUpdateBanner .aub-text small, #desktopUpdateBanner .aub-text small { color: rgba(255,255,255,.7); font-size: .76rem; }
     #appUpdateBanner::before, #desktopUpdateBanner::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #e255e6, #8b6fd6, #4ba3e3); }
-    #desktopUpdateBanner { position: fixed; overflow: hidden; right: 1rem; top: 1rem; z-index: 2100; max-width: calc(100vw - 2rem); display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem .6rem 1rem; border-radius: 12px; background: var(--lx-ink, #0f0e17); color: #fff; box-shadow: 0 10px 30px rgba(15, 14, 23, .25); font-size: .88rem; }
+    #desktopUpdateBanner { position: fixed; overflow: hidden; right: 1rem; top: 1rem; z-index: 2100; max-width: calc(100vw - 2rem); display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem .6rem 1rem; border-radius: 12px; background: var(--lx-ink, #121117); color: #fff; box-shadow: 0 10px 30px rgba(15, 14, 23, .25); font-size: .88rem; }
     #desktopUpdateBanner .btn { white-space: nowrap; }
     @media (max-width: 576px) { #appUpdateBanner .aub-text small { display: none; } #desktopUpdateBanner { left: .75rem; right: .75rem; max-width: none; } }
     #sidebarAppVersion { cursor: pointer; }
@@ -870,7 +828,8 @@
 
     /* Mobile fit (1.7.1): compact two-column cards for every data table, nothing wider than the screen. */
     @media (max-width: 768px) {
-      html, body { overflow-x: hidden; }
+      html { overflow-x: hidden; }
+      body { overflow-x: clip; } /* not hidden: that would stop the header from sticking */
       #main-content, .card-custom, section[id^="view-"] { min-width: 0; max-width: 100%; }
       .mobile-card-table tbody tr:not(.data-group-row) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .85rem; padding: .55rem .8rem .35rem; }
       .mobile-card-table tbody tr:not(.data-group-row) td { display: block; min-width: 0; padding: .32rem 0; text-align: left !important; border-bottom: 1px solid #eef1f5; font-size: .86rem; }
@@ -889,7 +848,7 @@
       .mobile-card-table td .btn { min-height: 36px; }
       .mobile-card-table td .btn:only-child { width: auto; }
       .mobile-card-table td .badge { white-space: normal; }
-      .mobile-card-table tbody tr.data-group-row td { position: sticky; top: 0; z-index: 2; }
+      .mobile-card-table tbody tr.data-group-row td { position: sticky; top: 56px; z-index: 2; }
       .card-custom .d-flex.flex-wrap > .btn, .card-custom .d-flex.flex-wrap > .btn-group { flex: 0 1 auto; }
       .form-select, .form-control { max-width: 100%; }
       .modal-dialog { margin: .5rem; }
@@ -995,6 +954,202 @@
         .wg-table .wg-num { min-width: 34px; }
         .wg-table .wg-day { min-width: 24px; width: 24px; padding: .3rem .1rem; }
       }
+    /* =====================================================================
+       Layout (1.17.0): ink frame, light working area.
+       Computer: ink sidebar, page name in the top bar, profile at the foot.
+       Phone: ink header with the page name, floating tab bar, menu as a bottom sheet.
+       ===================================================================== */
+
+    /* Sidebar */
+    body #sidebar { background: var(--ace-shell); color: #fff; border-right: 0; box-shadow: none; }
+    body .sidebar-brand { order: 0; background: transparent; border: 0; min-height: 68px; padding: .9rem 1rem .6rem 1.15rem; color: #fff; }
+    body .sidebar-brand .brand-name { display: block; line-height: 1.15; font-size: 1.02rem; font-weight: 600; letter-spacing: 0; }
+    body .sidebar-brand .brand-name small { display: block; margin-top: .1rem; font-size: .74rem; font-weight: 400; color: var(--ace-shell-muted); }
+    body .sidebar-logo-img { height: 38px; border-radius: 50%; }
+    body .sidebar-brand .btn { width: 34px; height: 34px; padding: 0; color: var(--ace-shell-muted) !important; border: 0; }
+    body .sidebar-brand .btn:hover { color: #fff !important; background: var(--ace-shell-2); }
+    body .nav-menu { order: 1; padding: .25rem .7rem 1rem; scrollbar-color: #3b3946 transparent; }
+    body .nav-menu::-webkit-scrollbar-thumb { background: #3b3946; }
+    body .nav-section-title { margin: 1.05rem 0 .3rem !important; padding: 0 .7rem !important; border: 0 !important; color: var(--ace-shell-muted) !important; font-size: .78rem !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none; }
+    body .nav-menu .nav-link { position: relative; min-height: 38px; margin: 1px 0; padding: .45rem .7rem; gap: .7rem; border: 0 !important; border-radius: 9px; background: transparent; box-shadow: none; color: #d3d0dc !important; font-size: .92rem; font-weight: 400; line-height: 1.3; }
+    body .nav-menu .nav-link i { flex: 0 0 18px; width: 18px; font-size: .9rem; color: #8f8b9e; }
+    body .nav-menu .nav-link:hover { background: var(--ace-shell-2); color: #fff !important; transform: none; }
+    body .nav-menu .nav-link.active { background: #fff; color: var(--lx-ink) !important; font-weight: 600; }
+    body .nav-menu .nav-link.active i { color: var(--lx-accent); }
+    body .nav-menu .nav-link .badge { margin-left: auto !important; }
+    body #btnConfirmLogout { margin-top: .6rem !important; color: #ff9d94 !important; }
+    body #btnConfirmLogout i { color: #ff9d94; }
+    body .sidebar-app-version { padding: .5rem .7rem 0; color: var(--ace-shell-muted); }
+    body #sidebarAppVersion:hover { color: #fff; }
+    body .user-profile-card { order: 2; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: .75rem; align-items: center; padding: .8rem 1rem .8rem 1.15rem; text-align: left; background: transparent; border: 0; border-top: 1px solid #2b2934; }
+    body .user-profile-card .avatar-img { grid-row: 1 / 3; width: 40px; height: 40px; margin: 0 !important; border: 0; box-shadow: none; background: var(--ace-shell-2); }
+    body .user-profile-card h6 { grid-column: 2; align-self: end; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff !important; font-size: .92rem; }
+    body .user-profile-card small { grid-column: 2; grid-row: 2; align-self: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ace-shell-muted) !important; font-size: .78rem; }
+    body #btnEditAdminTiktok { position: static !important; grid-column: 3; grid-row: 1 / 3; width: 32px; height: 32px; margin: 0 !important; padding: 0; border: 0 !important; background: var(--ace-shell-2) !important; color: #d3d0dc !important; }
+
+    /* Top bar */
+    body .top-navbar { min-height: 64px; padding: .6rem clamp(1rem, 2vw, 1.75rem); background: rgba(243, 242, 245, .94); border-bottom: 1px solid var(--lx-line); box-shadow: none; }
+    body .page-heading { display: flex; align-items: baseline; gap: .7rem; min-width: 0; }
+    body #pageTitle { max-width: none !important; font-size: 1.28rem; font-weight: 600 !important; line-height: 1.3; letter-spacing: -.01em; color: var(--lx-ink) !important; }
+    body #pageGroup { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lx-muted); font-size: .88rem; }
+    body #pageGroup:empty { display: none; }
+    body .top-navbar .btn, body .top-navbar .badge, body .server-clock-badge { background: transparent !important; border: 1px solid transparent !important; border-radius: 9px !important; box-shadow: none !important; color: var(--lx-ink-2) !important; font-size: .86rem; font-weight: 500 !important; }
+    body .top-navbar .btn { min-width: 38px; min-height: 38px; }
+    body .top-navbar .btn:hover, body .top-navbar .btn.show { background: var(--lx-surface) !important; border-color: var(--lx-line) !important; }
+    body .top-navbar .badge i, body .server-clock-badge i { color: var(--lx-muted) !important; }
+    body .server-clock-badge { padding: .3rem .4rem; }
+    body .server-clock-badge #serverClockTime { font-size: .9rem; font-weight: 500; letter-spacing: 0; }
+
+    /* Working area */
+    body .card-custom h4, body .card-custom h5, body .card-custom h6, body .top-navbar h5 { color: var(--lx-ink); }
+    body .row.bg-light { margin-inline: 0; }
+    body .kpi-card { height: 100%; padding: 1.05rem 1.15rem; }
+    body .kpi-card small { font-size: .86rem; font-weight: 400 !important; }
+    body .kpi-card h3 { margin-top: .15rem; font-size: 2rem !important; font-weight: 600 !important; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    body .kpi-icon { width: 40px; height: 40px; border: 0; border-radius: 11px !important; background: var(--lx-accent-soft) !important; font-size: 1.05rem; }
+    body .sys-stat { font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+    body .sys-hero { border-left: 1px solid var(--lx-line) !important; border-image: none; }
+    body .card-custom .border.rounded, body .card-custom .border.rounded-3 { border-color: transparent !important; background: var(--lx-bg) !important; }
+    body .table-responsive { border: 0; border-radius: 0; box-shadow: none; }
+    body .table-bordered { --bs-table-border-color: var(--lx-line-soft); }
+    body .table-bordered > :not(caption) > * > * { border-width: 0 0 1px; }
+    body .audit-kpi { border: 0; background: var(--lx-bg); box-shadow: none; }
+    body .audit-kpi:hover { transform: none; box-shadow: none; }
+    body .audit-kpi::after { display: none; }
+    body .audit-kpi span { font-size: .86rem; font-weight: 400; }
+    body .audit-kpi strong { font-size: 1.9rem; }
+    body .audit-chart-card { border-color: var(--lx-line); box-shadow: none; }
+    /* The page name is in the top bar, so the module pages do not repeat it. */
+    #view-ace-kpi .ace-head h2, #view-ace-sched .sc-head h2, #view-ace-work .wk-head h2, #view-ace-pay .py-head h2, #view-ace-line .ln-head h2 { display: none; }
+    body .list-group-item { background: transparent; border-color: var(--lx-line-soft); }
+
+    /* Sign-in: the sweep of the ring is the current minute */
+    body:has(#view-login:not(.d-none)) .top-navbar { position: absolute; top: 0; right: 0; left: auto; background: transparent; border: 0; }
+    body:has(#view-login:not(.d-none)) .top-navbar .page-heading, body:has(#view-login:not(.d-none)) #serverClockBadge, body:has(#view-login:not(.d-none)) #idleClock, body:has(#view-login:not(.d-none)) .client-ip { display: none !important; }
+    body:has(#view-login:not(.d-none)) #main-content > .container-fluid { padding: 0 !important; width: 100%; }
+    body #view-login.auth-container { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(420px, 1fr); align-items: stretch; max-width: none; min-height: 100vh; margin: 0; background: var(--lx-surface); }
+    body #view-login.auth-container.d-none { display: none; }
+    .login-art { position: relative; display: grid; place-items: center; overflow: hidden; background: var(--ace-shell); color: #fff; }
+    .login-ring { position: relative; display: grid; place-items: center; width: min(36vw, 74vh); aspect-ratio: 1; }
+    .login-ring::before, .login-ring::after { content: ''; position: absolute; inset: 0; border-radius: 50%; -webkit-mask: radial-gradient(closest-side, transparent 89.6%, #000 90%); mask: radial-gradient(closest-side, transparent 89.6%, #000 90%); }
+    .login-ring::before { background: #2b2934; }
+    .login-ring::after { background: conic-gradient(#e255e6, #8b6fd6 50%, #4ba3e3 100%); -webkit-mask-image: radial-gradient(closest-side, transparent 89.6%, #000 90%), conic-gradient(#000 var(--sweep, 270deg), transparent 0); -webkit-mask-composite: source-in; mask-image: radial-gradient(closest-side, transparent 89.6%, #000 90%), conic-gradient(#000 var(--sweep, 270deg), transparent 0); mask-composite: intersect; }
+    .login-clock { text-align: center; }
+    .login-clock b { display: block; font-size: clamp(3rem, 9vw, 8.5rem); font-weight: 600 !important; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+    .login-clock span { display: block; margin-top: .6rem; color: #c9c5d6; font-size: clamp(.95rem, 1.35vw, 1.2rem); }
+    body #view-login .card-custom { align-self: center; justify-self: center; width: 100%; max-width: 440px; margin: 0 !important; padding: 2rem !important; overflow: visible; border: 0 !important; background: transparent; }
+    body #view-login .card-custom::before { display: none !important; }
+    body #view-login .login-head { display: flex; align-items: center; gap: .9rem; margin-bottom: 1.75rem; }
+    body #view-login .login-head h4 { margin: 0; font-size: 1.45rem; font-weight: 600 !important; line-height: 1.2; }
+    body #view-login .login-head p { margin: .15rem 0 0; color: var(--lx-muted); font-size: .9rem; }
+    body #view-login .login-logo-img { height: 56px; border-radius: 50%; }
+    body #view-login .nav-pills { padding: 4px; border-radius: 12px; background: var(--lx-bg); }
+    body #view-login .nav-pills .nav-link { min-height: 40px; border-radius: 9px; }
+    body #view-login .nav-pills .nav-link.active { background: var(--lx-surface) !important; color: var(--lx-ink) !important; font-weight: 600; box-shadow: 0 1px 3px rgba(18, 17, 23, .14); }
+    body #view-login .form-control, body #view-login .select2-selection, body #view-login form .btn { min-height: 46px; }
+    body #view-login .select2-selection { display: flex; align-items: center; }
+
+    /* Employee home */
+    body .emp-hero { padding: 1.25rem !important; border: 0 !important; background: var(--ace-shell); color: #fff; }
+    .emp-hero .emp-who { display: flex; align-items: center; gap: .9rem; }
+    .emp-hero .emp-who .avatar-img { flex: none; width: 60px; height: 60px; border: 0; box-shadow: none; background: var(--ace-shell-2); }
+    body .emp-hero h5 { margin: 0; color: #fff; font-size: 1.35rem; font-weight: 600 !important; }
+    .emp-hero .emp-who p { margin: 0; color: #c9c5d6; font-size: .92rem; }
+    .emp-shift { display: grid; grid-template-columns: 1fr 1fr; margin-top: 1.25rem; }
+    .emp-shift > div + div { padding-left: 1rem; border-left: 1px solid #34323f; }
+    .emp-shift span { display: block; color: #c9c5d6; font-size: .88rem; }
+    body .emp-shift strong { display: block; color: #fff !important; font-size: 2.3rem; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .emp-meta { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1rem; margin: 1.1rem 0 0; padding-top: .95rem; border-top: 1px solid #34323f; font-size: .88rem; }
+    .emp-meta dt { color: #c9c5d6; font-weight: 400; }
+    .emp-meta dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+    .emp-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; margin-top: .9rem; }
+    .emp-quick button { display: grid; justify-items: center; gap: .4rem; min-height: 80px; padding: .8rem .25rem .65rem; border: 1px solid var(--lx-line); border-radius: 14px; background: var(--lx-surface); color: var(--lx-ink); font-size: .86rem; font-weight: 500; line-height: 1.2; }
+    .emp-quick button:hover { border-color: var(--lx-accent); }
+    .emp-quick i { color: var(--lx-accent); font-size: 1.2rem; }
+    #view-emp-dashboard [id$="Section"] { scroll-margin-top: 76px; }
+
+    @media (min-width: 769px) {
+      body #btnCloseSidebar { display: none; }
+      body #sidebar.compact .sidebar-brand { flex-direction: column; gap: .4rem; }
+      body #sidebar.compact .nav-link { justify-content: center; padding: .6rem 0; }
+      body #sidebar.compact .nav-section-title { display: block !important; height: 1px; margin: .6rem .5rem !important; padding: 0 !important; overflow: hidden; background: #2b2934; }
+      body #sidebar.compact .user-profile-card { grid-template-columns: 1fr; justify-items: center; padding: .8rem 0; }
+      body #sidebar.compact #btnEditAdminTiktok, body #sidebar.compact .nav-link .badge, body #sidebar.compact .sidebar-app-version { display: none !important; }
+      .emp-side { position: sticky; top: 84px; }
+      body .table .btn-group .btn { white-space: nowrap; font-size: .82rem; }
+    }
+    @media (max-width: 1199px) { body .top-navbar .client-ip, body .kpi-card .kpi-icon { display: none !important; } }
+    @media (max-width: 991px) and (min-width: 769px) { body #pageGroup, body .server-clock-badge { display: none !important; } }
+
+    @media (max-width: 768px) {
+      /* Header: one ink row */
+      body .top-navbar, body:has(#view-login:not(.d-none)) .top-navbar { flex-wrap: nowrap; min-height: 56px; padding: max(.5rem, env(safe-area-inset-top)) .5rem .5rem 1rem; }
+      body .top-navbar { background: var(--ace-shell); border: 0; backdrop-filter: none; }
+      body .top-navbar > .d-flex:first-child { flex: 1 1 auto; }
+      body .top-navbar > .d-flex:last-child { flex: 0 0 auto; gap: .1rem !important; }
+      body #btnToggleSidebar, body #pageGroup, body #currentLangLabel, body .top-navbar .dropdown-toggle::after { display: none !important; }
+      body #pageTitle { color: #fff !important; font-size: 1.08rem; }
+      body .top-navbar .btn, body .top-navbar .badge { min-width: 38px; min-height: 40px; padding-inline: .4rem; color: #fff !important; }
+      body .top-navbar .btn i { color: #fff; }
+      body .top-navbar #idleClock i { display: none; }
+      body .top-navbar .btn .me-1 { margin: 0 !important; }
+      body .top-navbar .btn:hover, body .top-navbar .btn.show { background: var(--ace-shell-2) !important; border-color: transparent !important; }
+      body .top-navbar #idleClock { min-width: 0; display: inline-flex; align-items: center; color: #c9c5d6 !important; font-size: .78rem; }
+      body .server-clock-badge { display: none !important; }
+
+      /* Floating tab bar */
+      body .mobile-bottom-nav { left: .65rem; right: .65rem; bottom: max(.65rem, env(safe-area-inset-bottom)); gap: 0; padding: .35rem; border: 0; border-radius: 20px; background: var(--ace-shell); box-shadow: 0 10px 28px rgba(18, 17, 23, .28); backdrop-filter: none; }
+      body .mobile-bottom-nav .mobile-nav-item { min-height: 52px; gap: .28rem; border-radius: 15px; color: #b9b5c7; font-size: .74rem; }
+      body .mobile-bottom-nav .mobile-nav-item.active { background: #fff; color: var(--lx-ink); font-weight: 600; box-shadow: none; }
+      body .mobile-bottom-nav .mobile-nav-item.active i { color: var(--lx-accent); }
+      body.mobile-nav-visible #main-content { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+      body.mobile-nav-visible #appUpdateBanner { bottom: 6rem; }
+
+      /* Menu: bottom sheet with tiles */
+      body #sidebar, body #sidebar.compact { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 88vh; max-height: 88dvh; border-radius: 22px 22px 0 0; transform: translateY(105%); visibility: hidden; transition: transform .28s cubic-bezier(.2, .75, .25, 1), visibility 0s .28s; }
+      body #sidebar.active { transform: translateY(0); visibility: visible; transition: transform .28s cubic-bezier(.2, .75, .25, 1); }
+      body #sidebar .sidebar-brand { flex: none; flex-direction: row; padding: 1rem 1rem .5rem !important; }
+      body #sidebar .sidebar-brand .btn { width: 44px; height: 44px; font-size: 1.1rem; }
+      body #btnSidebarCompact { display: none; }
+      body #sidebar .user-profile-card { order: 0; grid-template-columns: 40px minmax(0, 1fr) auto; margin: 0 1rem .25rem; padding: .7rem .8rem !important; border: 0; border-radius: 14px; background: var(--ace-shell-2); }
+      body #sidebar .user-profile-card .avatar-img { width: 40px; height: 40px; }
+      body #sidebar #btnEditAdminTiktok { width: 40px; height: 40px; }
+      body .nav-menu, body .nav-menu > div:not(.d-none):not(.sidebar-app-version) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: .5rem; }
+      body .nav-menu { padding: .25rem 1rem calc(1.25rem + env(safe-area-inset-bottom)); }
+      body .nav-menu > div, body .nav-section-title, body #btnConfirmLogout { grid-column: 1 / -1; }
+      body .nav-section-title { margin: .7rem 0 0 !important; padding: 0 .2rem !important; font-size: .84rem !important; }
+      body .nav-menu .nav-link, body #sidebar.compact .nav-menu .nav-link { justify-content: flex-start; min-height: 54px; margin: 0; padding: .55rem .75rem; border-radius: 13px; background: var(--ace-shell-2); font-size: .88rem; }
+      body .nav-menu .nav-link.active { background: #fff; }
+      body #btnConfirmLogout { justify-content: center !important; margin-top: .4rem !important; background: transparent !important; }
+
+      /* Pages */
+      body #main-content > .container-fluid { padding: .75rem !important; }
+      body .card-custom { padding: 1rem !important; border-radius: 16px !important; }
+      body .kpi-card { padding: .85rem .95rem; }
+      body .kpi-card h3 { font-size: 1.65rem !important; }
+      body .kpi-card small { font-size: .82rem; }
+      body .sys-stat { font-size: 1.6rem; }
+      body .form-control, body .form-select { min-height: 44px; font-size: 16px; }
+      body .btn-sm { min-height: 40px; padding-inline: .6rem; font-size: .85rem; }
+      body #todoStatus { --bs-gutter-y: .5rem; }
+      body #todoStatus .rounded { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: .75rem; padding: .7rem .85rem !important; }
+      body .mobile-card-table tbody tr:not(.data-group-row) { padding: .7rem .85rem .5rem; border: 0 !important; border-radius: 13px; background: var(--lx-bg); }
+      body .mobile-card-table tbody tr:not(.data-group-row) td { border-bottom: 0 !important; background: transparent; box-shadow: none; }
+      body .mobile-card-table tbody tr:not(.data-group-row) td::before { color: var(--lx-muted); font-size: .78rem; font-weight: 400; }
+      body .modal-dialog { margin: .65rem; }
+
+      body:has(#view-login:not(.d-none)) .top-navbar { background: transparent; z-index: 5; }
+      body #view-login.auth-container { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; background: var(--ace-shell); }
+      .login-art { padding: 2.75rem 0 1.5rem; }
+      .login-ring { width: min(56vw, 30vh); }
+      .login-clock b { font-size: min(15vw, 8vh); }
+      .login-clock span { margin-top: .35rem; font-size: .82rem; }
+      body #view-login .card-custom { align-self: stretch; max-width: none; padding: 1.5rem 1.25rem 2rem !important; border-radius: 24px 24px 0 0 !important; background: var(--lx-surface); }
+      body #view-login .login-head { margin-bottom: 1.25rem; }
+      body #view-login .login-logo-img { height: 48px; }
+      body #view-login .login-head h4 { font-size: 1.25rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { body #sidebar { transition: none; } }
   </style>
 </head>
 <body>
@@ -1007,7 +1162,7 @@
     <div class="sidebar-brand d-flex align-items-center justify-content-between">
       <div class="d-flex align-items-center gap-2">
         <img src="data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E" class="sidebar-logo-img" alt="ACE Logo">
-        <span>ACE WORK ATTENDANCE</span>
+        <span class="brand-name">ACE WORK<small>ATTENDANCE</small></span>
       </div>
       <div class="d-flex align-items-center gap-1">
         <button class="btn btn-sm text-light" id="btnSidebarCompact" type="button" title="ย่อ/ขยายแถบเมนู"><i class="fa-solid fa-angles-left"></i></button>
@@ -1129,7 +1284,6 @@
       <a class="mobile-nav-item" data-tab="admin-analytics" href="javascript:void(0)"><i class="fa-solid fa-chart-line"></i><span>ภาพรวม</span></a>
       <a class="mobile-nav-item" data-tab="admin-workgrid" href="javascript:void(0)"><i class="fa-solid fa-table-cells"></i><span>ตารางงาน</span></a>
       <a class="mobile-nav-item" data-tab="admin-overtime" href="javascript:void(0)"><i class="fa-solid fa-business-time"></i><span>OT</span></a>
-      <button id="mobileSearchNav" class="mobile-nav-item d-none" type="button" data-mobile-action="search"><i class="fa-solid fa-magnifying-glass"></i><span>ค้นหา</span></button>
       <button class="mobile-nav-item" type="button" data-mobile-action="menu"><i class="fa-solid fa-bars"></i><span>เมนู</span></button>
     </div>
   </nav>
@@ -1141,15 +1295,16 @@
         <button id="btnToggleSidebar" class="btn btn-light d-none">
           <i class="fa-solid fa-bars"></i>
         </button>
-        <div class="d-flex align-items-center gap-2">
-          <img src="data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E" style="height: 28px;" alt="ACE Logo">
-          <h5 id="pageTitle" class="mb-0 fw-bold text-secondary text-truncate">ACE WORK ATTENDANCE</h5>
+        <div class="page-heading">
+          <h5 id="pageTitle" class="mb-0 text-truncate">ACE WORK ATTENDANCE</h5>
+          <span id="pageGroup"></span>
         </div>
       </div>
 
       <div class="d-flex align-items-center gap-2 gap-md-3">
+        <button id="mobileSearchNav" class="btn btn-sm d-none d-md-none" type="button" data-mobile-action="search" aria-label="ค้นหาประวัติ"><i class="fa-solid fa-magnifying-glass"></i></button>
         <div class="dropdown">
-          <button class="btn btn-sm btn-outline-secondary dropdown-toggle fw-bold" type="button" id="dropdownLang" data-bs-toggle="dropdown">
+          <button class="btn btn-sm btn-outline-secondary dropdown-toggle fw-bold" type="button" id="dropdownLang" data-bs-toggle="dropdown" aria-label="เปลี่ยนภาษา">
             <i class="fa-solid fa-globe me-1"></i> <span id="currentLangLabel">🇹🇭 ไทย</span>
           </button>
           <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownLang">
@@ -1159,8 +1314,8 @@
           </ul>
         </div>
 
-        <span class="badge bg-light text-dark border d-none d-md-inline-block"><i class="fa-solid fa-network-wired me-1"></i> IP: <span id="clientIpDisplay">127.0.0.1</span></span>
-        <span class="server-clock-badge d-none d-sm-inline-flex" id="serverClockBadge" title="เวลาจากเซิร์ฟเวอร์ (Asia/Bangkok)"><i class="fa-solid fa-server text-success"></i><span class="server-clock-label">SERVER</span><span id="serverClockTime">กำลังเชื่อมต่อ...</span></span>
+        <span class="badge client-ip d-none d-md-inline-block"><i class="fa-solid fa-network-wired me-1"></i> IP: <span id="clientIpDisplay">127.0.0.1</span></span>
+        <span class="server-clock-badge d-none d-sm-inline-flex" id="serverClockBadge" title="เวลาจากเซิร์ฟเวอร์ (Asia/Bangkok)"><span id="serverClockTime">กำลังเชื่อมต่อ...</span></span>
         <span class="badge bg-secondary" id="idleClock"><i class="fa-regular fa-clock me-1"></i> <span id="sessionTimer">30:00</span></span>
       </div>
     </header>
@@ -1169,11 +1324,13 @@
 
       <!-- 1. LOGIN VIEW -->
       <section id="view-login" class="auth-container">
+        <div class="login-art" aria-hidden="true">
+          <div class="login-ring" id="loginRing"><div class="login-clock"><b id="loginClockTime">--:--</b><span id="loginClockDate"></span></div></div>
+        </div>
         <div class="card card-custom p-3 p-md-4">
-          <div class="text-center mb-4">
+          <div class="login-head">
             <img src="data:image/svg+xml,%3Csvg%20xmlns=%22http:%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox=%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23e255e6%22%2F%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%238b6fd6%22%2F%3E%3Cstop%20offset=%221%22%20stop-color=%22%234ba3e3%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22240%22%20fill=%22url(%23g)%22%2F%3E%3Ccircle%20cx=%22256%22%20cy=%22256%22%20r=%22206%22%20fill=%22%230b0a12%22%2F%3E%3Cg%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2230%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M104%20312%20L152%20204%20L200%20312%22%2F%3E%3Cpath%20d=%22M300%20222%20A54%2054%200%201%200%20300%20294%22%2F%3E%3Cpath%20d=%22M408%20208%20H344%20V308%20H408%20M344%20258%20H396%22%2F%3E%3C%2Fg%3E%3Crect%20x=%22196%22%20y=%22352%22%20width=%22120%22%20height=%2240%22%20rx=%2220%22%20fill=%22url(%23g)%22%2F%3E%3Ctext%20x=%22256%22%20y=%22380%22%20font-family=%22Arial,Helvetica,sans-serif%22%20font-weight=%22700%22%20font-size=%2224%22%20letter-spacing=%223%22%20fill=%22%23fff%22%20text-anchor=%22middle%22%3ELIVE%3C%2Ftext%3E%3C%2Fsvg%3E" class="login-logo-img mb-2" alt="ACE Logo">
-            <h4 class="fw-bold mt-2 text-dark">ACE WORK ATTENDANCE</h4>
-            <p class="text-muted small">Smart Fingerprint Attendance & Management System</p>
+            <div><h4>ACE WORK ATTENDANCE</h4><p>ระบบบันทึกเวลาและจัดการพนักงาน</p></div>
           </div>
 
           <div id="qrRegisterHint" class="alert alert-info small mb-3 d-none">ลงทะเบียน QR: เลือกชื่อของคุณแล้วใส่รหัสเดิมครั้งเดียว ระบบจะสร้าง QR ส่วนตัวให้</div>
@@ -1361,37 +1518,27 @@
       <section id="view-emp-dashboard" class="d-none">
         <div class="row g-3 g-md-4">
           <div class="col-12 col-md-4">
-            <div class="card card-custom p-3 p-md-4 text-center">
-              <img id="empProfileAvatar" src="" class="avatar-img mx-auto mb-3" style="width:100px; height:100px;" alt="Profile">
-              <h5 id="empProfileName" class="fw-bold mb-1">-</h5>
-              
-              <div class="mb-3">
-                <span class="badge bg-primary px-3 py-2"><i class="fa-solid fa-users me-1"></i> <span data-i18n="lblTeam">ทีม</span>: <span id="empTeamLabel">-</span></span>
+            <div class="emp-side">
+              <div class="card card-custom emp-hero">
+                <div class="emp-who">
+                  <img id="empProfileAvatar" src="" class="avatar-img" alt="">
+                  <div class="min-w-0"><h5 id="empProfileName">-</h5><p><span id="empPosition">-</span> · <span id="empTeamLabel">-</span></p></div>
+                </div>
+                <div class="emp-shift">
+                  <div><span data-i18n="lblWorkStart">เวลาเข้างานกะ:</span><strong id="empWorkStart">-</strong></div>
+                  <div><span data-i18n="lblLateThreshold">เวลาถือว่าสาย:</span><strong id="empLateThreshold">-</strong></div>
+                </div>
+                <dl class="emp-meta">
+                  <dt>รหัสพนักงาน</dt><dd id="empEmployeeId">-</dd>
+                  <dt>TikTok ID</dt><dd id="empTikTokId">-</dd>
+                </dl>
               </div>
-              
-              <ul class="list-group list-group-flush text-start small mb-0">
-                <li class="list-group-item d-flex justify-content-between px-0">
-                  <span class="text-muted">Stage Name:</span> <strong id="empStgeName" class="text-primary">-</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between px-0">
-                  <span class="text-muted">รหัสพนักงาน:</span> <strong id="empEmployeeId" class="text-primary">-</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between px-0">
-                  <span class="text-muted" data-i18n="lblTeam">สังกัดกลุ่ม/ทีม:</span> <strong id="empTeam" class="text-dark">-</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between px-0">
-                  <span class="text-muted">ตำแหน่ง (Position):</span> <strong id="empPosition" class="text-indigo">-</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between px-0">
-                  <span class="text-muted" data-i18n="lblWorkStart">เวลาเข้างานกะ:</span> <strong id="empWorkStart" class="text-success">-</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between px-0">
-                  <span class="text-muted" data-i18n="lblLateThreshold">เวลาถือว่าสาย:</span> <strong id="empLateThreshold" class="text-warning">-</strong>
-                </li>
-                <li class="list-group-item d-flex justify-content-between px-0">
-                  <span class="text-muted">TikTok ID:</span> <strong id="empTikTokId">-</strong>
-                </li>
-              </ul>
+              <div class="emp-quick">
+                <button type="button" data-emp-jump="empLeaveSection"><i class="fa-solid fa-umbrella-beach"></i>ขอลา</button>
+                <button type="button" data-emp-jump="empOvertimeSection"><i class="fa-solid fa-business-time"></i>ส่ง OT</button>
+                <button type="button" data-emp-jump="empCorrectionSection"><i class="fa-solid fa-clock"></i>แก้เวลา</button>
+                <button type="button" data-emp-jump="qr-access"><i class="fa-solid fa-qrcode"></i>QR ของฉัน</button>
+              </div>
             </div>
           </div>
 
@@ -2021,8 +2168,7 @@
         <div class="card card-custom p-3 p-md-4 mb-4 sys-hero">
           <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div>
-              <div class="small text-muted mb-1">ระบบจัดการพนักงาน</div>
-              <h4 class="fw-bold mb-1">ทะเบียนพนักงาน</h4>
+              <h5 class="fw-bold mb-1">พนักงานวันนี้</h5>
               <div class="small text-muted" id="hrSubtitle">กำลังโหลด...</div>
             </div>
             <div class="d-flex flex-wrap gap-2">
@@ -3498,7 +3644,7 @@
     function drawPdfHeaderCanvas_(doc, widthPx, meta, logo) {
       const W = widthPx, H = Math.round(widthPx * 0.085), c = doc.createElement('canvas');
       c.width = W; c.height = H;
-      const ctx = c.getContext('2d'), u = H / 100, font = "'Kanit','IBM Plex Sans Thai',Arial,sans-serif";
+      const ctx = c.getContext('2d'), u = H / 100, font = "'Kanit','Anuphan',Arial,sans-serif";
       const bg = ctx.createLinearGradient(0, 0, W, H);
       bg.addColorStop(0, '#120b26'); bg.addColorStop(0.55, '#2a1650'); bg.addColorStop(1, '#3d2275');
       roundRectPath_(ctx, 0, 0, W, H, 10 * u); ctx.fillStyle = bg; ctx.fill();
@@ -3531,7 +3677,7 @@
     function drawPdfAckCanvas_(doc, widthPx) {
       const W = widthPx, H = Math.round(widthPx * 0.04), c = doc.createElement('canvas');
       c.width = W; c.height = H;
-      const ctx = c.getContext('2d'), u = H / 100, font = "'Kanit','IBM Plex Sans Thai',Arial,sans-serif";
+      const ctx = c.getContext('2d'), u = H / 100, font = "'Kanit','Anuphan',Arial,sans-serif";
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
       const bw = W * 0.5, bx = W - bw;
       roundRectPath_(ctx, bx + 2, 4 * u, bw - 4, H - 8 * u, 12 * u); ctx.fillStyle = '#faf8ff'; ctx.fill();
@@ -3634,7 +3780,7 @@
     function drawReportWatermark_(logo, issuer, alpha) {
       const W = 1600, H = 1130, c = document.createElement('canvas');
       c.width = W; c.height = H;
-      const ctx = c.getContext('2d'), font = "'IBM Plex Sans Thai','Kanit',Tahoma,Arial,sans-serif";
+      const ctx = c.getContext('2d'), font = "'Anuphan','Kanit',Tahoma,Arial,sans-serif";
       ctx.translate(W / 2, H / 2); ctx.rotate(-28 * Math.PI / 180);
       ctx.globalAlpha = alpha;
       if (logo) { try { ctx.drawImage(logo, -120, -330, 240, 240); } catch (e) {} }
@@ -4134,6 +4280,9 @@
       $('#newAdminPassword, #confirmAdminPassword').on('input', function() { updatePasswordCheck('#newAdminPassword', '#confirmAdminPassword', '#adminPasswordCheck', false); });
 
       $('#btnToggleSidebar, #btnCloseSidebar, #sidebarOverlay').on('click', toggleSidebar);
+      setupPageTitle_();
+      renderLoginClock_();
+      window.setInterval(renderLoginClock_, 1000);
       try {
         if (localStorage.getItem('ace_sidebar_compact_v1') === '1' && window.innerWidth > 768) {
           $('#sidebar').addClass('compact');
@@ -4325,7 +4474,7 @@
       $('.mobile-bottom-nav [data-mobile-action="menu"]').on('click', function() {
         toggleSidebar();
       });
-      $('.mobile-bottom-nav [data-mobile-action="search"]').on('click', function() {
+      $('#mobileSearchNav').on('click', function() {
         $('.nav-link[data-tab], .mobile-nav-item').removeClass('active');
         $(this).addClass('active');
         switchTab('super-audit-search');
@@ -4557,7 +4706,6 @@
       if (currentUser.userType === 'Employee') {
         $('#sidebarUserName').text(currentUser.stgeName + ' [' + currentUser.team + ']');
         $('#sidebarUserRole').text('ทีม: ' + currentUser.team);
-        $('#pageTitle').text('ACE WORK ATTENDANCE | ' + currentUser.stgeName);
         $('#btnEditAdminTiktok').addClass('d-none');
         
         $('#navEmployee').removeClass('d-none');
@@ -4570,7 +4718,6 @@
       } else {
         $('#sidebarUserName').text(currentUser.name || currentUser.username);
         $('#sidebarUserRole').text(currentUser.role);
-        $('#pageTitle').text('ACE WORK ATTENDANCE | ระบบจัดการเวลาเข้า-ออกงาน');
         $('#btnEditAdminTiktok').removeClass('d-none');
         
         $('#navEmployee').addClass('d-none');
@@ -4669,7 +4816,7 @@
         data: {
           labels: teamLabels.length > 0 ? teamLabels : ['ไม่มีข้อมูล'],
           datasets: [
-            { label: 'ปกติ', data: teamNormals, backgroundColor: '#4f46e5' },
+            { label: 'ปกติ', data: teamNormals, backgroundColor: '#22c55e' },
             { label: 'สาย', data: teamLates, backgroundColor: '#f59e0b' }
           ]
         },
@@ -5354,7 +5501,7 @@
         data: {
           labels: labels.length > 0 ? labels : ['ไม่มีข้อมูล'],
           datasets: [
-            { label: 'ปกติ', data: normalData, backgroundColor: '#4f46e5' },
+            { label: 'ปกติ', data: normalData, backgroundColor: '#22c55e' },
             { label: 'สาย', data: lateData, backgroundColor: '#f59e0b' }
           ]
         },
@@ -6753,7 +6900,7 @@ function handleAddMemberToTeam(e) {
     function switchTab(tabName) {
       window.aceCurrentTab = tabName;
       if (typeof appFormDirty !== 'undefined') appFormDirty = false;
-      $('.mobile-nav-item').each(function() { $(this).toggleClass('active', $(this).data('tab') === tabName); });
+      $('.mobile-nav-item, #sidebar .nav-link').each(function() { $(this).toggleClass('active', $(this).data('tab') === tabName); });
       if (tabName === 'emp-dashboard' || tabName === 'emp-history' || tabName === 'emp-overtime' || tabName === 'emp-leave') {
         showView('view-emp-dashboard');
         window.setTimeout(function() {
@@ -6834,6 +6981,42 @@ function handleAddMemberToTeam(e) {
       $('#' + viewId).removeClass('d-none');
     }
 
+    /* Top bar shows the page that is open: name and group come from the active menu item, so
+       pages added by the ACE modules are named without extra code. */
+    function refreshPageTitle_() {
+      const link = document.querySelector('#sidebar .nav-link.active') || document.querySelector('.mobile-nav-item.active[data-tab]');
+      if (!currentUser || !link) return;
+      const label = link.querySelector('span:not(.badge)') || link;
+      let title = !link.closest('#navEmployee, #navAdmin, #navSuperAdmin') ? null : link.previousElementSibling;
+      while (title && !title.classList.contains('nav-section-title')) title = title.previousElementSibling;
+      const name = label.textContent.trim(), group = title ? title.textContent.trim() : '';
+      if ($('#pageTitle').text() !== name) {
+        $('#pageTitle').text(name);
+        if (window.innerWidth > 768) link.scrollIntoView({ block: 'nearest' });
+      }
+      if ($('#pageGroup').text() !== group) $('#pageGroup').text(group);
+    }
+
+    function setupPageTitle_() {
+      const menu = document.querySelector('#sidebar .nav-menu');
+      if (menu && window.MutationObserver) new MutationObserver(refreshPageTitle_).observe(menu, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+      $('[data-emp-jump]').on('click', function() {
+        const target = this.getAttribute('data-emp-jump');
+        if (target === 'qr-access') { $('#sidebar .nav-link[data-tab="qr-access"]').trigger('click'); return; }
+        const section = document.getElementById(target);
+        if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    function renderLoginClock_() {
+      if ($('#view-login').hasClass('d-none')) return;
+      const now = new Date(window.serverClockBaseEpoch ? window.serverClockBaseEpoch + (Date.now() - window.serverClockBaseClient) : Date.now());
+      const zone = { timeZone: 'Asia/Bangkok' };
+      $('#loginClockTime').text(now.toLocaleTimeString('en-GB', Object.assign({ hour: '2-digit', minute: '2-digit' }, zone)));
+      $('#loginClockDate').text(now.toLocaleDateString('th-TH', Object.assign({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, zone)));
+      document.getElementById('loginRing').style.setProperty('--sweep', ((now.getUTCMinutes() * 60 + now.getUTCSeconds()) / 10) + 'deg');
+    }
+
     function toggleSidebar() {
       if (window.innerWidth <= 768) {
         const open = !$('#sidebar').hasClass('active');
@@ -6857,6 +7040,7 @@ function handleAddMemberToTeam(e) {
         showView('view-login');
         $('#sidebar').addClass('d-none');
         $('body').removeClass('mobile-nav-visible sidebar-open');
+        renderLoginClock_();
         $('#sidebar').removeClass('active');
         $('#sidebarOverlay').removeClass('active');
         $('#btnToggleSidebar').addClass('d-none');
@@ -6884,12 +7068,11 @@ function handleAddMemberToTeam(e) {
 
     function loadEmployeeDashboardData() {
       $('#empProfileName').text(currentUser.stgeName);
-      $('#empStgeName').text(currentUser.stgeName);
       $('#empEmployeeId').text(currentUser.employeeId || '-');
-      $('#empTeam, #empTeamLabel').text(currentUser.team);
+      $('#empTeamLabel').text(currentUser.team);
       $('#empPosition').text(currentUser.role || currentUser.position || 'พนักงาน');
-      $('#empWorkStart').text(currentUser.workStart);
-      $('#empLateThreshold').text(currentUser.lateThreshold);
+      $('#empWorkStart').text(String(currentUser.workStart || '-').slice(0, 5));
+      $('#empLateThreshold').text(String(currentUser.lateThreshold || '-').slice(0, 5));
       $('#empTikTokId').text(currentUser.idTikTok || '-');
 
       const selectedMonth = $('#inputEmpMonthFilter').val();
@@ -9187,7 +9370,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.16.0';
+    const CLIENT_APP_VERSION = '1.17.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -9675,7 +9858,7 @@ function handleSavePositions() {
       const n = qr.getModuleCount(), cell = Math.floor(size / (n + 8)), pad = Math.floor((size - cell * n) / 2);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(x, y, size, size);
-      ctx.fillStyle = '#0f0e17';
+      ctx.fillStyle = '#121117';
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(x + pad + c * cell, y + pad + r * cell, cell, cell);
     }
     function qrPlainImage_(text) {
@@ -9688,7 +9871,7 @@ function handleSavePositions() {
       const canvas = document.createElement('canvas');
       canvas.width = 640; canvas.height = 860;
       const ctx = canvas.getContext('2d');
-      const font = '"IBM Plex Sans Thai", Kanit, sans-serif';
+      const font = '"Anuphan", Kanit, sans-serif';
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, 640, 860);
       const g = ctx.createLinearGradient(0, 0, 640, 0);
@@ -9700,7 +9883,7 @@ function handleSavePositions() {
       ctx.font = '600 26px ' + font;
       ctx.fillText('ACE WORK ATTENDANCE', 320, 66);
       drawQr_(ctx, card.url, 45, 90, 550);
-      ctx.fillStyle = '#0f0e17';
+      ctx.fillStyle = '#121117';
       ctx.font = '600 46px ' + font;
       ctx.fillText(String(card.stgeName || ''), 320, 704, 580);
       ctx.fillStyle = '#686676';
@@ -9976,7 +10159,7 @@ function handleSavePositions() {
        colours set by the page are mapped by hue to the theme's colours. */
     (function themeCharts() {
       if (!window.Chart) return;
-      const P = { green: [75, 140, 214], gold: [217, 79, 217], red: [190, 52, 95], ink: [114, 84, 204], stone: [160, 158, 176] };
+      const P = { green: [114, 84, 204], gold: [232, 162, 58], red: [201, 62, 62], ink: [63, 155, 224], stone: [160, 158, 176] };
       function parse(c) {
         if (typeof c !== 'string') return null;
         let m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
@@ -9997,12 +10180,12 @@ function handleSavePositions() {
         return 'rgba(' + t[0] + ',' + t[1] + ',' + t[2] + ',' + v[3] + ')';
       }
       function mapValue(v) { return Array.isArray(v) ? v.map(mapColor) : mapColor(v); }
-      Chart.defaults.font.family = "'IBM Plex Sans Thai', 'Kanit', system-ui, sans-serif";
+      Chart.defaults.font.family = "'Anuphan', 'Kanit', system-ui, sans-serif";
       Chart.defaults.color = '#686676';
       Chart.defaults.borderColor = '#efeef4';
       Chart.defaults.plugins.legend.labels.boxWidth = 10;
       Chart.defaults.plugins.legend.labels.boxHeight = 10;
-      Chart.defaults.plugins.tooltip.backgroundColor = '#0f0e17';
+      Chart.defaults.plugins.tooltip.backgroundColor = '#121117';
       Chart.defaults.plugins.tooltip.cornerRadius = 8;
       Chart.defaults.elements.line.borderWidth = 2;
       Chart.defaults.elements.point.radius = 0;
@@ -10078,7 +10261,7 @@ function handleSavePositions() {
         if (key === lastKey) return;
         lastKey = key;
         var svg = '\x3Csvg xmlns="http:\/\/www.w3.org\/2000\/svg" width="360" height="220">' +
-          '\x3Cg transform="rotate(-24 180 110)" fill="#1b1b1a" fill-opacity="0.07" font-family="IBM Plex Sans Thai, Sarabun, sans-serif" text-anchor="middle">' +
+          '\x3Cg transform="rotate(-24 180 110)" fill="#1b1b1a" fill-opacity="0.07" font-family="Anuphan, Sarabun, sans-serif" text-anchor="middle">' +
           '\x3Ctext x="180" y="104" font-size="15" font-weight="600">' + xml(line1) + '\x3C/text>' +
           '\x3Ctext x="180" y="126" font-size="12">' + xml(line2) + '\x3C/text>\x3C/g>\x3C/svg>';
         node.style.backgroundImage = 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")';
