@@ -778,9 +778,9 @@ function aceHubActiveFacts_(periods) {
   return stored.filter(function(f) { return f.unit !== 'DIAMONDS' || months.indexOf(f.date.slice(0, 7)) < 0; }).concat(linked);
 }
 
-// One month tab → facts. People are matched to the roster by stage name + team, then by a stage name
-// that only one person has; anyone else still counts for the team and the company.
-function aceHubSheetFacts_(data, people) {
+// Finds who a sheet name is: by stage name + team, then by a stage name that only one person has.
+// Returns function(name, team) → { personId, stgeName, team spelled as on the roster }.
+function aceHubSheetMatcher_(people) {
   var byNameTeam = {}, byName = {}, teamNames = {};
   people.forEach(function(p) {
     var key = workGridNameKey_(p.stgeName);
@@ -789,16 +789,23 @@ function aceHubSheetFacts_(data, people) {
     byNameTeam[key + '|' + revenueTeamKey_(p.team)] = p;
     (byName[key] = byName[key] || []).push(p);
   });
+  return function(name, team) {
+    var key = workGridNameKey_(name);
+    var person = byNameTeam[key + '|' + revenueTeamKey_(team)] || (byName[key] && byName[key].length === 1 ? byName[key][0] : null);
+    return { personId: person ? person.personId : 'S:' + name + '|' + team, stgeName: person ? person.stgeName : name, team: teamNames[revenueTeamKey_(team)] || team };
+  };
+}
+
+// One month tab → facts. Someone who is not on the roster still counts for the team and the company.
+function aceHubSheetFacts_(data, people) {
+  var match = aceHubSheetMatcher_(people);
   var facts = [];
   data.rows.forEach(function(r) {
-    var key = workGridNameKey_(r.name);
-    var person = byNameTeam[key + '|' + revenueTeamKey_(r.team)] || (byName[key] && byName[key].length === 1 ? byName[key][0] : null);
-    var personId = person ? person.personId : 'S:' + r.name + '|' + r.team;
-    var team = teamNames[revenueTeamKey_(r.team)] || r.team;
+    var who = match(r.name, r.team);
     r.days.forEach(function(v, i) {
       if (v === null) return;
       var date = data.month + '-' + String(i + 1).padStart(2, '0');
-      facts.push({ factId: '', importKey: '', date: date, personId: personId, stgeName: person ? person.stgeName : r.name, team: team, channel: '', unit: 'DIAMONDS',
+      facts.push({ factId: '', importKey: '', date: date, personId: who.personId, stgeName: who.stgeName, team: who.team, channel: '', unit: 'DIAMONDS',
         value: v, dataStatus: v === 0 ? 'TRUE_ZERO' : 'RECORDED', sessions: 0, liveMinutes: 0, source: 'SHEET:' + data.sheetName, jobId: '' });
     });
   });
@@ -817,6 +824,7 @@ function aceHubStoredFacts_() {
   });
 }
 
+// Targets set in this system (ACE_KPI_TARGETS).
 function aceHubActiveTargets_() {
   return aceHubReadObjects_(ACE_HUB_SHEETS.TARGETS).filter(function(t) { return String(t.RowStatus || 'ACTIVE') === 'ACTIVE'; }).map(function(t) {
     var periodRaw = t.Period instanceof Date ? Utilities.formatDate(t.Period, ACE_HUB_TZ, 'yyyy-MM') : String(t.Period || '').replace(/^'/, '').slice(0, 7);
@@ -824,6 +832,173 @@ function aceHubActiveTargets_() {
       unit: String(t.Unit || '').toUpperCase(), targetValue: Number(t.TargetValue), version: Number(t.Version) || 1, note: String(t.Note || ''),
       createdBy: String(t.CreatedBy || ''), createdAt: String(t.CreatedAt || '') };
   });
+}
+
+// Rows of another tab of the ACE Content sheet, read-only and through the same short cache as the
+// running month. columns: { field: header text }, optional: fields that may be missing.
+// Returns { rows: [{ field: raw value, dates as text }], readAt }; throws when it cannot be read.
+var ACE_HUB_TAB_MEMO = {};
+function aceHubReadContentTab_(tabName, columns, optional) {
+  if (ACE_HUB_TAB_MEMO[tabName]) return ACE_HUB_TAB_MEMO[tabName];
+  var sourceId = workGridSourceId_();
+  var key = 'CONTENT_TAB_V1_' + tabName + '_' + sourceId;
+  var data = cacheGetLarge_(key);
+  if (!data) {
+    var book;
+    try { book = SpreadsheetApp.openById(sourceId); } catch (e) { throw new Error('เปิดชีต ACE Content ไม่ได้ (ตรวจสิทธิ์ของบัญชีที่รันระบบ)'); }
+    var sheet = book.getSheetByName(tabName);
+    if (!sheet) throw new Error('ไม่พบแผ่นงาน ' + tabName + ' ในชีต');
+    var values = sheet.getDataRange().getValues();
+    var head = values[0].map(function(h) { return String(h).trim().toLowerCase(); });
+    var fields = Object.keys(columns), at = {};
+    fields.forEach(function(f) {
+      at[f] = head.indexOf(columns[f].toLowerCase());
+      if (at[f] < 0 && (optional || []).indexOf(f) < 0) throw new Error('ไม่พบคอลัมน์ ' + columns[f] + ' ในแผ่นงาน ' + tabName);
+    });
+    data = { readAt: nowText_(), rows: values.slice(1).map(function(r) {
+      var row = {};
+      fields.forEach(function(f) {
+        var v = at[f] < 0 ? '' : r[at[f]];
+        row[f] = v instanceof Date ? Utilities.formatDate(v, ACE_HUB_TZ, f === 'month' ? 'yyyy-MM' : 'yyyy-MM-dd HH:mm') : (typeof v === 'number' ? v : String(v === null || v === undefined ? '' : v).trim());
+      });
+      return row;
+    }) };
+    cachePutLarge_(key, data, REVENUE_TTL_);
+  }
+  ACE_HUB_TAB_MEMO[tabName] = data;
+  return data;
+}
+
+// Rows of KPI_Targets: { rows: [{ name, value, by, at, month }], readAt }.
+function aceHubReadTargetTab_() {
+  var tab = aceHubReadContentTab_('KPI_Targets', { name: 'VJ_Name', value: 'Target_Diamond', by: 'UpdatedBy', at: 'UpdatedAt', month: 'month' }, ['by', 'at']);
+  return { readAt: tab.readAt, rows: tab.rows.filter(function(r) { return r.name !== ''; }).map(function(r) {
+    return { name: String(r.name), value: revenueNumber_(r.value), by: String(r.by), at: String(r.at), month: r.month };
+  }) };
+}
+
+// Total_Hours is typed as hours.minutes: 5.3 is 5:30 and 5.12 is 5:12. .6 to .9 cannot be tens of
+// minutes, so 5.8 is read as 5:08 and marked unclear. Returns { minutes, unclear } or null.
+function aceHubLiveMinutes_(value) {
+  var n = revenueNumber_(value);
+  if (n === null || n < 0) return null;
+  var hours = Math.floor(n + 1e-9);
+  var part = Math.round((n - hours) * 100);
+  if (part < 60) return { minutes: hours * 60 + part, unclear: false };
+  return { minutes: hours * 60 + (part % 10 === 0 ? part / 10 : 0), unclear: true };
+}
+
+// LIVE hours per team of one month (tab ACEB_Export_Metadata) and Diamonds per LIVE hour, up to cutoff.
+// Diamonds per hour uses only team days that have both hours and an amount; 0 hours means not filled in.
+// Returns { ok, error, readAt, org, teams: [{ team, minutes, days, pairedDays, amountDays, perHour }], checks: [text] }.
+function aceHubLiveHours_(period, cutoff, facts) {
+  var out = { ok: false, error: '', readAt: '', org: null, teams: [], checks: [] };
+  var tab;
+  try { tab = aceHubReadContentTab_('ACEB_Export_Metadata', { month: 'Month_Sheet', day: 'Day', team: 'Team', hours: 'Total_Hours' }); }
+  catch (e) { out.error = String(e && e.message || e).slice(0, 200); return out; }
+  out.ok = true;
+  out.readAt = tab.readAt;
+  var amount = {}, names = {}; // team key → { date: Diamonds }
+  facts.forEach(function(f) {
+    if (f.unit !== 'DIAMONDS' || f.date.slice(0, 7) !== period || f.date > cutoff || !f.team) return;
+    var key = revenueTeamKey_(f.team);
+    names[key] = f.team;
+    amount[key] = amount[key] || {};
+    amount[key][f.date] = (amount[key][f.date] || 0) + f.value;
+  });
+  var latest = {}, days = Number(monthLastDay_(period).slice(8, 10)); // the last row of a team and day wins
+  tab.rows.forEach(function(r) {
+    var day = Number(r.day);
+    if (!r.team || !(day >= 1 && day <= days) || !workGridMonthSheetMatch_(r.month, period)) return;
+    latest[revenueTeamKey_(r.team) + '|' + day] = { key: revenueTeamKey_(r.team), team: String(r.team), date: period + '-' + String(day).padStart(2, '0'), raw: r.hours };
+  });
+  var byTeam = {}, unclear = [], ahead = [];
+  Object.keys(latest).forEach(function(k) {
+    var r = latest[k], live = aceHubLiveMinutes_(r.raw);
+    if (!live || !live.minutes) return;
+    var label = (names[r.key] || r.team) + ' วันที่ ' + Number(r.date.slice(8));
+    if (r.date > cutoff) { if (r.date > todayKey_()) ahead.push(label); return; }
+    if (live.unclear) unclear.push(label + ' (' + r.raw + ')');
+    var t = byTeam[r.key] = byTeam[r.key] || { team: names[r.key] || r.team, minutes: 0, days: 0, pairedDays: 0, pairedMinutes: 0, pairedAmount: 0 };
+    t.minutes += live.minutes;
+    t.days++;
+    var value = (amount[r.key] || {})[r.date];
+    if (value !== undefined) { t.pairedDays++; t.pairedMinutes += live.minutes; t.pairedAmount += value; }
+  });
+  var org = { minutes: 0, days: 0, pairedDays: 0, pairedMinutes: 0, pairedAmount: 0, amountDays: 0 };
+  Object.keys(amount).forEach(function(key) { if (!byTeam[key]) byTeam[key] = { team: names[key], minutes: 0, days: 0, pairedDays: 0, pairedMinutes: 0, pairedAmount: 0 }; });
+  out.teams = Object.keys(byTeam).map(function(key) {
+    var t = byTeam[key];
+    t.amountDays = Object.keys(amount[key] || {}).filter(function(d) { return amount[key][d] > 0; }).length;
+    Object.keys(org).forEach(function(f) { org[f] += t[f]; });
+    t.perHour = t.pairedMinutes ? t.pairedAmount / (t.pairedMinutes / 60) : null;
+    return t;
+  }).sort(function(a, b) { return (b.perHour || 0) - (a.perHour || 0) || a.team.localeCompare(b.team); });
+  org.perHour = org.pairedMinutes ? org.pairedAmount / (org.pairedMinutes / 60) : null;
+  out.org = org;
+  if (unclear.length) out.checks.push('นาทีเกิน 59 จึงอ่าน 5.8 เป็น 5 ชม. 8 นาที: ' + unclear.join(', '));
+  if (ahead.length) out.checks.push('กรอกชั่วโมงในวันที่ยังไม่ถึง: ' + ahead.join(', '));
+  return out;
+}
+
+// Targets of one month as the KPI pages use them: set in this system, plus the VJ targets of the sheet.
+// - A target set in this system wins over the sheet for the same person, team or company.
+// - 0 or an empty cell in the sheet means that no target is set, as in ACE LIVE Tracking.
+// - The sheet has no team or company targets, so these are the sum of the VJ targets.
+// - A name without a row in that month's tab is listed in unmatched and not counted.
+// Returns { targets, sheet: { ok, error, readAt, people, unmatched: [name], withoutTarget: [name · team] } }.
+function aceHubTargetsWithSheet_(period, people) {
+  var stored = aceHubActiveTargets_();
+  var info = { ok: false, error: '', readAt: '', people: 0, unmatched: [], withoutTarget: [] };
+  var tab, month;
+  try {
+    tab = aceHubReadTargetTab_();
+    month = readRevenueMonths_([period], false).byMonth[period];
+  } catch (e) {
+    info.error = String(e && e.message || e).slice(0, 200);
+    return { targets: stored, sheet: info };
+  }
+  info.ok = true;
+  info.readAt = tab.readAt;
+  var latest = {}; // the last row of a name wins
+  tab.rows.forEach(function(r) { if (workGridMonthSheetMatch_(r.month, period)) latest[workGridNameKey_(r.name)] = r; });
+  var asked = Object.keys(latest).filter(function(k) { return latest[k].value > 0; });
+  if (!asked.length || !month || !month.ok) {
+    info.unmatched = asked.map(function(k) { return latest[k].name; });
+    return { targets: stored, sheet: info };
+  }
+
+  // Everyone in the month tab once. A name in two teams belongs to the team with the larger amount.
+  var match = aceHubSheetMatcher_(people);
+  var members = {}, order = [];
+  month.rows.forEach(function(r) {
+    var who = match(r.name, r.team);
+    var total = r.days.reduce(function(a, v) { return a + (v || 0); }, 0);
+    var id = workGridNameKey_(r.name);
+    if (!members[id]) order.push(id);
+    if (!members[id] || total > members[id].total) members[id] = { who: who, total: total };
+  });
+  info.unmatched = asked.filter(function(k) { return !members[k]; }).map(function(k) { return latest[k].name; });
+
+  var make = function(type, id, value, note, by, at, label) {
+    return { targetId: '', scopeType: type, scopeId: id, period: period, unit: 'DIAMONDS', targetValue: value, version: 0, note: note, createdBy: by, createdAt: at, source: 'SHEET', label: label };
+  };
+  var linked = [], teams = {}, org = { sum: 0, set: 0, missing: 0 };
+  order.forEach(function(id) {
+    var who = members[id].who, row = latest[id];
+    var own = aceHubFindTarget_(stored, 'PERSON', who.personId, period, 'DIAMONDS');
+    var value = own ? own.targetValue : (row && row.value > 0 ? row.value : 0);
+    var team = teams[who.team] = teams[who.team] || { sum: 0, set: 0, missing: 0 };
+    [team, org].forEach(function(g) { g.sum += value; if (value > 0) g.set++; else g.missing++; });
+    if (!(value > 0)) info.withoutTarget.push(who.stgeName + ' · ' + who.team);
+    else if (!own) { info.people++; linked.push(make('PERSON', who.personId, value, 'จากชีต KPI_Targets', row.by, row.at, who.stgeName + ' · ' + who.team)); }
+  });
+  var sumNote = function(g) { return 'รวมเป้ารายคน ' + g.set + ' คน' + (g.missing ? ' · อีก ' + g.missing + ' คนยังไม่มีเป้า' : ''); };
+  Object.keys(teams).forEach(function(t) {
+    if (t && teams[t].sum > 0 && !aceHubFindTarget_(stored, 'TEAM', t, period, 'DIAMONDS')) linked.push(make('TEAM', t, teams[t].sum, sumNote(teams[t]), '', '', ''));
+  });
+  if (org.sum > 0 && !aceHubFindTarget_(stored, 'ORG', 'ORG', period, 'DIAMONDS')) linked.push(make('ORG', 'ORG', org.sum, sumNote(org), '', '', ''));
+  return { targets: stored.concat(linked), sheet: info };
 }
 
 function aceHubFindTarget_(targets, scopeType, scopeId, period, unit) {
@@ -897,7 +1072,7 @@ function aceHubScopeKpi_(ss, scopeType, scopeId, period, unit, asOf, shared) {
   var kpi = aceHubComputeKpi_({ period: period, cutoff: cutoff, unit: unit, target: target ? target.targetValue : null,
     calendar: calendar, daily: daily, coverage: coverage, settings: settings });
   kpi.scopeType = scopeType; kpi.scopeId = scopeId;
-  kpi.targetRef = target ? { targetId: target.targetId, version: target.version } : null;
+  kpi.targetRef = target ? { targetId: target.targetId, version: target.version, source: target.source || '', note: target.source ? target.note : '' } : null;
   kpi.calendarBasis = scopeType === 'PERSON' ? 'วันทำงานของบุคคล (ตารางรายคน/ทีม) หักวันหยุดและวันลาที่อนุมัติ'
     : (scopeType === 'TEAM' ? 'วันทำงานของทีมตามกะเวลา หักวันหยุด' : 'วันทำงานมาตรฐาน (DEFAULT) หักวันหยุดทั้งบริษัท');
   kpi.coverageBasis = scopeType === 'PERSON' ? 'วันทำงานที่มียอด ÷ วันทำงานที่ผ่านมา' : 'คน-วันที่มียอด ÷ คน-วันทำงานที่ผ่านมา';
@@ -912,7 +1087,8 @@ function aceHubShared_(ss, period, storedOnly) {
   var context = leaveContext_(ss);
   context.people = people;
   context.approvedLeaves = readLeaves_(ss).filter(function(l) { return l.status === 'Approved'; });
-  return { settings: aceHubSettings_(), people: people, facts: storedOnly ? aceHubStoredFacts_() : aceHubActiveFacts_(period ? [period, aceHubPrevPeriod_(period)] : null), targets: aceHubActiveTargets_(), context: context };
+  return { settings: aceHubSettings_(), people: people, facts: storedOnly ? aceHubStoredFacts_() : aceHubActiveFacts_(period ? [period, aceHubPrevPeriod_(period)] : null),
+    targets: storedOnly || !period ? aceHubActiveTargets_() : aceHubTargetsWithSheet_(period, people).targets, context: context };
 }
 
 function aceHubNormalizeScope_(scope) {
@@ -968,7 +1144,7 @@ function aceGetDashboard(clientUser, scope, period, unit, asOf) {
       });
       var lastImport = aceHubReadObjects_(ACE_HUB_SHEETS.IMPORT_JOBS).filter(function(j) { return String(j.Status) === 'COMMITTED'; })
         .map(function(j) { return String(j.CreatedAt || ''); }).sort().pop() || '';
-      return { kpi: kpi, teamMatrix: matrix, freshness: { lastImportAt: lastImport, lastFactDate: kpi.lastFactDate, cutoff: kpi.cutoff, sheetReadAt: ACE_HUB_SHEET_LINK.readAt, sheetError: ACE_HUB_SHEET_LINK.error },
+      return { kpi: kpi, teamMatrix: matrix, live: u === 'DIAMONDS' ? aceHubLiveHours_(period, kpi.cutoff, shared.facts) : null, freshness: { lastImportAt: lastImport, lastFactDate: kpi.lastFactDate, cutoff: kpi.cutoff, sheetReadAt: ACE_HUB_SHEET_LINK.readAt, sheetError: ACE_HUB_SHEET_LINK.error },
         source: (ACE_HUB_SHEET_LINK.ok && u === 'DIAMONDS' ? 'ชีตรายเดือน ACE Content (อ่านอัตโนมัติ)' : 'ACE_KPI_DAILY (นำเข้าแล้ว)') + ' + วันทำงาน/วันลา/วันหยุดจากระบบเดิม' };
     });
   });
@@ -1433,9 +1609,11 @@ function aceListImportJobs(clientUser) {
 
 function aceListTargets(clientUser, period) {
   return aceHubRun_(clientUser, 'kpi.view', function() {
-    var all = aceHubActiveTargets_();
-    var list = aceHubValidPeriod_(period) ? all.filter(function(t) { return t.period === period; }) : all;
-    return { targets: list.sort(function(a, b) { return a.scopeType.localeCompare(b.scopeType) || a.scopeId.localeCompare(b.scopeId) || a.unit.localeCompare(b.unit); }) };
+    var month = aceHubValidPeriod_(period);
+    var read = month ? aceHubTargetsWithSheet_(period, aceHubPeople_(getDatabase())) : { targets: aceHubActiveTargets_(), sheet: null };
+    var list = month ? read.targets.filter(function(t) { return t.period === period; }) : read.targets;
+    var order = ['ORG', 'TEAM', 'PERSON'];
+    return { sheet: read.sheet, targets: list.sort(function(a, b) { return order.indexOf(a.scopeType) - order.indexOf(b.scopeType) || a.scopeId.localeCompare(b.scopeId) || a.unit.localeCompare(b.unit); }) };
   });
 }
 
