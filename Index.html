@@ -2360,8 +2360,8 @@
       <!-- QR SIGN-IN & LINKS TO THE OTHER ACE SYSTEMS -->
       <section id="view-qr-access" class="d-none">
         <div class="card card-custom p-3 p-md-4 mb-4">
-          <h5 class="fw-bold mb-1"><i class="fa-solid fa-grip text-primary me-2"></i>ระบบ ACE</h5>
-          <p class="small text-muted mb-3">กดเพื่อเปิดระบบ หรือสแกน QR ของระบบด้วยมือถือ</p>
+          <h5 class="fw-bold mb-1"><i class="fa-solid fa-grip text-primary me-2"></i>ACE CENTRAL · ระบบ ACE ทั้งหมด</h5>
+          <p class="small text-muted mb-3">กดเพื่อเปิดระบบโดยไม่ต้องล็อกอินซ้ำ หรือสแกน QR ของระบบด้วยมือถือ</p>
           <div class="qr-systems" id="qrSystems"></div>
         </div>
         <div class="card card-custom p-3 p-md-4 mb-4">
@@ -2380,6 +2380,8 @@
             <form id="formQrLinks" class="row g-3">
               <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_portal">ACE Portal</label><input type="url" class="form-control form-control-sm" id="qrLink_portal" maxlength="500" placeholder="https://"></div>
               <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_live">ACE Live Tracking</label><input type="url" class="form-control form-control-sm" id="qrLink_live" maxlength="500" placeholder="https://"></div>
+              <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_tracking">ACE Tracking (KPI &amp; Bonus)</label><input type="url" class="form-control form-control-sm" id="qrLink_tracking" maxlength="500" placeholder="https://"></div>
+              <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_tiktok">TikTok User Management</label><input type="url" class="form-control form-control-sm" id="qrLink_tiktok" maxlength="500" placeholder="https://"></div>
               <div class="col-12"><button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i>บันทึกลิงก์</button></div>
             </form>
           </div>
@@ -2389,7 +2391,7 @@
             <div class="mb-3 d-none" id="ssoSecretBox">
               <label class="form-label small fw-bold" for="ssoSecret">รหัสเชื่อมระบบ (แสดงครั้งเดียว)</label>
               <div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="ssoSecret" readonly><button type="button" class="btn btn-outline-secondary" id="btnSsoCopy">คัดลอก</button></div>
-              <p class="small text-muted mt-2 mb-0">เปิดโปรเจกต์ Apps Script ของ ACE Portal และ ACE Live Tracking ไปที่ การตั้งค่าโปรเจ็กต์ แล้วเพิ่ม Script Property ชื่อ <strong>ACE_SSO_SECRET</strong> ใส่รหัสนี้ทั้งสองที่ ใครมีรหัสนี้ปลอมเป็นผู้ใช้คนอื่นได้ อย่าส่งต่อในแชต</p>
+              <p class="small text-muted mt-2 mb-0">เปิดโปรเจกต์ Apps Script ของ ACE Portal, ACE Live Tracking, ACE Tracking และ TikTok User Management ไปที่ การตั้งค่าโปรเจ็กต์ แล้วเพิ่ม Script Property ชื่อ <strong>ACE_SSO_SECRET</strong> ใส่รหัสนี้ทั้งสองที่ ใครมีรหัสนี้ปลอมเป็นผู้ใช้คนอื่นได้ อย่าส่งต่อในแชต</p>
             </div>
             <div><button type="button" class="btn btn-outline-primary btn-sm" id="btnSsoCreate">สร้างรหัสเชื่อม</button></div>
           </div>
@@ -11157,7 +11159,7 @@ function handleSavePositions() {
     let qrMineTimer = 0;
     let qrRegisterImage = '';
     let qrRegistering = false;
-    const QR_SYSTEM_ICONS = { work: 'fa-clipboard-user', portal: 'fa-building-user', live: 'fa-tower-broadcast' };
+    const QR_SYSTEM_ICONS = { work: 'fa-clipboard-user', portal: 'fa-building-user', live: 'fa-tower-broadcast', tracking: 'fa-chart-line', tiktok: 'fa-users-viewfinder' };
 
     function qrPersonKey_(p) { return JSON.stringify([p.employeeId, p.stgeName, p.team]); }
 
@@ -11509,7 +11511,7 @@ function handleSavePositions() {
       });
       $('#formQrLinks').on('submit', function(e) {
         e.preventDefault();
-        callServer('saveSystemLinks', [currentUser, { portal: $('#qrLink_portal').val(), live: $('#qrLink_live').val() }, clientIp], function(res) {
+        callServer('saveSystemLinks', [currentUser, { portal: $('#qrLink_portal').val(), live: $('#qrLink_live').val(), tracking: $('#qrLink_tracking').val(), tiktok: $('#qrLink_tiktok').val() }, clientIp], function(res) {
           showModalAlert(res.success ? 'บันทึกแล้ว' : 'บันทึกไม่ได้', res.message, res.success ? 'success' : 'error');
           if (res.success) loadQrAccess_();
         }, 'กำลังบันทึก...');

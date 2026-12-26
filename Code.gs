@@ -1506,7 +1506,10 @@ const SYSTEM_LINKS_PROP_ = 'ACE_SYSTEM_LINKS';
 // url: used until a Super Admin saves the links; a link saved as blank stays blank.
 const SYSTEM_LINK_DEFS_ = [
   { key: 'portal', name: 'ACE Portal', url: 'https:\/\/script.google.com/macros/s/AKfycbykXi_svLi7BmHsHn4p8gUjuMp6qF5ZPfv0kdpTzV_YpHpg9IxuwPrzEAf-B3fNqY1C/exec' },
-  { key: 'live', name: 'ACE Live Tracking', url: 'https:\/\/script.google.com/macros/s/AKfycbyQDAZb0AulFSiP5ooRXBO2bTYDkfiJxF7wUKSQ4AGNeWmcP02vaqFdrH-vHzp4idCMBg/exec' }
+  { key: 'live', name: 'ACE Live Tracking', url: 'https:\/\/script.google.com/macros/s/AKfycbyQDAZb0AulFSiP5ooRXBO2bTYDkfiJxF7wUKSQ4AGNeWmcP02vaqFdrH-vHzp4idCMBg/exec' },
+  // No default address: a Super Admin pastes each web app's /exec link in QR & ระบบ ACE.
+  { key: 'tracking', name: 'ACE Tracking (KPI & Bonus)', url: '' },
+  { key: 'tiktok', name: 'TikTok User Management', url: '' }
 ];
 
 function newLoginQrToken_(kind) { return kind + Utilities.getUuid().replace(/-/g, ''); }
@@ -1603,9 +1606,9 @@ function saveSystemLinks(clientUser, links, clientIp) {
   } catch (e) { return { success: false, message: 'บันทึกไม่สำเร็จ: ' + e.toString() }; }
 }
 
-/* ---------- One sign-in for ACE Portal and ACE Live Tracking ----------
+/* ---------- ACE CENTRAL: one sign-in for every system in SYSTEM_LINK_DEFS_ ----------
    Opening another system attaches a ticket signed with the Script Property ACE_SSO_SECRET, which must hold
-   the same value in all three Apps Script projects. A ticket names one person and one system, lasts 2 minutes,
+   the same value in every linked Apps Script project. A ticket names one person and one system, lasts 2 minutes,
    and the receiving system accepts it once. It never carries a password or a session. See docs/SSO.md. */
 const SSO_SECRET_PROP_ = 'ACE_SSO_SECRET';
 const SSO_TICKET_SECONDS_ = 120;
