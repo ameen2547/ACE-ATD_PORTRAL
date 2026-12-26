@@ -36,7 +36,7 @@ check('No ID and one name in two teams of a month: one VJ per team, no move', tw
 check('VJ carries the Employee ID of the roster', who('fah').id === 'EMP0003' && r.noId === r.people.filter(p => !p.id).length, [who('fah'), r.noId]);
 
 const find = s.revenueIdFinder_([
-  { employeeId: 'V1', stgeName: 'Neo', team: 'A-ACE', role: 'VJ' }, { employeeId: 'V2', stgeName: 'Same', team: 'A-ACE', role: 'VJ' }, { employeeId: 'V3', stgeName: 'Same', team: 'B-ACE', role: 'VJ' },
+  { employeeId: 'V1', stgeName: 'Neo', team: 'A-ACE', role: 'VJ' }, { employeeId: 'V2', stgeName: 'Same', team: 'A-ACE', role: 'VJ' }, { employeeId: 'V3', stgeName: 'Same', team: 'B-ACE', role: 'VJ', resigned: true },
   { employeeId: 'V4', stgeName: 'Kay', team: 'C-ACE', role: 'VJ' }, { employeeId: 'M1', stgeName: 'Kay', team: 'MC', role: 'MC' }], [{ employeeId: 'V1', oldName: 'Old' }, { employeeId: 'V2', oldName: 'Kay' }]);
 const idOf = (n, t) => (find(n, t) || {}).id;
 check('ID by name + team, then the only VJ of that name', idOf('same', 'B - ACE') === 'V3' && idOf('Kay', 'Z-ACE') === 'V4' && idOf('Kay', 'MC') === 'M1');
@@ -46,6 +46,7 @@ const byId = s.buildRevenueCompare_([month('2026-01', [['Old', 'A-ACE', 5]]), mo
 const neo = byId.people.filter(p => p.id === 'V1');
 check('Renamed VJ stays one person', neo.length === 1 && neo[0].name === 'Neo' && neo[0].values.join() === '5,6,3' && !neo[0].isNew, byId.people);
 check('Two IDs of one name are two people', byId.people.filter(p => p.name === 'Same').length === 2);
+check('Resigned in the roster is marked on that person only', byId.resigned === 1 && byId.people.filter(p => p.resigned).map(p => p.id).join() === 'V3', byId.people);
 check('One ID in two teams of a month is reported', byId.notes.length === 1 && byId.notes[0].month === '2026-03' && !neo[0].moves.length, byId.notes);
 check('Cards count moves and new VJs', r.moved === 2 && r.fresh === 1 && who('late').isNew, [r.moved, r.fresh]);
 check('Last day with an amount', r.months[2].lastDay === 9, r.months);
