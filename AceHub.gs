@@ -1736,6 +1736,7 @@ function aceHubClientInclude_() {
   try { if (typeof aceWorkClientInclude_ === 'function') html += aceWorkClientInclude_(); } catch (e) {}
   try { if (typeof acePayClientInclude_ === 'function') html += acePayClientInclude_(); } catch (e) {}
   try { if (typeof aceLineClientInclude_ === 'function') html += aceLineClientInclude_(); } catch (e) {}
+  try { if (typeof aceOpsClientInclude_ === 'function') html += aceOpsClientInclude_(); } catch (e) {}
   return html;
 }
 

@@ -3489,7 +3489,7 @@
         };
         const NO_CACHE_EFFECT = { getServerClockTime: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1, getDevMode: 1,
           getEmployeeHub: 1, getTikTokProfile: 1, getQrAccess: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getArchiveStatus: 1, getPayrollProfileMap: 1, listAccountSessions: 1, registerSessionDevice: 1,
-          aceGetBootstrap: 1, aceSchedBootstrap: 1, aceWorkBootstrap: 1, acePayBootstrap: 1, aceLineBootstrap: 1, aceWorkMyNotifications: 1,
+          aceGetBootstrap: 1, aceSchedBootstrap: 1, aceWorkBootstrap: 1, acePayBootstrap: 1, aceLineBootstrap: 1, aceOpsBootstrap: 1, aceOpsListEvents: 1, aceOpsGetEvent: 1, aceOpsListCandidates: 1, aceOpsGetCandidate: 1, aceOpsListItems: 1, aceOpsGetItem: 1, aceOpsListBuy: 1, aceOpsMyItems: 1, aceOpsImportScores: 1, aceWorkMyNotifications: 1,
           getRevenueMonth: 1, getRevenueHistory: 1, getRevenueCompare: 1 };
         /* Called without an account, so they also work while an admin views an employee's pages. */
         const PUBLIC_METHODS = { getServerClockTime: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getEmployeeLoginNameOptions: 1 };
@@ -10672,7 +10672,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.30.0';
+    const CLIENT_APP_VERSION = '1.31.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
