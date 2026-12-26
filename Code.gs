@@ -27,7 +27,7 @@ const APP_RELEASE_DATE = '2026-12-26';
 const APP_CHANGELOG_ = [
   { version: '1.29.0', date: '2026-12-26', title: 'เปรียบเทียบ KPI ย้อนหลังหลายเดือน',
     notes: ['หน้าใหม่ "เปรียบเทียบ KPI ย้อนหลัง" เทียบยอด Diamonds ของทุกทีมและ VJ ทุกคนหลายเดือนในตารางเดียว พร้อม % เปลี่ยนจากเดือนก่อน (MoM)',
-      'นับ VJ ตามรหัสพนักงาน (ID) บอกว่าใครย้ายทีมจากไหนไปไหน และใครเป็น VJ ใหม่ของเดือนล่าสุด',
+      'นับ VJ ตามรหัสพนักงาน (ID) บอกว่าใครย้ายทีมจากไหนไปไหน ใครเป็น VJ ใหม่ของเดือนล่าสุด และใครลาออกแล้ว',
       'เลือกช่วงเดือน ค้นหาชื่อ กรองทีม และส่งออกเป็น PDF หรือ Excel ได้'] },
   { version: '1.28.0', date: '2026-12-26', title: 'ดีไซน์ใหม่โทนฟ้า เมนูจัดหมวด โปรไฟล์เปิดไวขึ้น',
     notes: ['เมนูซ้ายจัดเป็นหมวดพร้อมสีประจำหมวด กดชื่อหมวดเพื่อพับหรือกางได้ บนมือถือใช้หมวดและสีเดียวกัน',
@@ -5240,7 +5240,7 @@ function revenueMoM_(values) {
 
 // Employee behind a name in the monthly sheet, which has no Employee ID column: name + team, then a name
 // that only one VJ (or only one employee) has, then an earlier stage name from Employee_History.
-// Returns { id, name } or null.
+// Returns { id, name, resigned } or null.
 function revenueIdFinder_(people, renames) {
   const byName = {}, byId = {}, old = {};
   people.forEach(function(p) {
@@ -5256,7 +5256,7 @@ function revenueIdFinder_(people, renames) {
   return function(name, team) {
     const key = workGridNameKey_(name);
     const list = byName[key] || Object.keys(old[key] || {}).map(id => old[key][id]);
-    const only = l => l.length === 1 ? { id: l[0].employeeId, name: l[0].stgeName } : null;
+    const only = l => l.length === 1 ? { id: l[0].employeeId, name: l[0].stgeName, resigned: l[0].resigned === true } : null;
     return only(list.filter(p => revenueTeamKey_(p.team) === revenueTeamKey_(team))) || only(list.filter(p => /^VJ/i.test(p.role))) || only(list);
   };
 }
@@ -5271,7 +5271,7 @@ function readStageRenames_(ss) {
 }
 
 // Pure: month tabs (oldest first, every readable month) → teams and VJs over months[from..to].
-// A VJ is one Employee ID (find: name, team → { id, name } or null). Without an ID a VJ is one name, and a
+// A VJ is one Employee ID (find: name, team → { id, name, resigned } or null). Without an ID a VJ is one name, and a
 // name that is in two teams in the same month is one VJ per team, because nothing shows it is one person.
 // A move is a month whose team differs from the last month the VJ was in;
 // a new VJ is one whose first month in the whole sheet is the last month shown.
@@ -5298,7 +5298,7 @@ function buildRevenueCompare_(all, from, to, find) {
       const teamKey = revenueTeamKey_(r.team), teamName = r.team || 'ไม่ระบุทีม';
       const person = find ? find(r.name, r.team) : null;
       const key = person ? 'ID:' + person.id : 'N:' + nameKey(r) + (split[nameKey(r)] ? '|' + teamKey : '');
-      const p = people[key] = people[key] || { id: person ? person.id : '', name: r.name, first: d.month, values: zeros(), months: [] };
+      const p = people[key] = people[key] || { id: person ? person.id : '', resigned: !!person && person.resigned === true, name: r.name, first: d.month, values: zeros(), months: [] };
       const m = inMonth[key] = inMonth[key] || { month: d.month, teams: [] };
       const same = m.teams.filter(t => t.key === teamKey)[0];
       if (same) same.total += sum; else m.teams.push({ key: teamKey, team: teamName, total: sum });
@@ -5328,7 +5328,7 @@ function buildRevenueCompare_(all, from, to, find) {
       if (!m.teams.some(t => t.key === last.key)) moves.push({ month: m.month, from: last.team, to: m.teams[0].team });
     });
     return { id: p.id, name: p.name, team: p.months[p.months.length - 1].teams[0].team, total: add(p.values), values: p.values, mom: revenueMoM_(p.values), moves: moves,
-      isNew: n > 0 && p.first === shown[n - 1].month && p.first !== all[0].month };
+      isNew: n > 0 && p.first === shown[n - 1].month && p.first !== all[0].month, resigned: p.resigned };
   }).sort(byTotal);
   const mom = revenueMoM_(totals);
   return {
@@ -5339,7 +5339,7 @@ function buildRevenueCompare_(all, from, to, find) {
     }),
     teams: Object.keys(teams).map(k => ({ team: teams[k].team, total: add(teams[k].values), values: teams[k].values, mom: revenueMoM_(teams[k].values) })).sort(byTotal),
     people: vjs, total: add(totals), moved: vjs.filter(p => p.moves.length).length, fresh: vjs.filter(p => p.isNew).length,
-    noId: vjs.filter(p => !p.id).length, notes: notes
+    noId: vjs.filter(p => !p.id).length, resigned: vjs.filter(p => p.resigned).length, notes: notes
   };
 }
 
