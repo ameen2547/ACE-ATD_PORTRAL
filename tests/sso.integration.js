@@ -1,4 +1,4 @@
-/* Integration tests: signed tickets for ACE Portal and ACE Live Tracking (real Code.gs on the in-memory Sheets mock).
+/* Integration tests: ACE CENTRAL signed tickets for Portal, Live Tracking, Tracking and TikTok (real Code.gs on the in-memory Sheets mock).
    Run: node tests/sso.integration.js */
 const crypto = require('crypto');
 const { makeEnv, adminSession, employeeSession } = require('./gas-mock');
@@ -16,15 +16,20 @@ const mint = employeeSession(env, 'Mint', 'T-ACE', 'EMP0001');
 const roster = env.db.getSheetByName('vj mc all');
 const cell = (id, col, v) => { const h = roster.data[0]; roster.data.find(r => r[h.indexOf('EMPLOYEE ID')] === id)[h.indexOf(col)] = v; };
 const PORTAL = 'https://script.google.com/macros/s/PORTAL/exec', LIVE = 'https://script.google.com/macros/s/LIVE/exec?x=1';
+const TRACKING = 'https://script.google.com/macros/s/TRACKING/exec', TIKTOK = 'https://script.google.com/a/macros/example.com/s/TIKTOK/exec';
 const read = (url, secret) => {
   const [body, sig] = new URL(url).searchParams.get('sso').split('.');
   return { ok: sig === crypto.createHmac('sha256', secret).update(body).digest('base64url'), data: JSON.parse(Buffer.from(body, 'base64url')) };
 };
 
-check('Both links are filled in from the start', s.getQrAccess(mint).links.every(l => /^https:\/\/script\.google\.com\/macros\/s\/AKfycb[\w-]+\/exec$/.test(l.url)));
+const start = s.getQrAccess(mint).links;
+check('ACE CENTRAL lists every system', start.map(l => l.key).join() === 'portal,live,tracking,tiktok');
+check('Portal and Live are filled in from the start', start.filter(l => l.key === 'portal' || l.key === 'live').every(l => /^https:\/\/script\.google\.com\/macros\/s\/AKfycb[\w-]+\/exec$/.test(l.url)));
+check('Tracking and TikTok wait for a Super Admin', start.filter(l => l.key === 'tracking' || l.key === 'tiktok').every(l => l.url === ''));
+check('Not set yet: refused', !s.openLinkedSystem(mint, 'tracking', '').success);
 s.saveSystemLinks(sa, { portal: '', live: '' }, '');
 check('Link cleared: refused', !s.openLinkedSystem(mint, 'portal', '').success);
-s.saveSystemLinks(sa, { portal: PORTAL, live: LIVE }, '');
+s.saveSystemLinks(sa, { portal: PORTAL, live: LIVE, tracking: TRACKING, tiktok: TIKTOK }, '');
 let r = s.openLinkedSystem(mint, 'portal', '');
 check('No shared code yet: plain link', r.success && r.sso === false && r.url === PORTAL);
 check('Only a Super Admin can make the shared code', [staff, mint, null].every(u => !s.createSsoSecret(u, '').success));
@@ -39,6 +44,10 @@ check('Employee ticket: signed, for Portal, 2 minutes', r.sso && t.ok && t.data.
 check('No password or session in the ticket', Object.keys(t.data).sort().join() === 'aud,employeeId,exp,iss,jti,name,stageName,sub,v' && r.url.indexOf(mint.sessionToken) < 0);
 r = s.openLinkedSystem(mint, 'live', '');
 check('Live Tracking keeps its own parameters', /exec\?x=1&sso=/.test(r.url) && read(r.url, secret).data.aud === 'live');
+['tracking', 'tiktok'].forEach(k => {
+  const x = s.openLinkedSystem(mint, k, ''), d = read(x.url, secret);
+  check('Ticket for ' + k + ' names only ' + k, x.sso && d.ok && d.data.aud === k && d.data.sub === 'E:EMP0001');
+});
 check('Every ticket is different', read(s.openLinkedSystem(mint, 'live', '').url, secret).data.jti !== read(r.url, secret).data.jti);
 t = read(s.openLinkedSystem(staff, 'portal', '').url, secret);
 check('Admin ticket carries no employee ID', t.data.sub === 'A:staff' && t.data.employeeId === '');

@@ -85,7 +85,7 @@ check('CARD', 'More than 100 refused', !s.manageLoginQrs(sa, 'ISSUE', Array(101)
 // System links
 check('LINK', 'Unsafe links refused', ['http://x.com', 'javascript:alert(1)', 'https://x.com/"onclick=', 'https://localhost'].every(u => !s.saveSystemLinks(sa, { portal: u }, '').success));
 r = s.saveSystemLinks(sa, { portal: 'https://portal.example.com/a?b=1', live: '' }, '');
-check('LINK', 'Links saved and shown to employees', r.success && s.getQrAccess(mint).links.map(x => x.url).join('|') === 'https://portal.example.com/a?b=1|');
+check('LINK', 'Links saved and shown to employees', r.success && s.getQrAccess(mint).links.map(x => x.url).join('|') === 'https://portal.example.com/a?b=1|||');
 check('LINK', 'Signed-out visitor gets nothing', !s.getQrAccess(null).success);
 
 console.log(out.join('\n'));
