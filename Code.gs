@@ -22,9 +22,14 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.30.0';
+const APP_VERSION = '1.31.0';
 const APP_RELEASE_DATE = '2026-12-26';
 const APP_CHANGELOG_ = [
+  { version: '1.31.0', date: '2026-12-26', title: 'PK สรรหา ชุด/อุปกรณ์ และขอซื้อตามงบ (เฟส 5)',
+    notes: ['หน้าใหม่ \'PK · สรรหา · ทรัพย์สิน\' (ปิดไว้จนกว่าจะเปิดใช้): กิจกรรม PK ที่ผู้จัดกรอกกติกาเองและต้องยืนยันก่อนเริ่ม บันทึกหรือนำเข้าคะแนน จัดอันดับตามกติกาการตัดสินเสมอ และจอ LED',
+      'คะแนนพิเศษและการปรับคะแนนต้องให้อีกคนอนุมัติ ถ้าเสมอแล้วกติกาตัดสินไม่ได้ ระบบไม่ให้ปิดคะแนนจนผู้มีสิทธิ์กำหนดลำดับพร้อมเหตุผล',
+      'สรรหา VJ/MC: ผู้สมัคร ให้คะแนนออดิชันตามเกณฑ์ที่ตั้งเอง การตัดสินโดยคนพร้อมเหตุผล และล้างข้อมูลติดต่อของผู้ไม่ผ่านตามระยะเวลาที่กำหนด',
+      'ชุดและอุปกรณ์: จอง ยืม คืน นับสต็อก ไม่ให้จองซ้อนเกินจำนวนหรือสต็อกติดลบ · ขอซื้อตามงบแผนก ผู้ขออนุมัติเองไม่ได้ และอนุมัติเกินงบคงเหลือไม่ได้'] },
   { version: '1.30.0', date: '2026-12-26', title: 'เป้า KPI และชั่วโมง LIVE จากชีตอัตโนมัติ',
     notes: ['หน้า KPI อ่านเป้ารายคนจากแผ่นงาน KPI_Targets ในชีต ACE Content เอง ไม่ต้องกรอกซ้ำ',
       'เป้าของทีมและทั้งบริษัทคือผลรวมเป้ารายคน จึงเห็น % ที่ทำได้ คาดการณ์สิ้นเดือน และยอดที่ต้องทำต่อวันของทุกทีม',
@@ -1812,7 +1817,8 @@ const VIEW_AS_SECONDS_ = 3600;
 // Payslips (acePay…) are left out on purpose: payroll staff open them from the payroll page under their own rights.
 const VIEW_AS_READS_ = ['getEmployeeAttendance', 'getMyWorkGrid', 'getMyOvertimeLogs', 'getOvertimeTeamOptions', 'getLeaveOptions', 'getHolidays',
   'getMyLeaveRequests', 'getMyAttendanceExceptions', 'getMyTimeCorrections', 'getQrAccess', 'getTikTokProfile',
-  'aceWorkBootstrap', 'aceWorkListRequests', 'aceWorkGetRequest', 'aceWorkMyNotifications', 'aceLineBootstrap'];
+  'aceWorkBootstrap', 'aceWorkListRequests', 'aceWorkGetRequest', 'aceWorkMyNotifications', 'aceLineBootstrap',
+  'aceOpsBootstrap', 'aceOpsListEvents', 'aceOpsGetEvent', 'aceOpsMyItems'];
 // Set only while viewAsCall runs; getAuthenticatedSession_ then answers with this employee.
 var VIEW_AS_SESSION_ = null;
 
