@@ -834,32 +834,111 @@ function aceHubActiveTargets_() {
   });
 }
 
-// Rows of the KPI_Targets tab (VJ_Name, Target_Diamond, UpdatedBy, UpdatedAt, month), read-only and
-// through the same short cache as the running month: { rows: [{ name, value, by, at, month }], readAt }.
-// Throws when the file or the tab cannot be read.
-var ACE_HUB_TARGET_TAB_MEMO = null;
-function aceHubReadTargetTab_() {
-  if (ACE_HUB_TARGET_TAB_MEMO) return ACE_HUB_TARGET_TAB_MEMO;
+// Rows of another tab of the ACE Content sheet, read-only and through the same short cache as the
+// running month. columns: { field: header text }, optional: fields that may be missing.
+// Returns { rows: [{ field: raw value, dates as text }], readAt }; throws when it cannot be read.
+var ACE_HUB_TAB_MEMO = {};
+function aceHubReadContentTab_(tabName, columns, optional) {
+  if (ACE_HUB_TAB_MEMO[tabName]) return ACE_HUB_TAB_MEMO[tabName];
   var sourceId = workGridSourceId_();
-  var key = 'KPI_TARGET_TAB_V1_' + sourceId;
+  var key = 'CONTENT_TAB_V1_' + tabName + '_' + sourceId;
   var data = cacheGetLarge_(key);
   if (!data) {
     var book;
-    try { book = SpreadsheetApp.openById(sourceId); } catch (e) { throw new Error('เปิดชีตเป้าหมายไม่ได้ (ตรวจสิทธิ์ของบัญชีที่รันระบบ)'); }
-    var sheet = book.getSheetByName('KPI_Targets');
-    if (!sheet) throw new Error('ไม่พบแผ่นงาน KPI_Targets ในชีต');
+    try { book = SpreadsheetApp.openById(sourceId); } catch (e) { throw new Error('เปิดชีต ACE Content ไม่ได้ (ตรวจสิทธิ์ของบัญชีที่รันระบบ)'); }
+    var sheet = book.getSheetByName(tabName);
+    if (!sheet) throw new Error('ไม่พบแผ่นงาน ' + tabName + ' ในชีต');
     var values = sheet.getDataRange().getValues();
     var head = values[0].map(function(h) { return String(h).trim().toLowerCase(); });
-    var cName = head.indexOf('vj_name'), cValue = head.indexOf('target_diamond'), cBy = head.indexOf('updatedby'), cAt = head.indexOf('updatedat'), cMonth = head.indexOf('month');
-    if (cName < 0 || cValue < 0 || cMonth < 0) throw new Error('หัวตารางของแผ่นงาน KPI_Targets เปลี่ยนไป');
-    var text = function(v, format) { return v instanceof Date ? Utilities.formatDate(v, ACE_HUB_TZ, format) : String(v === null || v === undefined ? '' : v).trim(); };
-    data = { readAt: nowText_(), rows: values.slice(1).filter(function(r) { return text(r[cName], ''); }).map(function(r) {
-      return { name: text(r[cName], ''), value: revenueNumber_(r[cValue]), by: cBy < 0 ? '' : text(r[cBy], ''), at: cAt < 0 ? '' : text(r[cAt], 'yyyy-MM-dd HH:mm'), month: text(r[cMonth], 'yyyy-MM') };
+    var fields = Object.keys(columns), at = {};
+    fields.forEach(function(f) {
+      at[f] = head.indexOf(columns[f].toLowerCase());
+      if (at[f] < 0 && (optional || []).indexOf(f) < 0) throw new Error('ไม่พบคอลัมน์ ' + columns[f] + ' ในแผ่นงาน ' + tabName);
+    });
+    data = { readAt: nowText_(), rows: values.slice(1).map(function(r) {
+      var row = {};
+      fields.forEach(function(f) {
+        var v = at[f] < 0 ? '' : r[at[f]];
+        row[f] = v instanceof Date ? Utilities.formatDate(v, ACE_HUB_TZ, f === 'month' ? 'yyyy-MM' : 'yyyy-MM-dd HH:mm') : (typeof v === 'number' ? v : String(v === null || v === undefined ? '' : v).trim());
+      });
+      return row;
     }) };
     cachePutLarge_(key, data, REVENUE_TTL_);
   }
-  ACE_HUB_TARGET_TAB_MEMO = data;
+  ACE_HUB_TAB_MEMO[tabName] = data;
   return data;
+}
+
+// Rows of KPI_Targets: { rows: [{ name, value, by, at, month }], readAt }.
+function aceHubReadTargetTab_() {
+  var tab = aceHubReadContentTab_('KPI_Targets', { name: 'VJ_Name', value: 'Target_Diamond', by: 'UpdatedBy', at: 'UpdatedAt', month: 'month' }, ['by', 'at']);
+  return { readAt: tab.readAt, rows: tab.rows.filter(function(r) { return r.name !== ''; }).map(function(r) {
+    return { name: String(r.name), value: revenueNumber_(r.value), by: String(r.by), at: String(r.at), month: r.month };
+  }) };
+}
+
+// Total_Hours is typed as hours.minutes: 5.3 is 5:30 and 5.12 is 5:12. .6 to .9 cannot be tens of
+// minutes, so 5.8 is read as 5:08 and marked unclear. Returns { minutes, unclear } or null.
+function aceHubLiveMinutes_(value) {
+  var n = revenueNumber_(value);
+  if (n === null || n < 0) return null;
+  var hours = Math.floor(n + 1e-9);
+  var part = Math.round((n - hours) * 100);
+  if (part < 60) return { minutes: hours * 60 + part, unclear: false };
+  return { minutes: hours * 60 + (part % 10 === 0 ? part / 10 : 0), unclear: true };
+}
+
+// LIVE hours per team of one month (tab ACEB_Export_Metadata) and Diamonds per LIVE hour, up to cutoff.
+// Diamonds per hour uses only team days that have both hours and an amount; 0 hours means not filled in.
+// Returns { ok, error, readAt, org, teams: [{ team, minutes, days, pairedDays, amountDays, perHour }], checks: [text] }.
+function aceHubLiveHours_(period, cutoff, facts) {
+  var out = { ok: false, error: '', readAt: '', org: null, teams: [], checks: [] };
+  var tab;
+  try { tab = aceHubReadContentTab_('ACEB_Export_Metadata', { month: 'Month_Sheet', day: 'Day', team: 'Team', hours: 'Total_Hours' }); }
+  catch (e) { out.error = String(e && e.message || e).slice(0, 200); return out; }
+  out.ok = true;
+  out.readAt = tab.readAt;
+  var amount = {}, names = {}; // team key → { date: Diamonds }
+  facts.forEach(function(f) {
+    if (f.unit !== 'DIAMONDS' || f.date.slice(0, 7) !== period || f.date > cutoff || !f.team) return;
+    var key = revenueTeamKey_(f.team);
+    names[key] = f.team;
+    amount[key] = amount[key] || {};
+    amount[key][f.date] = (amount[key][f.date] || 0) + f.value;
+  });
+  var latest = {}, days = Number(monthLastDay_(period).slice(8, 10)); // the last row of a team and day wins
+  tab.rows.forEach(function(r) {
+    var day = Number(r.day);
+    if (!r.team || !(day >= 1 && day <= days) || !workGridMonthSheetMatch_(r.month, period)) return;
+    latest[revenueTeamKey_(r.team) + '|' + day] = { key: revenueTeamKey_(r.team), team: String(r.team), date: period + '-' + String(day).padStart(2, '0'), raw: r.hours };
+  });
+  var byTeam = {}, unclear = [], ahead = [];
+  Object.keys(latest).forEach(function(k) {
+    var r = latest[k], live = aceHubLiveMinutes_(r.raw);
+    if (!live || !live.minutes) return;
+    var label = (names[r.key] || r.team) + ' วันที่ ' + Number(r.date.slice(8));
+    if (r.date > cutoff) { if (r.date > todayKey_()) ahead.push(label); return; }
+    if (live.unclear) unclear.push(label + ' (' + r.raw + ')');
+    var t = byTeam[r.key] = byTeam[r.key] || { team: names[r.key] || r.team, minutes: 0, days: 0, pairedDays: 0, pairedMinutes: 0, pairedAmount: 0 };
+    t.minutes += live.minutes;
+    t.days++;
+    var value = (amount[r.key] || {})[r.date];
+    if (value !== undefined) { t.pairedDays++; t.pairedMinutes += live.minutes; t.pairedAmount += value; }
+  });
+  var org = { minutes: 0, days: 0, pairedDays: 0, pairedMinutes: 0, pairedAmount: 0, amountDays: 0 };
+  Object.keys(amount).forEach(function(key) { if (!byTeam[key]) byTeam[key] = { team: names[key], minutes: 0, days: 0, pairedDays: 0, pairedMinutes: 0, pairedAmount: 0 }; });
+  out.teams = Object.keys(byTeam).map(function(key) {
+    var t = byTeam[key];
+    t.amountDays = Object.keys(amount[key] || {}).filter(function(d) { return amount[key][d] > 0; }).length;
+    Object.keys(org).forEach(function(f) { org[f] += t[f]; });
+    t.perHour = t.pairedMinutes ? t.pairedAmount / (t.pairedMinutes / 60) : null;
+    return t;
+  }).sort(function(a, b) { return (b.perHour || 0) - (a.perHour || 0) || a.team.localeCompare(b.team); });
+  org.perHour = org.pairedMinutes ? org.pairedAmount / (org.pairedMinutes / 60) : null;
+  out.org = org;
+  if (unclear.length) out.checks.push('นาทีเกิน 59 จึงอ่าน 5.8 เป็น 5 ชม. 8 นาที: ' + unclear.join(', '));
+  if (ahead.length) out.checks.push('กรอกชั่วโมงในวันที่ยังไม่ถึง: ' + ahead.join(', '));
+  return out;
 }
 
 // Targets of one month as the KPI pages use them: set in this system, plus the VJ targets of the sheet.
@@ -1065,7 +1144,7 @@ function aceGetDashboard(clientUser, scope, period, unit, asOf) {
       });
       var lastImport = aceHubReadObjects_(ACE_HUB_SHEETS.IMPORT_JOBS).filter(function(j) { return String(j.Status) === 'COMMITTED'; })
         .map(function(j) { return String(j.CreatedAt || ''); }).sort().pop() || '';
-      return { kpi: kpi, teamMatrix: matrix, freshness: { lastImportAt: lastImport, lastFactDate: kpi.lastFactDate, cutoff: kpi.cutoff, sheetReadAt: ACE_HUB_SHEET_LINK.readAt, sheetError: ACE_HUB_SHEET_LINK.error },
+      return { kpi: kpi, teamMatrix: matrix, live: u === 'DIAMONDS' ? aceHubLiveHours_(period, kpi.cutoff, shared.facts) : null, freshness: { lastImportAt: lastImport, lastFactDate: kpi.lastFactDate, cutoff: kpi.cutoff, sheetReadAt: ACE_HUB_SHEET_LINK.readAt, sheetError: ACE_HUB_SHEET_LINK.error },
         source: (ACE_HUB_SHEET_LINK.ok && u === 'DIAMONDS' ? 'ชีตรายเดือน ACE Content (อ่านอัตโนมัติ)' : 'ACE_KPI_DAILY (นำเข้าแล้ว)') + ' + วันทำงาน/วันลา/วันหยุดจากระบบเดิม' };
     });
   });

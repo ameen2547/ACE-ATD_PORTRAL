@@ -87,7 +87,7 @@ const full = NAMES[Number(month.slice(5)) - 1] + ' ' + month.slice(0, 4);
 const targetSheet = new Sheet('KPI_Targets', [['VJ_Name', 'Target_Diamond', 'UpdatedBy', 'UpdatedAt', 'month'],
   ['Mint', 100, 'Meen', '', full], ['mint ', '4,000', 'Meen', '', full.toLowerCase()], ['Achi', 0, 'Meen', '', full], ['Newcomer', ' ', 'Meen', '', full],
   ['Ghost', 900, 'Meen', '', full], ['Mint', 55, 'Meen', '', tabName(prev)]]);
-const freshTargets = () => { freshCall(); s.ACE_HUB_TARGET_TAB_MEMO = null; s.CacheService.getScriptCache().remove('KPI_TARGET_TAB_V1_KPI'); };
+const freshTargets = () => { freshCall(); s.ACE_HUB_TAB_MEMO = {}; ['KPI_Targets', 'ACEB_Export_Metadata'].forEach(t => s.CacheService.getScriptCache().remove('CONTENT_TAB_V1_' + t + '_KPI')); };
 freshTargets();
 let list = s.aceListTargets(sa, month);
 check('TARGET', 'No KPI_Targets tab: reason given, page still works', list.ok && list.data.targets.length === 0 && /KPI_Targets/.test(list.data.sheet.error), list);
@@ -108,6 +108,25 @@ s.aceRetireTarget(sa, saved.data.targetId);
 check('TARGET', 'Retiring it returns to the sheet', tg(s.aceListTargets(sa, month).data, 'PERSON')[0].targetValue === 4000);
 check('TARGET', 'Employees: refused on the page, no sheet targets in LINE', !s.aceListTargets(emp, month).ok && !s.aceHubShared_(s.getDatabase(), month, true).targets.some(t => t.source === 'SHEET'));
 
+// LIVE hours from ACEB_Export_Metadata, on the closed previous month
+const mins = v => { const x = s.aceHubLiveMinutes_(v); return x && x.minutes + (x.unclear ? '?' : ''); };
+check('HOURS', 'Hours.minutes: 5.3 = 5:30, 5.12 = 5:12, 5.05 = 5:05, 6 = 6:00', [5.3, 5.12, 5.05, 6, '4.45', 5.59].map(mins).join() === '330,312,305,360,285,359', [5.3, 5.12, 5.05, 6, '4.45', 5.59].map(mins));
+check('HOURS', '5.8 = 5:08 and marked unclear; blank or text is nothing', mins(5.8) === '308?' && mins('') === null && mins('x') === null);
+const hourSheet = new Sheet('ACEB_Export_Metadata', [['Month_Sheet', 'Day', 'Team', 'Live_Studio', 'Live_Breaks', 'Total_Hours'],
+  [tabName(prev), 1, 'T - ACE', 1, 1, 9], [tabName(prev), 1, 'T-ACE', 1, 1, 0.3], // the last row of the day wins
+  [tabName(prev), 2, 'T-ACE', 1, 1, 0], [tabName(prev), 3, 'T-ACE', 1, 1, 2], [tabName(prev), 1, 'Z-ACE', 1, 1, 1.8], [full, 1, 'T-ACE', 1, 1, 7]]);
+freshTargets();
+s.cachedResult_ = (name, parts, fn) => fn();
+let live = s.aceGetDashboard(sa, { type: 'ORG' }, prev, 'DIAMONDS', '').data.live;
+check('HOURS', 'No hours tab: reason given, dashboard still works', live && !live.ok && /ACEB_Export_Metadata/.test(live.error), live);
+book.sheets.push(hourSheet);
+freshTargets();
+live = s.aceGetDashboard(sa, { type: 'ORG' }, prev, 'DIAMONDS', '').data.live;
+const lt = live.teams.filter(t => t.team === 'T-ACE')[0];
+check('HOURS', 'Hours add up per team; per hour uses only days with hours and an amount', lt.minutes === 150 && lt.days === 2 && lt.pairedDays === 1 && lt.amountDays === 2 && lt.perHour === 100, lt);
+check('HOURS', 'Company row and unclear value listed', live.org.minutes === 218 && live.checks.length === 1 && /Z-ACE วันที่ 1 \(1\.8\)/.test(live.checks[0]), live);
+check('HOURS', 'Not shown for other units', s.aceGetDashboard(sa, { type: 'ORG' }, prev, 'COINS', '').data.live === null);
+
 // The sheet cannot be opened
 env.props && (env.props.WORKGRID_SOURCE_ID = 'NOPE');
 s.PropertiesService.getScriptProperties().setProperty('WORKGRID_SOURCE_ID', 'NOPE');
@@ -116,7 +135,7 @@ r = s.getRevenueMonth('', false, sa);
 check('ERROR', 'Clear message when the sheet cannot be opened', !r.success && /เปิดชีตยอดไม่ได้/.test(r.message), r);
 check('ERROR', 'KPI pages fall back to imported figures', s.aceHubActiveFacts_([month]).some(f => f.value === 7777));
 
-s.ACE_HUB_TARGET_TAB_MEMO = null;
+s.ACE_HUB_TAB_MEMO = {};
 list = s.aceListTargets(sa, month);
 check('ERROR', 'Targets fall back to the ones set in the system', list.ok && list.data.targets.length === 0 && !!list.data.sheet.error, list);
 

@@ -91,6 +91,7 @@
     </div>
     <div class="ace-panel"><h3>คาดการณ์สิ้นเดือน</h3><div class="ace-scroll" id="aceDashForecast"></div></div>
     <div class="ace-panel"><h3>ความเสี่ยงรายทีม</h3><div class="ace-scroll" id="aceDashMatrix"></div></div>
+    <div class="ace-panel" id="aceDashLivePanel"><h3>ชั่วโมง LIVE และยอดต่อชั่วโมงรายทีม</h3><div class="ace-scroll" id="aceDashLive"></div><div class="ace-note mt-2" id="aceDashLiveNote"></div></div>
     <div class="ace-panel"><h3>การแจ้งเตือน</h3><div id="aceDashAlerts"></div></div>
     <div class="ace-note" id="aceDashFresh"></div>
   </div>
@@ -390,8 +391,23 @@
     el('aceDashMatrix').innerHTML = table(['ทีม', 'ยอดจริง', 'เป้า', 'ทำได้', 'ส่วนต่างจากที่ควรได้', 'คาดการณ์', 'ต่อวันที่ต้องทำ', 'ข้อมูลครบ', 'ความเสี่ยง'],
       data.teamMatrix.map(function(t) { return [esc(t.team), num(t.actual), num(t.target), pct(t.achievementPct), t.gap === null ? 'N/A' : num(t.gap), pct(t.forecastAchievementPct),
         t.requiredState === 'ACHIEVED' ? 'ถึงเป้า' : num(t.dailyRequired), pct(t.coverage === null ? null : t.coverage * 100), badge(t.risk)]; }), [1, 2, 3, 4, 5, 6, 7]);
+    renderLiveHours(data.live);
     el('aceDashFresh').textContent = 'แหล่งข้อมูล: ' + data.source + (data.freshness.sheetReadAt ? ' · อ่านชีตเมื่อ ' + data.freshness.sheetReadAt : data.freshness.sheetError ? ' · ' + data.freshness.sheetError : '') + ' · นำเข้าล่าสุด ' + (data.freshness.lastImportAt || '—') + ' · ยอดล่าสุดวันที่ ' + (data.freshness.lastFactDate || '—') +
       ' · สูตร ' + meta.calcVersion + ' · รหัสอ้างอิง ' + meta.correlationId;
+  }
+
+  // LIVE hours from the sheet: minutes → "104:30", Diamonds per hour, and how many days have both.
+  function renderLiveHours(live) {
+    el('aceDashLivePanel').classList.toggle('d-none', !live);
+    if (!live) return;
+    if (!live.ok) { el('aceDashLive').innerHTML = T('div', 'class="ace-banner"', esc(live.error)); el('aceDashLiveNote').textContent = ''; return; }
+    var clock = function(m) { return m ? num(Math.floor(m / 60)) + ':' + ('0' + m % 60).slice(-2) : '—'; };
+    var row = function(name, t) { return [name, clock(t.minutes), t.days ? clock(Math.round(t.minutes / t.days)) : '—', t.perHour === null ? '—' : num(Math.round(t.perHour)), t.pairedDays + ' / ' + t.amountDays]; };
+    if (!live.org.minutes) { el('aceDashLive').innerHTML = T('div', 'class="ace-note"', 'เดือนนี้ยังไม่มีชั่วโมง LIVE ในชีต'); el('aceDashLiveNote').textContent = ''; return; }
+    el('aceDashLive').innerHTML = table(['ทีม', 'ชั่วโมง LIVE', 'เฉลี่ยต่อวัน', 'Diamonds / ชั่วโมง', 'วันที่มีชั่วโมง / วันที่มียอด'],
+      [row(T('strong', '', 'ทุกทีม'), live.org)].concat(live.teams.map(function(t) { return row(esc(t.team), t); })), [1, 2, 3, 4]);
+    el('aceDashLiveNote').innerHTML = 'ชั่วโมงแสดงเป็น ชั่วโมง:นาที จากแผ่นงาน ACEB_Export_Metadata ยอดต่อชั่วโมงคิดเฉพาะวันที่มีทั้งยอดและชั่วโมง' +
+      live.checks.map(function(c) { return T('div', 'class="mt-1"', T('strong', '', 'ควรตรวจในชีต: ') + esc(c)); }).join('');
   }
 
   function destroyChart(id) { if (state.charts[id]) { state.charts[id].destroy(); state.charts[id] = null; } }
