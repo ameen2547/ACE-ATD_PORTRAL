@@ -63,7 +63,7 @@ r = s.setDataSync(sa, true, '');
 check('Turned on, with one hourly trigger', r.success && triggers.length === 1 && triggers[0].hours === 1 && s.aceSyncStatus_().on, J(r));
 check('31 days, not older', J(Object.keys(store).sort()) === J([day(-30), day(-1), today]), J(Object.keys(store)));
 const t = store[today];
-check('Employee list: who, and only the fields it needs', list.length === 7 && J(list[0]) === J({ person_id: 'EMP0001', person_name: 'Full Mint', team: 'T-ACE', values: { stage_name: 'Mint', role: 'VJ', work_start: '2026-01-01', shift: null } }), J(list && list[0]));
+check('Employee list: who, and only the fields it needs', list.length === 7 && J(list[0]) === J({ person_id: 'EMP0001', person_name: 'Full Mint', team: 'T-ACE', values: { stage_name: 'Mint', role: 'VJ', work_start: '2026-01-01', shift: null, work_days: '1,2,3,4,5,6', work_time: '18:00-23:59' } }), J(list && list[0]));
 check('No password in it', !/12345/.test(J(list)));
 check('Values of one person', J(t.find(x => x.person_name === 'Mint')) === J({ person_id: 't-ace|mint', person_name: 'Mint', team: 'T-ACE', values: { time_in: '10:05:00', time_out: null, work_hours: 0, status: 'สาย' } }), J(t));
 check('Missing team comes from the roster', t.find(x => x.person_name === 'Fah').team === 'T-ACE', J(t));
@@ -125,7 +125,7 @@ env.db.sheets.push(new Sheet('Overtime_Logs', [['OTID', 'Date', 'Name', 'Team', 
   ['OT1', day(-2), 'Mint', 'T-ACE', '18:00', '20:00', 0, '2.00', 'ความลับ-โอที', 'Approved', 'admin', '', 'VJ', ''], ['OT2', day(-2), 'Mint', 'T-ACE', '21:00', '22:00', 0, '1.00', '', 'Pending', 'admin', '', 'VJ', '']]));
 env.db.sheets.push(new Sheet('Time_Corrections', [['CorrectionID', 'EmployeeID', 'StageName', 'Team', 'Date', 'TimeIn', 'TimeOut', 'Reason', 'Status'], ['TC1', 'EMP0001', 'Mint', 'T-ACE', day(-3), '09:00', '-', 'ความลับ-แก้', 'Rejected']]));
 const queues = new Sheet('ACE_QUEUES', [['QueueID', 'BusinessDate', 'RoomID', 'RoomName', 'Team', 'StartAt', 'EndAt', 'Needed', 'Status'],
-  ['Q1', day(3), 'R1', 'ห้อง 1', 'T-ACE', '18:00', '20:00', 1, 'PUBLISHED'], ['Q2', day(3), 'R1', 'ห้อง 1', 'T-ACE', '20:00', '22:00', 1, 'DRAFT']]);
+  ['Q1', day(3), 'R1', 'ห้อง 1', 'T-ACE', day(3) + ' 18:00', day(3) + ' 20:00', 1, 'PUBLISHED'], ['Q2', day(3), 'R1', 'ห้อง 1', 'T-ACE', day(3) + ' 20:00', day(3) + ' 22:00', 1, 'DRAFT']]);
 env.db.sheets.push(queues, new Sheet('ACE_QUEUE_ASSIGNMENTS', [['AssignmentID', 'QueueID', 'PersonID', 'StageName', 'Team', 'Type', 'ReplacesID', 'Status', 'Reason'],
   ['A1', 'Q1', 'EMP0001', 'Mint', 'T-ACE', 'MAIN', '', 'ACTIVE', ''], ['A2', 'Q1', 'EMP0002', 'Bow', 'T-ACE', 'MAIN', '', 'REPLACED', ''], ['A3', 'Q2', 'EMP0003', 'Fah', 'T-ACE', 'MAIN', '', 'ACTIVE', '']]));
 r = run();

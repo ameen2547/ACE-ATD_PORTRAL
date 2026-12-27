@@ -461,6 +461,8 @@ function aceLineCompleteLink_(userId, code) {
 // LINE Messaging API webhook. Set the URL shown on the settings tab (…/exec?line=<key>) in the
 // LINE Developers console. Always answers 200 with no data, so LINE does not retry.
 function doPost(e) {
+  // Signed commands from ACE Connect (AceConnectEdit.gs); everything else is the LINE webhook.
+  if (e && e.parameter && e.parameter.connect && typeof aceConnectPost_ === 'function') return aceConnectPost_(e);
   var ok = function() { return ContentService.createTextOutput('OK').setMimeType(ContentService.MimeType.TEXT); };
   try {
     var key = aceLineWebhookKey_(false);
