@@ -22,9 +22,12 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.35.0';
+const APP_VERSION = '1.36.0';
 const APP_RELEASE_DATE = '2026-12-27';
 const APP_CHANGELOG_ = [
+  { version: '1.36.0', date: '2026-12-27', title: 'ส่งเวลาเข้างานไป ACE Connect',
+    notes: ['Super Admin เปิดส่งเวลาเข้างานรายคนไป ACE Connect ได้ในเมนู "ย่อลิงก์" ระบบส่งทุกชั่วโมงเฉพาะวันที่เปลี่ยน',
+      'ส่งเฉพาะชื่อ ทีม เวลาเข้า-ออก ชั่วโมงทำงาน และสถานะ ปิดไว้จนกว่าจะเปิดเอง'] },
   { version: '1.35.0', date: '2026-12-27', title: 'ใบสมัคร VJ / MC ละเอียดขึ้น พร้อมรูปและวิดีโอ',
     notes: ['ใบสมัครถามอายุ ประสบการณ์กี่ปี เคยทำที่ไหนมาบ้าง ลิงก์ผลงาน และคำถามเพิ่มเติมที่ตั้งเองได้ในแท็บตั้งค่า',
       'ข้อมูลที่กรอกถูกส่งไปในแชท LINE ด้วย และแจ้งผู้มีสิทธิ์สรรหาแบบครบทุกข้อ',

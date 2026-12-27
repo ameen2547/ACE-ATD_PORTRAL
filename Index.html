@@ -2398,6 +2398,12 @@
           </form>
           <p class="small text-muted mt-3 mb-0">สร้าง API key ใน ACE Connect โดยเลือกสิทธิ์ links.read และ links.create และไม่ต้องจำกัด IP ระบบเก็บ API key ไว้ที่เซิร์ฟเวอร์และไม่แสดงซ้ำ <a id="slKeyPage" target="_blank" rel="noopener noreferrer" href="#">เปิดหน้า API key</a></p>
         </div>
+        <div class="card card-custom p-3 p-md-4 mt-4 d-none" id="syncSetup">
+          <h5 class="fw-bold mb-1">ส่งเวลาเข้างานไป ACE Connect</h5>
+          <p class="small text-muted mb-3">ส่งชื่อ ทีม เวลาเข้า-ออก ชั่วโมงทำงาน และสถานะของแต่ละคนทุกชั่วโมง ไม่ส่งข้อมูลติดต่อ บัตรประชาชน หรือเงินเดือน เฉพาะแอดมินของ ACE Connect ที่เปิดดูได้</p>
+          <p class="small mb-3" id="syncState"></p>
+          <div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-primary" id="btnSyncNow">ส่งตอนนี้</button><button type="button" class="btn btn-primary" id="btnSyncOn">เปิดการส่งข้อมูล</button><button type="button" class="btn btn-outline-danger" id="btnSyncOff">ปิดการส่งข้อมูล</button></div>
+        </div>
       </section>
 
       <!-- QR SIGN-IN & LINKS TO THE OTHER ACE SYSTEMS -->
@@ -3535,7 +3541,7 @@
           getTimeCorrections: 1, getMyTimeCorrections: 1, getEmployeeRecord: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
         };
         const NO_CACHE_EFFECT = { getServerClockTime: 1, aceApplyFilePart: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1, getDevMode: 1,
-          getEmployeeHub: 1, getTikTokProfile: 1, getQrAccess: 1, getShortLinks: 1, getShareLink: 1, createShortLink: 1, saveShortLinkKey: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getArchiveStatus: 1, getPayrollProfileMap: 1, listAccountSessions: 1, registerSessionDevice: 1,
+          getEmployeeHub: 1, getTikTokProfile: 1, getQrAccess: 1, getShortLinks: 1, getShareLink: 1, createShortLink: 1, saveShortLinkKey: 1, setDataSync: 1, runDataSyncNow: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getArchiveStatus: 1, getPayrollProfileMap: 1, listAccountSessions: 1, registerSessionDevice: 1,
           aceGetBootstrap: 1, aceSchedBootstrap: 1, aceWorkBootstrap: 1, acePayBootstrap: 1, aceLineBootstrap: 1, aceOpsBootstrap: 1, aceOpsListEvents: 1, aceOpsGetEvent: 1, aceOpsListCandidates: 1, aceOpsGetCandidate: 1, aceOpsListItems: 1, aceOpsGetItem: 1, aceOpsListBuy: 1, aceOpsMyItems: 1, aceOpsImportScores: 1, aceWorkMyNotifications: 1,
           getRevenueMonth: 1, getRevenueHistory: 1, getRevenueCompare: 1 };
         /* Called without an account, so they also work while an admin views an employee's pages. */
@@ -10724,7 +10730,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.35.0';
+    const CLIENT_APP_VERSION = '1.36.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -11539,6 +11545,13 @@ function handleSavePositions() {
         $('#slState').text(res.ready ? 'เชื่อมต่อแล้ว ใส่ API key ใหม่เมื่อต้องการเปลี่ยน' : 'ใส่ API key ครั้งเดียว ผู้ดูแลระบบทุกคนใช้ได้');
         $('#btnSlDisconnect').toggleClass('d-none', !res.ready);
         $('#slKeyPage').attr('href', res.service + '/api-keys');
+        const sync = res.ready && res.sync;
+        $('#syncSetup').toggleClass('d-none', !sync);
+        if (sync) {
+          $('#syncState').toggleClass('text-danger', !sync.ok).text((sync.on ? 'เปิดอยู่' : 'ปิดอยู่') + (sync.lastAt ? ' · ครั้งล่าสุด ' + sync.lastAt + ': ' + sync.message : ''));
+          $('#btnSyncOn').toggleClass('d-none', sync.on);
+          $('#btnSyncNow, #btnSyncOff').toggleClass('d-none', !sync.on);
+        }
         $('#slList').html(res.links.length ? res.links.map(function(l, i) {
           const works = l.status === 'active';
           return '\x3Cdiv class="sl-row">\x3Cdiv class="sl-main">\x3Cstrong class="d-block">' + escapeHtml(l.title || l.shortUrl) + '\x3C/strong>\x3Ca href="' + escapeHtml(l.shortUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(l.shortUrl) + '\x3C/a>\x3Csmall class="d-block text-muted text-truncate">' + escapeHtml(l.longUrl) + '\x3C/small>\x3Csmall class="d-block text-muted">' + escapeHtml([l.createdAt, l.createdBy].filter(Boolean).join(' · ')) + '\x3C/small>\x3C/div>' +
@@ -11600,6 +11613,15 @@ function handleSavePositions() {
         e.preventDefault();
         if ($('#slKey').val().trim()) saveKey($('#slKey').val(), 'กำลังตรวจ API key...');
       });
+      const syncCall = function(method, args, loading) {
+        callServer(method, [currentUser].concat(args, clientIp), function(res) {
+          showModalAlert(res && res.success ? 'เรียบร้อย' : 'ส่งข้อมูลไม่สำเร็จ', (res && res.message) || '', res && res.success ? 'success' : 'error');
+          loadShortLinks_();
+        }, loading);
+      };
+      $('#btnSyncNow').on('click', function() { syncCall('runDataSyncNow', [], 'กำลังส่งข้อมูล...'); });
+      $('#btnSyncOn').on('click', function() { showModalConfirm('เปิดส่งเวลาเข้างานรายคน?', 'ระบบจะส่งข้อมูล 31 วันล่าสุดไป ACE Connect ตอนนี้ และส่งต่อทุกชั่วโมง', function() { syncCall('setDataSync', [true], 'กำลังส่งข้อมูล...'); }); });
+      $('#btnSyncOff').on('click', function() { syncCall('setDataSync', [false], 'กำลังบันทึก...'); });
       $('#btnSlDisconnect').on('click', function() { showModalConfirm('เลิกเชื่อมต่อ ACE Connect?', 'จะสร้างลิงก์ย่อใหม่ไม่ได้ ส่วนลิงก์ที่สร้างไว้แล้วยังเปิดได้', function() { saveKey('', 'กำลังบันทึก...'); }); });
     });
 
