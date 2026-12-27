@@ -144,7 +144,36 @@ r = run();
 check('A first send stays below 60 requests a minute and says what is left', r.success && calls.length === 47 && /เหลืออีก \d+ วัน/.test(r.message), calls.length + J(r));
 r = run();
 check('... which goes in the next run', r.success && calls.length > 1 && !/เหลือ/.test(r.message) && run().success && calls.length === 1, J(r));
-check('The state fits in a Script Property when every day has rows', JSON.stringify({ sets: Object.fromEntries(['attendance', 'leave', 'overtime', 'corrections', 'queues'].map(k => [k, Object.fromEntries(Array.from({ length: 62 }, (_, i) => [day(i), 'abcdefgh']))])) }).length < 8500);
+// Days worked, from the monthly sheet
+const month = today.slice(0, 7), dayNo = Number(today.slice(8)), lastDay = Number(s.monthLastDay_(month).slice(8));
+const head = ['', '', '', '', 'Name', ''].concat(Array.from({ length: lastDay }, (_, i) => String(i + 1)));
+const line = (team, name, cells) => { const r = [team, '', '', '', name, ''].concat(Array(lastDay).fill('')); Object.keys(cells).forEach(d => { if (cells[d]) r[5 + Number(d)] = cells[d]; }); return r; };
+const book = env.addBook('MONTHLY'), tabName = () => require('vm').runInContext('WORKGRID_MONTH_NAMES_', s)[Number(month.slice(5)) - 1] + ' ' + month.slice(0, 4);
+env.props.WORKGRID_SOURCE_ID = 'MONTHLY';
+roster.push(['Full Dao', 'Dao', 'MC', 'MC', '2026-01-01', '', '1', '', '', 'Active', 'Active', 'MC-01']);
+const tab = new Sheet(tabName(), [head, line('T-ACE', 'Mint', { [dayNo]: '12,345' }), line('T-ACE', 'Fah', { [dayNo]: '0' }), line('T-ACE', 'Bow', {}), line('T-ACE', 'Stranger', { [dayNo]: 'OFF' }), line('T-ACE', '', { [dayNo]: 'MC_dao' })]);
+book.sheets.push(tab);
+const again = () => { require('vm').runInContext('WORKGRID_TAB_MEMO_ = {};', s); return run(); };
+const came = d => Object.fromEntries(((other.workdays || {})[d] || []).map(x => [x.person_name, x.values.status]));
+r = again();
+check('Days worked: an amount or an MC name counts, 0 and OFF do not, an empty cell is left out', r.success && J(Object.entries(came(today)).sort()) === J(Object.entries({ Dao: 'มาทำงาน', Fah: 'หยุด', Mint: 'มาทำงาน', Stranger: 'หยุด' }).sort()), J(r) + J(other.workdays));
+const rec = n => other.workdays[today].find(x => x.person_name === n);
+check('... with the employee number, and the team an MC was put on', rec('Dao').person_id === 'MC-01' && rec('Dao').values.at === 'T-ACE' && rec('Stranger').person_id === 't-ace|stranger' && rec('Mint').values.at === null, J(other.workdays[today]));
+check('... and never the amount', !/12,?345/.test(calls.map(c => c.o.payload).join()));
+check('No day after today', Object.keys(other.workdays).every(d => d <= today));
+again();
+check('Nothing changed in the sheet: nothing is sent again', !calls.some(c => c.b.dataset === 'workdays'));
+tab.data[3][5 + dayNo] = '1'; again();
+check('One more amount sends that day only', calls.filter(c => c.b.dataset === 'workdays').map(c => c.b.date).join() === today && came(today).Bow === 'มาทำงาน', J(calls.map(c => c.b.dataset)));
+s.saveWorkGridCell(month, 'VJ', 'Fah', dayNo, { status: 'W', otHours: 0, note: 'ความลับ-หมายเหตุ' }, sa, '');
+again();
+check('A change made in this app counts, its note stays here', came(today).Fah === 'มาทำงาน' && !/ความลับ/.test(calls.map(c => c.o.payload).join()), J(came(today)));
+const good = other.workdays[today]; tab.data[0] = ['x']; r = again();
+check('A sheet that cannot be read keeps what was sent and says so', r.success && other.workdays[today] === good && /ยังไม่ได้ส่งวันมาทำงาน/.test(r.message) && !calls.some(c => c.b.dataset === 'workdays'), J(r));
+tab.data[0] = head; r = again();
+check('... and nothing is sent twice after it is back', r.success && !/ยังไม่ได้ส่ง/.test(r.message) && !calls.some(c => c.b.dataset === 'workdays'), J(r));
+
+check('The state fits in a Script Property when every day has rows', J({ sets: Object.fromEntries(s.ACE_SYNC_SETS_.map(x => [x.dataset, Object.fromEntries(Array.from({ length: s.ACE_SYNC_DAYS_ + x.ahead }, (_, i) => [day(i), 'abcdefgh']))])) }).length < 8500);
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

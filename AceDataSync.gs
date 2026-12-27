@@ -6,6 +6,7 @@
  *   ACE Connect > ระบบ ACE.
  * - Employee list: ID, name, stage name, team, role, start date, shift, work days and working hours of everybody who has not resigned.
  * - Attendance: name, team, time in, time out, hours and status.
+ * - Days worked from the monthly sheet: who came, was off, on leave or on holiday, and the team of an MC. Never the amounts in the cells.
  * - Leave, overtime, time corrections and the queue: who, when and the status. Never the reason, which can be about health.
  * - Never the IP address, password, ID card, pay, TikTok ID or contact details.
  * - Fingerprint files are imported later, so each run looks at the last 31 days and sends only the days that changed.
@@ -142,6 +143,47 @@ function aceSyncHolidays_(ss, from, to) {
   return aceSyncByDay_(readHolidays_(ss), from, to, function(h) { return [h.date, h.team.toUpperCase(), h.name || 'วันหยุด', h.team, { holiday: aceSyncText_(h.name, 150) || null }]; });
 }
 
+var ACE_SYNC_WORKED_ = { W: 'มาทำงาน', O: 'หยุด', L: 'ลา', H: 'วันหยุด' };
+// Who came to work, from the monthly sheet: a VJ cell with an amount above 0, or the name of an MC, and what admins changed in this app.
+// A cell that nobody filled in yet says nothing about that person, so it is left out instead of being sent as a day off.
+function aceSyncWorkdays_(ss, from, to) {
+  var days = {}, seen = {}, today = todayKey_();
+  days.unread = {}; // Months that could not be read: what was sent of them stays.
+  for (var month = from.slice(0, 7); month <= to.slice(0, 7); month = addDaysToKey_(monthLastDay_(month), 1).slice(0, 7)) {
+    var opened = readWorkGridMonthTab_(month);
+    if (opened.error) {
+      days.unread[month] = true;
+      if (!opened.error.notFound) days.warning = opened.error.message;
+      continue;
+    }
+    [computeSheetVjGrid_, computeSheetWorkGrid_].forEach(function(compute) {
+      var grid = finishWorkGrid_(ss, compute(ss, month, 'ALL'));
+      grid.rows.forEach(function(r) {
+        // The same MC can be in the roster once for every team; the first one stands for all of them.
+        var team = aceSyncText_((r.memberTeams || [])[0] || (r.teams || [])[0], 80), name = aceSyncText_(r.stgeName, 120);
+        var id = (aceSyncText_(r.employeeId, 120).toUpperCase() || (team + '|' + name).toLowerCase()).slice(0, 120);
+        r.days.split(',').forEach(function(mark, i) {
+          var day = i + 1, date = month + '-' + String(day).padStart(2, '0');
+          if (!name || !ACE_SYNC_WORKED_[mark] || date < from || date > to) return;
+          var blank = mark === 'O' && !(r.edits[day] && r.edits[day].status) && (r.emptyDays ? r.emptyDays.indexOf(day) >= 0 : date === today);
+          if (blank) return;
+          var had = seen[date + id];
+          if (had) { // Two rows of one person: having come in one of them counts.
+            if (mark === 'W') had.values.status = ACE_SYNC_WORKED_.W;
+            return;
+          }
+          var record = { person_id: id, person_name: name, team: team, values: { status: ACE_SYNC_WORKED_[mark], at: aceSyncText_((r.dayTeams || [])[i], 200) || null } };
+          seen[date + id] = record;
+          (days[date] = days[date] || []).push(record);
+        });
+      });
+    });
+  }
+  // The grids are sorted by days worked, which would change every day of the month when one cell is filled in.
+  Object.keys(days).forEach(function(date) { if (Array.isArray(days[date])) days[date].sort(function(a, b) { return a.person_id < b.person_id ? -1 : 1; }); });
+  return days;
+}
+
 var ACE_SYNC_STATES_ = { PENDING: 'รออนุมัติ', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ', CANCELLED: 'ยกเลิก' };
 // Sent in this order. ahead: how many days after today are looked at.
 var ACE_SYNC_SETS_ = [
@@ -154,7 +196,8 @@ var ACE_SYNC_SETS_ = [
     { key: 'time_in', label: 'ขอแก้เวลาเข้า' }, { key: 'time_out', label: 'ขอแก้เวลาออก' }, { key: 'status', label: 'สถานะ' }] },
   { dataset: 'queues', label: 'ตารางคิว', ahead: 14, read: aceSyncQueues_, columns: [
     { key: 'room', label: 'ห้อง' }, { key: 'start', label: 'เริ่ม' }, { key: 'end', label: 'สิ้นสุด' }] },
-  { dataset: 'holidays', label: 'วันหยุด', ahead: 31, read: aceSyncHolidays_, columns: [{ key: 'holiday', label: 'วันหยุด' }] }
+  { dataset: 'holidays', label: 'วันหยุด', ahead: 31, read: aceSyncHolidays_, columns: [{ key: 'holiday', label: 'วันหยุด' }] },
+  { dataset: 'workdays', label: 'วันมาทำงาน', ahead: 0, read: aceSyncWorkdays_, columns: [{ key: 'status', label: 'สถานะ' }, { key: 'at', label: 'ทีมที่ลง' }] }
 ];
 
 // Sends what changed. Stops at the first refusal; the next run goes on with the days that are still missing.
@@ -162,7 +205,7 @@ function aceSyncRun_() {
   var key = aceShortKey_(), old = aceSyncRead_(ACE_SYNC_STATE_PROP_), keyMark = aceSyncHash_(aceShortBase_() + key);
   // Another key can be another system, which has none of these days yet.
   if (old.key !== keyMark) old = {};
-  var state = { key: keyMark, sets: Object.assign({}, old.sets), employees: old.employees || '' }, sends = 0, waiting = 0, people = 0, sentLabels = [], failure = '';
+  var state = { key: keyMark, sets: Object.assign({}, old.sets), employees: old.employees || '' }, sends = 0, waiting = 0, people = 0, sentLabels = [], failure = '', warning = '';
   var explain = function(res) { return ACE_SYNC_ERRORS_[res.code] || res.message; };
   if (!key) failure = 'ยังไม่ได้ใส่ API key ของ ACE Connect';
   else {
@@ -178,7 +221,9 @@ function aceSyncRun_() {
         if (failure) return; // Its marks stay as they are.
         var to = addDaysToKey_(today, set.ahead), days = set.read(ss, from, to), sent = (old.sets || {})[set.dataset] || {}, marks = {}, count = 0;
         if (set.dataset === 'attendance') now = days[today] || [];
+        if (days.warning) warning = days.warning;
         for (var date = to; date >= from; date = addDaysToKey_(date, -1)) {
+          if (days.unread && days.unread[date.slice(0, 7)]) { if (sent[date]) marks[date] = sent[date]; continue; }
           var records = days[date] || [], mark = aceSyncHash_(JSON.stringify(records));
           if (sent[date] === mark) { marks[date] = mark; continue; }
           if (!records.length && !sent[date]) continue;
@@ -209,7 +254,7 @@ function aceSyncRun_() {
   state.at = nowText_();
   state.ok = !failure;
   if (people) sentLabels.unshift('รายชื่อ ' + people + ' คน');
-  state.message = failure || (sentLabels.length ? 'ส่ง' + sentLabels.join(', ') : 'ข้อมูลตรงกันแล้ว') + (waiting ? ' เหลืออีก ' + waiting + ' วัน จะส่งในรอบถัดไป' : '');
+  state.message = failure || (sentLabels.length ? 'ส่ง' + sentLabels.join(', ') : 'ข้อมูลตรงกันแล้ว') + (waiting ? ' เหลืออีก ' + waiting + ' วัน จะส่งในรอบถัดไป' : '') + (warning ? ' ยังไม่ได้ส่งวันมาทำงาน: ' + warning : '');
   PropertiesService.getScriptProperties().setProperty(ACE_SYNC_STATE_PROP_, JSON.stringify(state));
   return { success: state.ok, message: state.message };
 }
