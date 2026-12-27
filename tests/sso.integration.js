@@ -23,9 +23,9 @@ const read = (url, secret) => {
 };
 
 const start = s.getQrAccess(mint).links;
-check('ACE CENTRAL lists every system', start.map(l => l.key).join() === 'portal,live,tracking,tiktok');
+check('ACE CENTRAL lists every system', start.map(l => l.key).join() === 'portal,live,tracking,tiktok,shortlink,health');
 check('Portal and Live are filled in from the start', start.filter(l => l.key === 'portal' || l.key === 'live').every(l => /^https:\/\/script\.google\.com\/macros\/s\/AKfycb[\w-]+\/exec$/.test(l.url)));
-check('Tracking and TikTok wait for a Super Admin', start.filter(l => l.key === 'tracking' || l.key === 'tiktok').every(l => l.url === ''));
+check('Systems without a default address wait for a Super Admin', start.filter(l => l.key !== 'portal' && l.key !== 'live').every(l => l.url === ''));
 check('Not set yet: refused', !s.openLinkedSystem(mint, 'tracking', '').success);
 s.saveSystemLinks(sa, { portal: '', live: '' }, '');
 check('Link cleared: refused', !s.openLinkedSystem(mint, 'portal', '').success);
@@ -52,6 +52,15 @@ check('Every ticket is different', read(s.openLinkedSystem(mint, 'live', '').url
 t = read(s.openLinkedSystem(staff, 'portal', '').url, secret);
 check('Admin ticket carries no employee ID', t.data.sub === 'A:staff' && t.data.employeeId === '');
 check('Unknown system or signed-out visitor refused', !s.openLinkedSystem(mint, 'other', '').success && !s.openLinkedSystem(null, 'portal', '').success);
+
+const HEALTH = 'https://script.google.com/a/macros/example.com/s/HEALTH/exec';
+s.saveSystemLinks(sa, { portal: PORTAL, shortlink: 'https://go.example.com/dashboard?x=1#y', health: HEALTH }, '');
+check('ACE Connect address always becomes its sign-in page', s.getQrAccess(sa).links.filter(l => l.key === 'shortlink')[0].url === 'https://go.example.com/login');
+r = s.openLinkedSystem(mint, 'shortlink', '');
+const parts = r.url.split('#sso='), [slBody, slSig] = (parts[1] || '').split('.');
+check('ACE Connect ticket travels in the fragment and names only ACE Connect', r.sso && parts[0] === 'https://go.example.com/login' && slSig === crypto.createHmac('sha256', secret).update(slBody).digest('base64url') && JSON.parse(Buffer.from(slBody, 'base64url')).aud === 'shortlink');
+r = s.openLinkedSystem(mint, 'health', '');
+check('Monitoring uses Google sign-in and gets no ticket', r.success && r.sso === false && r.url === HEALTH);
 
 cell('EMP0001', 'STATUS', 'Locked');
 check('Locked account gets no ticket', s.openLinkedSystem(mint, 'portal', '').sso === false);

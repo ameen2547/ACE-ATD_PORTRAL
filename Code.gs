@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.32.0';
+const APP_VERSION = '1.33.0';
 const APP_RELEASE_DATE = '2026-12-27';
 const APP_CHANGELOG_ = [
+  { version: '1.33.0', date: '2026-12-27', title: 'เข้า ACE Connect ด้วยบัญชี ACE WORK',
+    notes: ['เมนู QR & ระบบ ACE มี ACE Connect (ย่อลิงก์) เพิ่ม กดเปิดแล้วเข้าด้วยบัญชี ACE WORK ได้เลย ครั้งแรกเลือกผูกบัญชีเดิมหรือสร้างบัญชีใหม่',
+      'เพิ่มลิงก์ ACE System Monitoring (สถานะระบบ) ซึ่งเข้าด้วยบัญชี Google ขององค์กรตามเดิม',
+      'ทั้งสองระบบจะแสดงเมื่อ Super Admin ใส่ลิงก์แล้ว'] },
   { version: '1.32.0', date: '2026-12-27', title: 'รับสมัคร VJ / MC ออนไลน์ ต่อเข้าแชท LINE OA',
     notes: ['ฟอร์มสมัครงานสาธารณะ (ปิดไว้จนกว่าจะเปิดในแท็บตั้งค่าของหน้า PK · สรรหา · ทรัพย์สิน) กรอกเสร็จแล้วพาเข้าแชท LINE OA พร้อมข้อความที่พิมพ์ไว้ให้',
       'ใบสมัครเข้าหน้าสรรหาทันที และแจ้งผู้มีสิทธิ์สรรหาทาง LINE',
@@ -1515,7 +1519,11 @@ const SYSTEM_LINK_DEFS_ = [
   { key: 'live', name: 'ACE Live Tracking', url: 'https:\/\/script.google.com/macros/s/AKfycbyQDAZb0AulFSiP5ooRXBO2bTYDkfiJxF7wUKSQ4AGNeWmcP02vaqFdrH-vHzp4idCMBg/exec' },
   // No default address: a Super Admin pastes each web app's /exec link in QR & ระบบ ACE.
   { key: 'tracking', name: 'ACE Tracking (KPI & Bonus)', url: '' },
-  { key: 'tiktok', name: 'TikTok User Management', url: '' }
+  { key: 'tiktok', name: 'TikTok User Management', url: '' },
+  // Not an Apps Script app: its ticket goes in the URL fragment, which browsers never send to a server or its logs.
+  { key: 'shortlink', name: 'ACE Connect', url: '', fragment: true },
+  // Signs people in with their Google Workspace account, so it never gets a ticket.
+  { key: 'health', name: 'ACE System Monitoring', url: '', noTicket: true }
 ];
 
 function newLoginQrToken_(kind) { return kind + Utilities.getUuid().replace(/-/g, ''); }
@@ -1604,6 +1612,8 @@ function saveSystemLinks(clientUser, links, clientIp) {
     const raw = String((links && links[def.key]) || '').trim();
     saved[def.key] = cleanSystemUrl_(raw);
     if (raw && !saved[def.key]) return { success: false, message: 'ลิงก์ ' + def.name + ' ไม่ถูกต้อง ต้องขึ้นต้นด้วย https:\/\/' };
+    // Any page of ACE Connect may be pasted; people always arrive at its sign-in page.
+    if (def.fragment && saved[def.key]) saved[def.key] = saved[def.key].replace(/^(https:\/\/[^\/?#]+).*$/i, '$1/login');
   }
   try {
     PropertiesService.getScriptProperties().setProperty(SYSTEM_LINKS_PROP_, JSON.stringify(saved));
@@ -1614,7 +1624,7 @@ function saveSystemLinks(clientUser, links, clientIp) {
 
 /* ---------- ACE CENTRAL: one sign-in for every system in SYSTEM_LINK_DEFS_ ----------
    Opening another system attaches a ticket signed with the Script Property ACE_SSO_SECRET, which must hold
-   the same value in every linked Apps Script project. A ticket names one person and one system, lasts 2 minutes,
+   the same value in every linked system (ACE Connect keeps it as a Cloudflare Worker secret). A ticket names one person and one system, lasts 2 minutes,
    and the receiving system accepts it once. It never carries a password or a session. See docs/SSO.md. */
 const SSO_SECRET_PROP_ = 'ACE_SSO_SECRET';
 const SSO_TICKET_SECONDS_ = 120;
@@ -1653,12 +1663,15 @@ function openLinkedSystem(clientUser, target, clientIp) {
     const link = readSystemLinks_().filter(function(l) { return l.key === target && l.url; })[0];
     if (!link) return { success: false, message: 'ยังไม่ได้ตั้งลิงก์ของระบบนี้' };
     const secret = ssoSecret_();
-    // A ticket is only ever sent to an Apps Script web app, never to another site.
-    if (!secret || !/^https:\/\/script\.google\.com\/(a\/)?macros\/[^?#]+\/exec([?#]|$)/.test(link.url)) return { success: true, sso: false, url: link.url };
+    const def = SYSTEM_LINK_DEFS_.filter(function(d) { return d.key === target; })[0];
+    // A ticket is only ever sent to an Apps Script web app, or to the sign-in page saved for ACE Connect.
+    const accepts = def.fragment ? /^https:\/\/[^\/?#]+\/login$/ : /^https:\/\/script\.google\.com\/(a\/)?macros\/[^?#]+\/exec([?#]|$)/;
+    if (!secret || def.noTicket || !accepts.test(link.url)) return { success: true, sso: false, url: link.url };
     const who = ssoIdentity_(session);
     if (!who) return { success: true, sso: false, url: link.url };
     const ticket = signSsoTicket_({ v: 1, iss: 'work', aud: target, sub: who.sub, name: who.name, employeeId: who.employeeId, stageName: who.stageName, exp: Date.now() + SSO_TICKET_SECONDS_ * 1000, jti: Utilities.getUuid().replace(/-/g, '') }, secret);
     logSystemAction_(session.userType, who.name, 'SSO_OPEN', clientIp, 'เปิด ' + link.name + ' ด้วยบัญชี ACE WORK');
+    if (def.fragment) return { success: true, sso: true, url: link.url + '#sso=' + ticket };
     const base = link.url.split('#')[0];
     return { success: true, sso: true, url: base + (base.indexOf('?') < 0 ? '?' : '&') + 'sso=' + ticket };
   } catch (e) { return { success: false, message: 'เปิดระบบไม่สำเร็จ: ' + e.toString() }; }
