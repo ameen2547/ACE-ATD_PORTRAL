@@ -6,6 +6,7 @@
  * - The API key lives in the Script Property ACE_CONNECT_API_KEY. It is sent only from this server to
  *   ACE Connect, and never returned to a page, written to a sheet or logged.
  * - The sheet Short_Links remembers each link made here, so the same address is not shortened twice.
+ * - getShareLink gives every signed-in user a short link to a fixed list of pages; other addresses need an admin.
  * - Personal sign-in links (QR cards, tickets to other systems) are refused: whoever can see a short
  *   link's destination could sign in as that person.
  * ============================================================================
@@ -156,6 +157,11 @@ function createShortLink(clientUser, input, clientIp) {
   if (url.length > 2048 || !/^https?:\/\/[^\s"'<>\\`]+$/i.test(url)) return { success: false, message: 'ลิงก์ต้องขึ้นต้นด้วย https:\/\/ และไม่มีช่องว่าง' };
   if (aceShortIsPrivate_(url)) return { success: false, message: 'ลิงก์นี้ใช้เข้าบัญชีของคนอื่นได้ จึงย่อไม่ได้' };
   if (alias.length > 200 || /[\s?#%\\]/.test(alias)) return { success: false, message: 'ชื่อลิงก์ใช้ได้เฉพาะตัวอักษร ตัวเลข และ - _ . ~ /' };
+  return aceShortMake_(url, title, alias, admin.name || admin.username, 'Admin', clientIp);
+}
+
+// Finds or makes the short link and records it. Callers check who may ask and for which address.
+function aceShortMake_(url, title, alias, by, userType, clientIp) {
   try {
     return withLoginQrLock_(function() {
       var found = alias ? null : aceShortFind_(url);
@@ -168,9 +174,68 @@ function createShortLink(clientUser, input, clientIp) {
       var shortUrl = aceShortSafeUrl_(made.data && made.data.short_url);
       if (!shortUrl) return { success: false, message: 'ACE Connect ตอบกลับไม่ครบ กรุณาตรวจในหน้า ACE Connect' };
       var sheet = ensureSheetWithHeaders_(getDatabase(), ACE_SHORT_SHEET_, ACE_SHORT_HEADERS_);
-      appendTextRow_(sheet, [new Date().toISOString(), safeImportCellText_(title), url, shortUrl, String(made.data.id || ''), String(made.data.status || 'active'), safeImportCellText_(admin.name || admin.username)]);
-      logSystemAction_('Admin', admin.username, 'SHORT_LINK_CREATED', clientIp, shortUrl + ' → ' + url);
+      appendTextRow_(sheet, [new Date().toISOString(), safeImportCellText_(title), url, shortUrl, String(made.data.id || ''), String(made.data.status || 'active'), safeImportCellText_(by)]);
+      logSystemAction_(userType, by, 'SHORT_LINK_CREATED', clientIp, shortUrl + ' → ' + url);
       return { success: true, reused: false, shortUrl: shortUrl, title: title, longUrl: url };
     });
   } catch (e) { return { success: false, message: 'สร้างลิงก์ย่อไม่สำเร็จ: ' + e.toString() }; }
+}
+
+// Pages of this app that can be shared, as …/exec?page=<key>. Opening one still needs a sign-in with access to it.
+var ACE_SHARE_PAGES_ = {
+  'emp-dashboard': 'หน้าหลักพนักงาน', 'emp-schedule': 'ตารางงานของฉัน', 'emp-history': 'ประวัติเข้า-ออกงาน', 'emp-overtime': 'OT ของฉัน', 'emp-leave': 'วันลาของฉัน',
+  'admin-hr': 'ทะเบียนพนักงาน', 'admin-members': 'จัดการพนักงาน', 'admin-team-holidays': 'วันหยุดประจำทีม', 'admin-shifts': 'ตั้งค่ากะเวลา',
+  'admin-analytics': 'วิเคราะห์สถิติ', 'admin-revenue': 'ยอดรายวัน / รายเดือน', 'admin-kpi-compare': 'เปรียบเทียบ KPI ย้อนหลัง', 'admin-reports': 'รายงานสรุป',
+  'admin-upload': 'นำเข้าไฟล์สแกนนิ้ว', 'admin-workgrid': 'ตารางงานรายเดือน', 'admin-exceptions': 'ขาดงาน / ออกก่อนเวลา', 'admin-leave': 'วันลา & วันหยุด',
+  'admin-overtime': 'บันทึก OT รายเดือน', 'admin-workdays': 'คำนวณวันทำงาน', 'admin-shortlinks': 'ย่อลิงก์',
+  'super-users': 'จัดการผู้ดูแลระบบ', 'super-logs': 'ประวัติการใช้งาน', 'super-audit-search': 'ค้นประวัติ', 'super-automation': 'สำรองข้อมูล & แจ้งเตือน', 'super-status': 'สถานะระบบ & อัปเดต',
+  'dev-view': 'โหมดนักพัฒนา', 'qr-access': 'QR & ระบบ ACE', 'account-sessions': 'จัดการบัญชี & อุปกรณ์',
+  'ace-kpi': 'KPI & Intelligence', 'ace-queue': 'ตารางคิว MC', 'ace-work': 'คำขอ & อนุมัติ', 'ace-pay': 'เงินเดือน & สลิป', 'ace-line': 'LINE OA', 'ace-ops': 'PK · สรรหา · ทรัพย์สิน'
+};
+
+// key: 'work', 'register', 'apply', 'page:<page>' or 'sys:<system>'. Returns { title, url }, or null for anything else,
+// so no caller can have an address of their own choosing shortened here.
+function aceShareTarget_(key) {
+  var k = String(key || ''), id = k.split(':')[1] || '';
+  if (k === 'work') return { title: 'หน้าเข้าสู่ระบบ', url: WEB_APP_URL_ };
+  if (k === 'register') return { title: 'ลงทะเบียน QR พนักงาน', url: WEB_APP_URL_ + '?qr=register' };
+  if (k === 'apply') return typeof aceApplyUrl_ === 'function' ? { title: 'ฟอร์มรับสมัคร VJ / MC', url: WEB_APP_URL_ + '?apply=1' } : null;
+  if (k === 'page:' + id && Object.prototype.hasOwnProperty.call(ACE_SHARE_PAGES_, id)) return { title: ACE_SHARE_PAGES_[id], url: WEB_APP_URL_ + '?page=' + id };
+  if (k === 'sys:' + id) {
+    var link = readSystemLinks_().filter(function(l) { return l.key === id && l.url; })[0];
+    return link ? { title: link.name, url: link.url } : null;
+  }
+  return null;
+}
+
+// Before handing a stored short link out again, asks ACE Connect (at most every 10 minutes per link) whether it still works.
+function aceShortStillWorks_(row) {
+  var cache = CacheService.getScriptCache(), cacheKey = 'SHORT_OK_' + row.linkId;
+  if (!row.linkId || cache.get(cacheKey)) return true;
+  var now = aceShortCall_('get', '/links/' + encodeURIComponent(row.linkId));
+  var status = now.ok ? (aceShortSameUrl_(now.data.destination_url, row.longUrl) ? String(now.data.status) : 'changed') : (now.code === 'NOT_FOUND' ? 'deleted' : '');
+  if (!status) return true; // ACE Connect did not answer: the link itself may well work.
+  if (status === 'active') { cache.put(cacheKey, '1', 600); return true; }
+  getDatabase().getSheetByName(ACE_SHORT_SHEET_).getRange(row.row, 6).setValue(status);
+  row.status = status;
+  return false;
+}
+
+// Any signed-in user: the link to share, shortened without asking. The full link comes back whenever a short one is not available.
+function getShareLink(clientUser, key, clientIp) {
+  var session = getAuthenticatedSession_(clientUser);
+  if (!session) return { success: false, message: 'กรุณาเข้าสู่ระบบใหม่' };
+  var target = aceShareTarget_(key);
+  if (!target) return { success: false, message: 'หน้านี้ยังแชร์ไม่ได้' };
+  var full = function(note) { return { success: true, title: target.title, url: target.url, longUrl: target.url, short: false, note: note }; };
+  var ready = function(url) { return { success: true, title: target.title, url: url, longUrl: target.url, short: true, note: '' }; };
+  try {
+    if (!aceShortKey_()) return full('ยังไม่ได้เชื่อมต่อ ACE Connect จึงเป็นลิงก์เต็ม');
+    var last = aceShortRows_().filter(function(x) { return x.longUrl === target.url; }).pop();
+    if (last && last.status === 'active' && aceShortStillWorks_(last)) return ready(last.shortUrl);
+    // Closed on purpose in ACE Connect: do not quietly open another one.
+    if (last && ['active', 'deleted', 'changed'].indexOf(last.status) < 0) return full('ลิงก์ย่อของหน้านี้ถูกปิดไว้ใน ACE Connect จึงเป็นลิงก์เต็ม');
+    var made = aceShortMake_(target.url, target.title, '', session.name || session.username || session.stgeName, session.userType, clientIp);
+    return made.success ? ready(made.shortUrl) : full(made.message);
+  } catch (e) { console.error('getShareLink: ' + e); return full('ย่อลิงก์ไม่สำเร็จ จึงเป็นลิงก์เต็ม'); }
 }
