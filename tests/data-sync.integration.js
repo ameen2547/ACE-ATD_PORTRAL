@@ -17,7 +17,7 @@ s.ScriptApp = {
   getProjectTriggers: () => triggers.slice(), deleteTrigger: t => { triggers = triggers.filter(x => x !== t); },
   newTrigger: h => ({ timeBased: () => ({ everyHours: n => ({ create() { triggers.push({ hours: n, getHandlerFunction: () => h, getUniqueId: () => 'T' + (++made, h) }); } }) }) })
 };
-const store = {}; let list = null, calls = [], answer = null, metrics = null;
+const store = {}, other = {}; let list = null, calls = [], answer = null, metrics = null;
 const KEY = /^[a-z][a-z0-9_]{0,39}$/;
 s.UrlFetchApp = { fetch(url, o) {
   const b = JSON.parse(o.payload), p = url.replace('https://go.acecn.workers.dev/api/v1', '');
@@ -32,7 +32,7 @@ s.UrlFetchApp = { fetch(url, o) {
     ok = ok && J(Object.keys(b).sort()) === J(['columns', 'dataset', current ? null : 'date', 'label', 'period', 'records'].filter(Boolean)) && keys.every(k => KEY.test(k)) && (current || /^\d{4}-\d\d-\d\d$/.test(b.date)) && b.records.length <= 1000 &&
       new Set(b.records.map(r => r.person_id)).size === b.records.length &&
       b.records.every(r => r.person_id && r.person_id.length <= 120 && r.person_name && Object.keys(r.values).every(k => keys.includes(k)) && Object.values(r.values).every(v => v === null || typeof v === 'number' || (typeof v === 'string' && v.length <= 200)));
-    if (ok && current) list = b.records; else if (ok) store[b.date] = b.records;
+    if (ok && current) list = b.records; else if (ok) (b.dataset === 'attendance' ? store : (other[b.dataset] = other[b.dataset] || {}))[b.date] = b.records;
   } else if (p === '/systems/metrics') { ok = ok && b.metrics.every(m => KEY.test(m.key) && typeof m.value === 'number'); metrics = b.metrics; } else ok = false;
   return ok ? reply(200, { success: true, data: {} }) : reply(422, { success: false, error: { code: 'VALIDATION_ERROR' } });
 } };
@@ -88,7 +88,7 @@ answer = null; r = run();
 check('The next run sends only what was missing', r.success && calls.filter(c => c.b.date).map(c => c.b.date).join() === day(-1) && store[day(-1)][0].values.time_out === '19:00:00');
 env.props.ACE_CONNECT_API_KEY = 'ace_other_0123456789abcdef';
 run();
-check('Another key gets all days again', calls.filter(c => c.b.date).length === 3, String(calls.length));
+check('Another key gets all days again', calls.filter(c => c.b.dataset === 'attendance').length === 3, String(calls.length));
 calls = [];
 s.aceDataSyncTrigger(); s.aceDataSyncTrigger({ triggerUid: 'x' });
 check('The timer function does nothing when a page calls it', calls.length === 0);
@@ -115,6 +115,36 @@ roster.push(...kept); answer = (p, b) => b.period === 'current' ? [422, 'VALIDAT
 check('ACE Connect that does not know the list yet is explained', !r.success && /อัปเดต/.test(r.message) && calls.length === 1, J(r));
 answer = null; r = run();
 check('... and it is sent later', r.success && list[0].values.role === 'VJ');
+
+// Leave, overtime, time corrections and the queue
+const { Sheet } = require('./gas-mock');
+check('Leave: type, dates and status, never the reason', J(other.leave['2026-12-10']) === J([{ person_id: 'LV1', person_name: 'Fah', team: 'T-ACE', values: { type: s.leaveTypeByCode_('SICK').label, end_date: '2026-12-10', days: 1, status: 'อนุมัติแล้ว' } }]) && !/"ป่วย"/.test(calls.map(c => c.o.payload).join()), J(other.leave));
+env.db.getSheetByName('Leave_Requests').data.push(['LV2', 'EMP0001', 'Mint', 'T-ACE', 'BUSINESS', day(20), day(21), 'FULL', '2', 'ความลับ-ลา', 'Pending', 'Mint', today, '', '', '']);
+env.db.sheets = env.db.sheets.filter(x => !['Overtime_Logs', 'Time_Corrections', 'ACE_QUEUES', 'ACE_QUEUE_ASSIGNMENTS'].includes(x.getName()));
+env.db.sheets.push(new Sheet('Overtime_Logs', [['OTID', 'Date', 'Name', 'Team', 'StartTime', 'EndTime', 'BreakMinutes', 'Hours', 'Reason', 'Status', 'RecordedBy', 'RecordedAt', 'Role', 'CoverTeam'],
+  ['OT1', day(-2), 'Mint', 'T-ACE', '18:00', '20:00', 0, '2.00', 'ความลับ-โอที', 'Approved', 'admin', '', 'VJ', ''], ['OT2', day(-2), 'Mint', 'T-ACE', '21:00', '22:00', 0, '1.00', '', 'Pending', 'admin', '', 'VJ', '']]));
+env.db.sheets.push(new Sheet('Time_Corrections', [['CorrectionID', 'EmployeeID', 'StageName', 'Team', 'Date', 'TimeIn', 'TimeOut', 'Reason', 'Status'], ['TC1', 'EMP0001', 'Mint', 'T-ACE', day(-3), '09:00', '-', 'ความลับ-แก้', 'Rejected']]));
+const queues = new Sheet('ACE_QUEUES', [['QueueID', 'BusinessDate', 'RoomID', 'RoomName', 'Team', 'StartAt', 'EndAt', 'Needed', 'Status'],
+  ['Q1', day(3), 'R1', 'ห้อง 1', 'T-ACE', '18:00', '20:00', 1, 'PUBLISHED'], ['Q2', day(3), 'R1', 'ห้อง 1', 'T-ACE', '20:00', '22:00', 1, 'DRAFT']]);
+env.db.sheets.push(queues, new Sheet('ACE_QUEUE_ASSIGNMENTS', [['AssignmentID', 'QueueID', 'PersonID', 'StageName', 'Team', 'Type', 'ReplacesID', 'Status', 'Reason'],
+  ['A1', 'Q1', 'EMP0001', 'Mint', 'T-ACE', 'MAIN', '', 'ACTIVE', ''], ['A2', 'Q1', 'EMP0002', 'Bow', 'T-ACE', 'MAIN', '', 'REPLACED', ''], ['A3', 'Q2', 'EMP0003', 'Fah', 'T-ACE', 'MAIN', '', 'ACTIVE', '']]));
+r = run();
+check('Leave of next month is sent', r.success && other.leave[day(20)][0].values.status === 'รออนุมัติ', J(r));
+check('Two overtimes of one person on one day are two rows', J(other.overtime[day(-2)].map(x => [x.person_id, x.person_name, x.values])) === J([['OT1', 'Mint', { start: '18:00', end: '20:00', hours: 2, status: 'อนุมัติแล้ว' }], ['OT2', 'Mint', { start: '21:00', end: '22:00', hours: 1, status: 'รออนุมัติ' }]]), J(other.overtime));
+check('Time correction', J(other.corrections[day(-3)][0].values) === J({ time_in: '09:00', time_out: null, status: 'ไม่อนุมัติ' }), J(other.corrections));
+check('Queue: published and still assigned only', J(other.queues) === J({ [day(3)]: [{ person_id: 'A1', person_name: 'Mint', team: 'T-ACE', values: { room: 'ห้อง 1', start: '18:00', end: '20:00' } }] }), J(other.queues));
+check('No reason leaves the system', !/ความลับ/.test(calls.map(c => c.o.payload).join()));
+check('Only the four changed days are sent', calls.filter(c => c.b.date).length === 4, String(calls.length));
+queues.data[1][8] = 'CANCELLED'; run();
+check('A cancelled queue disappears', other.queues[day(3)].length === 0 && calls.length === 2);
+env.props.ACE_CONNECT_API_KEY = 'ace_third_0123456789abcdef';
+edit(d => { for (let i = 0; i < 31; i++) d.push(row('Busy', day(-i), '09:00:00', '18:00:00', '9', 'ปกติ', 'T')); });
+for (let i = 0; i < 31; i++) env.db.getSheetByName('Overtime_Logs').data.push(['OB' + i, day(-i), 'Busy', 'T', '18:00', '19:00', 0, '1', '', 'Approved']);
+r = run();
+check('A first send stays below 60 requests a minute and says what is left', r.success && calls.length === 47 && /เหลืออีก \d+ วัน/.test(r.message), calls.length + J(r));
+r = run();
+check('... which goes in the next run', r.success && calls.length > 1 && !/เหลือ/.test(r.message) && run().success && calls.length === 1, J(r));
+check('The state fits in a Script Property when every day has rows', JSON.stringify({ sets: Object.fromEntries(['attendance', 'leave', 'overtime', 'corrections', 'queues'].map(k => [k, Object.fromEntries(Array.from({ length: 62 }, (_, i) => [day(i), 'abcdefgh']))])) }).length < 8500);
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

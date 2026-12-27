@@ -2400,7 +2400,7 @@
         </div>
         <div class="card card-custom p-3 p-md-4 mt-4 d-none" id="syncSetup">
           <h5 class="fw-bold mb-1">ส่งข้อมูลพนักงานไป ACE Connect</h5>
-          <p class="small text-muted mb-3">ส่งรายชื่อพนักงานที่ยังทำงานอยู่ (รหัส ชื่อ ทีม ตำแหน่ง วันเริ่มงาน กะ) และเวลาเข้า-ออกของแต่ละคนทุกชั่วโมง ไม่ส่งข้อมูลติดต่อ บัตรประชาชน หรือเงินเดือน เฉพาะแอดมินของ ACE Connect ที่เปิดดูได้</p>
+          <p class="small text-muted mb-3">ส่งรายชื่อพนักงานที่ยังทำงานอยู่ (รหัส ชื่อ ทีม ตำแหน่ง วันเริ่มงาน กะ) เวลาเข้า-ออก วันลา OT คำขอแก้เวลา และตารางคิวที่ประกาศแล้ว ทุกชั่วโมง ไม่ส่งเหตุผลการลาข้อมูลติดต่อ บัตรประชาชน หรือเงินเดือน เฉพาะแอดมินของ ACE Connect ที่เปิดดูได้</p>
           <p class="small mb-3" id="syncState"></p>
           <div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-primary" id="btnSyncNow">ส่งตอนนี้</button><button type="button" class="btn btn-primary" id="btnSyncOn">เปิดการส่งข้อมูล</button><button type="button" class="btn btn-outline-danger" id="btnSyncOff">ปิดการส่งข้อมูล</button></div>
         </div>
@@ -10730,7 +10730,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.38.0';
+    const CLIENT_APP_VERSION = '1.39.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -11620,7 +11620,7 @@ function handleSavePositions() {
         }, loading);
       };
       $('#btnSyncNow').on('click', function() { syncCall('runDataSyncNow', [], 'กำลังส่งข้อมูล...'); });
-      $('#btnSyncOn').on('click', function() { showModalConfirm('เปิดส่งข้อมูลพนักงาน?', 'ระบบจะส่งรายชื่อพนักงานและเวลาเข้างาน 31 วันล่าสุดไป ACE Connect ตอนนี้ และส่งต่อทุกชั่วโมง', function() { syncCall('setDataSync', [true], 'กำลังส่งข้อมูล...'); }); });
+      $('#btnSyncOn').on('click', function() { showModalConfirm('เปิดส่งข้อมูลพนักงาน?', 'ระบบจะส่งรายชื่อพนักงาน เวลาเข้างาน วันลา OT คำขอแก้เวลา และตารางคิว 31 วันล่าสุดไป ACE Connect ตอนนี้ และส่งต่อทุกชั่วโมง', function() { syncCall('setDataSync', [true], 'กำลังส่งข้อมูล...'); }); });
       $('#btnSyncOff').on('click', function() { syncCall('setDataSync', [false], 'กำลังบันทึก...'); });
       $('#btnSlDisconnect').on('click', function() { showModalConfirm('เลิกเชื่อมต่อ ACE Connect?', 'จะสร้างลิงก์ย่อใหม่ไม่ได้ ส่วนลิงก์ที่สร้างไว้แล้วยังเปิดได้', function() { saveKey('', 'กำลังบันทึก...'); }); });
     });
