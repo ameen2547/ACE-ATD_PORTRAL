@@ -24,8 +24,9 @@ const read = (url, secret) => {
 
 const start = s.getQrAccess(mint).links;
 check('ACE CENTRAL lists every system', start.map(l => l.key).join() === 'portal,live,tracking,tiktok,shortlink,health');
+check('ACE Connect is filled in from the start', start.some(l => l.key === 'shortlink' && l.url === 'https://go.acecn.workers.dev/login'));
 check('Portal and Live are filled in from the start', start.filter(l => l.key === 'portal' || l.key === 'live').every(l => /^https:\/\/script\.google\.com\/macros\/s\/AKfycb[\w-]+\/exec$/.test(l.url)));
-check('Systems without a default address wait for a Super Admin', start.filter(l => l.key !== 'portal' && l.key !== 'live').every(l => l.url === ''));
+check('Systems without a default address wait for a Super Admin', start.filter(l => ['portal', 'live', 'shortlink'].indexOf(l.key) < 0).every(l => l.url === ''));
 check('Not set yet: refused', !s.openLinkedSystem(mint, 'tracking', '').success);
 s.saveSystemLinks(sa, { portal: '', live: '' }, '');
 check('Link cleared: refused', !s.openLinkedSystem(mint, 'portal', '').success);

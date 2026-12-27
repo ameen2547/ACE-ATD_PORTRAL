@@ -59,7 +59,6 @@
   #aceOpModal .op-msg { max-width: 85%; padding: .45rem .65rem; border-radius: 12px; background: #f1f3f7; font-size: .86rem; white-space: pre-line; overflow-wrap: anywhere; align-self: flex-start; }
   #aceOpModal .op-msg.out { align-self: flex-end; background: #def5e6; }
   #aceOpModal .op-msg small { display: block; color: #5d5a6e; }
-  #aceOpModal .op-qr { display: block; width: 220px; height: 220px; margin: 0 auto .75rem; }
   .op-line { color: #0a7a38; font-weight: 600; }
   .op-badge { display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; background: #efeef3; color: #5d5a6e; }
   .op-badge.s-CONFIRMED, .op-badge.s-SUBMITTED, .op-badge.s-BOOKED, .op-badge.s-SCREENING, .op-badge.s-AUDITION { background: #e3ebfb; color: #1d3f8f; }
@@ -596,15 +595,7 @@
     var a = st.boot.apply;
     var warn = (a.open ? '' : T('div', 'class="op-warn"', 'ฟอร์มยังปิดอยู่ คนที่เปิดลิงก์นี้จะเห็นว่ายังไม่เปิดรับสมัคร Super Admin เปิดได้ในแท็บตั้งค่า')) +
       (a.line ? '' : T('div', 'class="op-warn"', 'ยังไม่ได้ตั้งค่า LINE OA ผู้สมัครกรอกฟอร์มได้ แต่จะไม่ถูกพาเข้าแชท'));
-    modal('ลิงก์ & QR รับสมัคร', warn + T('div', 'id="aceOpApQr"', '') + T('input', 'class="form-control form-control-sm" id="aceOpApUrl" readonly aria-label="ลิงก์รับสมัคร" value="' + esc(a.url) + '"'), okBtn('aceOpApCopy', 'คัดลอกลิงก์'));
-    onOk('aceOpApCopy', function(b) {
-      var i = el('aceOpApUrl'); i.focus(); i.select();
-      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
-      b.textContent = ok ? 'คัดลอกแล้ว' : 'กดค้างที่ลิงก์เพื่อคัดลอก';
-    });
-    if (typeof loadReportLib_ === 'function' && typeof qrPlainImage_ === 'function') loadReportLib_('qrcode', 'qrcode').then(function() {
-      var h = el('aceOpApQr'); if (h) h.innerHTML = '\x3Cimg class="op-qr" alt="QR ใบสมัคร" src="' + qrPlainImage_(a.url) + '">';
-    }).catch(function() {});
+    shareLink_('apply', { title: 'ลิงก์ & QR รับสมัคร', url: a.url, warnHtml: warn });
   }
 
   function chatHtml(list) {
