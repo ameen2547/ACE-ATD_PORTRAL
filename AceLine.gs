@@ -515,7 +515,7 @@ function aceLineHandleEvent_(ev) {
   }
   if (ev.type !== 'message' || !ev.message) return;
   if (ev.message.type !== 'text') {
-    if (!link && typeof aceApplyHandleOther_ === 'function' && aceApplyHandleOther_(userId, token, ev)) return;
+    if (typeof aceApplyHandleOther_ === 'function' && aceApplyHandleOther_(userId, token, ev, link)) return;
     aceLineLog_([{ direction: 'IN', kind: 'MESSAGE', event: 'NON_TEXT', type: who.type, key: who.key, name: who.name, lineUserId: userId, text: '[' + String(ev.message.type || '') + ']', status: 'RECEIVED' }]);
     if (link && aceLineSettings_().incomingAck) aceLineReply_(token, 'ได้รับแล้ว ผู้ดูแลจะเห็นในระบบ (คำสั่งอัตโนมัติรับเฉพาะข้อความตัวอักษร พิมพ์ "เมนู")', ACE_LINE_MENU_EMP);
     return;

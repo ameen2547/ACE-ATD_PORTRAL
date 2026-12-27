@@ -41,6 +41,7 @@
   .btn[disabled] { opacity: .65; cursor: progress; }
   .btn.line { background: var(--green); color: #06270f; }
   .hint { color: var(--muted); font-size: .92rem; margin: 10px 0 0; }
+  .ask { background: #eaf5fd; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; } .ask ul { margin: 6px 0 0; padding-left: 1.2em; }
   .trap { position: absolute; left: -9999px; }
   h2 { font-size: 1.35rem; margin: 0 0 6px; }
   .code { font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
@@ -61,13 +62,17 @@
   <form class="sheet" id="form" novalidate hidden>
     <fieldset id="f-position"><legend>ตำแหน่งที่สมัคร</legend><div class="pos" id="positions"></div></fieldset>
     <div class="f"><label for="name">ชื่อ-นามสกุล</label><input type="text" id="name" maxlength="120" autocomplete="name"></div>
-    <div class="f"><label for="stageName">ชื่อเล่น / ชื่อในวงการ <span class="opt">(ถ้ามี)</span></label><input type="text" id="stageName" maxlength="80"></div>
+    <div class="f"><label for="stageName">ชื่อเล่น</label><input type="text" id="stageName" maxlength="80"></div>
+    <div class="f"><label for="age">อายุ</label><input type="text" id="age" maxlength="2" inputmode="numeric"></div>
     <div class="f"><label for="phone">เบอร์โทร</label><input type="tel" id="phone" maxlength="20" autocomplete="tel" inputmode="tel"></div>
     <div class="f"><label for="tiktok">TikTok ID <span class="opt">(ถ้ามี)</span></label><input type="text" id="tiktok" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="@"></div>
-    <div class="f"><label for="experience">ประสบการณ์ไลฟ์หรืองานที่เคยทำ <span class="opt">(ถ้ามี)</span></label><textarea id="experience" maxlength="600"></textarea></div>
+    <div class="f"><label for="expYears"><span id="expLabel">มีประสบการณ์มานานเท่าไร</span></label><input type="text" id="expYears" maxlength="120" placeholder="เช่น 1 ปี 6 เดือน หรือ ยังไม่เคย"></div>
+    <div class="f"><label for="expPlace">เคยทำมาจากที่ไหนบ้าง <span class="opt">(ถ้ามี)</span></label><textarea id="expPlace" maxlength="600" placeholder="ชื่อบริษัท สังกัด หรือช่อง และทำช่วงไหน"></textarea></div>
+    <div class="f"><label for="link">ลิงก์ผลงาน <span class="opt">(ถ้ามี)</span></label><input type="text" id="link" maxlength="300" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://"></div>
     <div class="f"><label for="available">วันและเวลาที่สะดวก <span class="opt">(ถ้ามี)</span></label><input type="text" id="available" maxlength="200"></div>
     <div class="trap" aria-hidden="true"><label for="website">Website</label><input type="text" id="website" tabindex="-1" autocomplete="off"></div>
-    <label class="chk"><input type="checkbox" id="adult"><span>ฉันอายุ 18 ปีขึ้นไป</span></label>
+    <div id="extra"></div>
+    <div class="ask" id="ask" hidden><b>เตรียมไว้ส่งในแชท LINE หลังส่งใบสมัคร</b><ul id="askList"></ul></div>
     <label class="chk"><input type="checkbox" id="consent"><span id="consentText"></span></label>
     <div class="err" id="formErr" role="alert"></div>
     <button class="btn" id="send" type="submit">ส่งใบสมัครและไปที่ LINE</button>
@@ -77,7 +82,7 @@
     <h2>บันทึกใบสมัครแล้ว</h2>
     <div>รหัสใบสมัคร <span class="code" id="code"></span></div>
     <div id="toLine">
-      <ol><li id="step1">กดปุ่มด้านล่างเพื่อเปิดแชท LINE</li><li>กด <b>ส่ง</b> ข้อความที่พิมพ์ไว้ให้แล้ว</li><li>ทีมงานจะคุยต่อกับคุณในแชทนั้น</li></ol>
+      <ol><li id="step1">กดปุ่มด้านล่างเพื่อเปิดแชท LINE</li><li>กด <b>ส่ง</b> ข้อความที่พิมพ์ไว้ให้แล้ว</li><li>ส่งรูปและวิดีโอในแชทเดียวกัน</li></ol>
       <div class="qr" id="qr" hidden><canvas id="qrCanvas" width="440" height="440" role="img" aria-label="QR เปิดแชท LINE"></canvas></div>
       <a class="btn line" id="open" target="_top">เปิดแชท LINE</a>
       <p class="hint">ถ้าแชทไม่เปิด <a class="plain" id="add" target="_top">เพิ่มเพื่อน LINE ก่อน</a> แล้วส่งรหัสใบสมัครในแชท</p>
@@ -95,13 +100,28 @@
   if (CONF.intro) $('intro').textContent = CONF.intro;
   if (!CONF.open) { $('closed').hidden = false; $('intro').hidden = true; return; }
   $('form').hidden = false;
-  $('consentText').textContent = 'ยินยอมให้ ACE เก็บข้อมูลนี้เพื่อพิจารณาการสมัครงาน หากไม่ผ่านหรือถอนตัว ข้อมูลติดต่อจะเก็บไว้อย่างน้อย ' + CONF.retentionDays + ' วันก่อนล้าง';
+  $('consentText').textContent = 'ยินยอมให้ ACE เก็บข้อมูลนี้ รวมถึงรูปและวิดีโอที่ส่งในแชท เพื่อพิจารณาการสมัครงาน หากไม่ผ่านหรือถอนตัว ข้อมูลเหล่านี้จะเก็บไว้อย่างน้อย ' + CONF.retentionDays + ' วันก่อนล้าง';
+  CONF.questions.forEach(function(q, i) {
+    var d = document.createElement('div'), l = document.createElement('label'), a = document.createElement('textarea'), o = document.createElement('span');
+    d.className = 'f'; l.htmlFor = a.id = 'q' + i; a.maxLength = 400; l.textContent = q + ' '; o.className = 'opt'; o.textContent = '(ถ้ามี)';
+    l.appendChild(o); d.appendChild(l); d.appendChild(a); $('extra').appendChild(d);
+  });
+  function showAsk() {
+    var r = document.querySelector('input[name=position]:checked');
+    if (!r) return;
+    $('expLabel').textContent = r.value === 'OTHER' ? 'มีประสบการณ์มานานเท่าไร' : 'มีประสบการณ์เป็น ' + r.value + ' มานานเท่าไร';
+    $('askList').textContent = '';
+    CONF.ask[r.value].forEach(function(t) { var li = document.createElement('li'); li.textContent = t; $('askList').appendChild(li); });
+    $('ask').hidden = false;
+  }
   CONF.positions.forEach(function(p) {
     var l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('span');
     r.type = 'radio'; r.name = 'position'; r.value = p[0]; r.checked = CONF.positions.length === 1;
     s.textContent = p[1];
     l.appendChild(r); l.appendChild(s); $('positions').appendChild(l);
   });
+  $('positions').addEventListener('change', showAsk);
+  showAsk();
 
   function clearErr() {
     document.querySelectorAll('.err.one').forEach(function(n) { n.remove(); });
@@ -132,10 +152,15 @@
     var bad = [];
     if (!pos) bad.push(fieldErr(document.querySelector('input[name=position]'), $('f-position'), 'เลือกตำแหน่งที่สมัคร'));
     if ($('name').value.trim().length < 2) bad.push(fieldErr($('name'), $('name').parentNode, 'กรอกชื่อ-นามสกุล'));
+    if (!$('stageName').value.trim()) bad.push(fieldErr($('stageName'), $('stageName').parentNode, 'กรอกชื่อเล่น'));
+    var age = Number($('age').value.trim());
+    if (!/^\d{1,2}$/.test($('age').value.trim())) bad.push(fieldErr($('age'), $('age').parentNode, 'กรอกอายุเป็นตัวเลข'));
+    else if (age < CONF.minAge) bad.push(fieldErr($('age'), $('age').parentNode, 'ผู้สมัครต้องมีอายุ ' + CONF.minAge + ' ปีขึ้นไป'));
     if (!/^\+?\d{9,15}$/.test($('phone').value.replace(/[^\d+]/g, ''))) bad.push(fieldErr($('phone'), $('phone').parentNode, 'กรอกเบอร์โทรให้ครบ เช่น 0812345678'));
     if ($('tiktok').value.trim() && !/^@?[A-Za-z0-9._]{2,24}$/.test($('tiktok').value.trim())) bad.push(fieldErr($('tiktok'), $('tiktok').parentNode, 'ใช้ได้เฉพาะ a-z 0-9 จุด และขีดล่าง'));
+    if (!$('expYears').value.trim()) bad.push(fieldErr($('expYears'), $('expYears').parentNode, 'กรอกประสบการณ์ ถ้ายังไม่เคยให้พิมพ์ว่า ยังไม่เคย'));
+    if ($('link').value.trim() && !/^https?:\/\/\S+$/i.test($('link').value.trim())) bad.push(fieldErr($('link'), $('link').parentNode, 'ลิงก์ต้องขึ้นต้นด้วย https:\/\/'));
     if (bad.length) { bad[0].focus(); return; }
-    if (!$('adult').checked) { $('formErr').textContent = 'ผู้สมัครต้องมีอายุ 18 ปีขึ้นไป'; $('adult').focus(); return; }
     if (!$('consent').checked) { $('formErr').textContent = 'กรุณายินยอมให้เก็บข้อมูลเพื่อการสมัครงาน'; $('consent').focus(); return; }
     var btn = $('send');
     btn.disabled = true; btn.textContent = 'กำลังส่งใบสมัคร…';
@@ -144,7 +169,8 @@
       .withSuccessHandler(function(res) { if (res && res.ok) done(res); else again((res && res.message) || 'ส่งไม่สำเร็จ กรุณาลองใหม่'); })
       .withFailureHandler(function() { again('เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้ง ข้อมูลที่กรอกยังอยู่'); })
       .aceApplySubmit({ idem: idem, position: pos.value, name: $('name').value, stageName: $('stageName').value, phone: $('phone').value, tiktok: $('tiktok').value,
-        experience: $('experience').value, available: $('available').value, adult: true, consent: true, website: $('website').value });
+        age: age, expYears: $('expYears').value, expPlace: $('expPlace').value, link: $('link').value, available: $('available').value,
+        answers: CONF.questions.map(function(q, i) { return [q, $('q' + i).value]; }), consent: true, website: $('website').value });
   });
 
   function done(res) {
