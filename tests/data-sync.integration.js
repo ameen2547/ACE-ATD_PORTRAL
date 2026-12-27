@@ -125,7 +125,7 @@ env.db.sheets.push(new Sheet('Overtime_Logs', [['OTID', 'Date', 'Name', 'Team', 
   ['OT1', day(-2), 'Mint', 'T-ACE', '18:00', '20:00', 0, '2.00', 'ความลับ-โอที', 'Approved', 'admin', '', 'VJ', ''], ['OT2', day(-2), 'Mint', 'T-ACE', '21:00', '22:00', 0, '1.00', '', 'Pending', 'admin', '', 'VJ', '']]));
 env.db.sheets.push(new Sheet('Time_Corrections', [['CorrectionID', 'EmployeeID', 'StageName', 'Team', 'Date', 'TimeIn', 'TimeOut', 'Reason', 'Status'], ['TC1', 'EMP0001', 'Mint', 'T-ACE', day(-3), '09:00', '-', 'ความลับ-แก้', 'Rejected']]));
 const queues = new Sheet('ACE_QUEUES', [['QueueID', 'BusinessDate', 'RoomID', 'RoomName', 'Team', 'StartAt', 'EndAt', 'Needed', 'Status'],
-  ['Q1', day(3), 'R1', 'ห้อง 1', 'T-ACE', '18:00', '20:00', 1, 'PUBLISHED'], ['Q2', day(3), 'R1', 'ห้อง 1', 'T-ACE', '20:00', '22:00', 1, 'DRAFT']]);
+  ['Q1', day(3), 'R1', 'ห้อง 1', 'T-ACE', day(3) + ' 18:00', day(3) + ' 20:00', 1, 'PUBLISHED'], ['Q2', day(3), 'R1', 'ห้อง 1', 'T-ACE', day(3) + ' 20:00', day(3) + ' 22:00', 1, 'DRAFT']]);
 env.db.sheets.push(queues, new Sheet('ACE_QUEUE_ASSIGNMENTS', [['AssignmentID', 'QueueID', 'PersonID', 'StageName', 'Team', 'Type', 'ReplacesID', 'Status', 'Reason'],
   ['A1', 'Q1', 'EMP0001', 'Mint', 'T-ACE', 'MAIN', '', 'ACTIVE', ''], ['A2', 'Q1', 'EMP0002', 'Bow', 'T-ACE', 'MAIN', '', 'REPLACED', ''], ['A3', 'Q2', 'EMP0003', 'Fah', 'T-ACE', 'MAIN', '', 'ACTIVE', '']]));
 r = run();

@@ -130,7 +130,7 @@ function aceSyncQueues_(ss, from, to) {
   return aceSyncByDay_(sheetObjects_(ss.getSheetByName(ACE_SCHED_SHEETS.ASSIGNMENTS)), from, to, function(a) {
     var q = queues[a.QueueID];
     if (!q || String(a.Status) !== 'ACTIVE') return null;
-    return [attendanceDateKey_(q.BusinessDate), a.AssignmentID, a.StageName, a.Team, { room: aceSyncText_(q.RoomName, 100) || null, start: aceSyncTime_(q.StartAt), end: aceSyncTime_(q.EndAt) }];
+    return [attendanceDateKey_(q.BusinessDate), a.AssignmentID, a.StageName, a.Team, { room: aceSyncText_(q.RoomName, 100) || null, start: aceSchedStamp_(q.StartAt).slice(11) || null, end: aceSchedStamp_(q.EndAt).slice(11) || null }];
   });
 }
 
