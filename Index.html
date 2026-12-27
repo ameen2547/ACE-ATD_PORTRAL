@@ -1420,6 +1420,9 @@
       <a class="nav-link d-none" data-tab="dev-view" id="navDevMode">
         <i class="fa-solid fa-user-secret"></i> <span>โหมดนักพัฒนา</span>
       </a>
+      <a class="nav-link d-none" data-tab="admin-shortlinks" id="navShortLinks">
+        <i class="fa-solid fa-link"></i> <span>ย่อลิงก์</span>
+      </a>
       <a class="nav-link" data-tab="qr-access">
         <i class="fa-solid fa-qrcode"></i> <span>QR &amp; ระบบ ACE</span>
       </a>
@@ -1488,6 +1491,7 @@
           </ul>
         </div>
 
+        <button id="btnSharePage" class="btn btn-sm btn-outline-secondary" type="button" aria-label="แชร์ลิงก์หน้านี้" title="แชร์ลิงก์หน้านี้"><i class="fa-solid fa-share-nodes"></i></button>
         <span class="badge client-ip d-none d-md-inline-block"><i class="fa-solid fa-network-wired me-1"></i> IP: <span id="clientIpDisplay">127.0.0.1</span></span>
         <span class="server-clock-badge d-none d-sm-inline-flex" id="serverClockBadge" title="เวลาจากเซิร์ฟเวอร์ (Asia/Bangkok)"><span id="serverClockTime">กำลังเชื่อมต่อ...</span></span>
         <span class="badge bg-secondary" id="idleClock"><i class="fa-regular fa-clock me-1"></i> <span id="sessionTimer">30:00</span></span>
@@ -2357,6 +2361,45 @@
         </div>
       </section>
 
+      <!-- ADMIN: SHORT LINKS (ACE Connect) -->
+      <section id="view-admin-shortlinks" class="d-none">
+        <div class="alert alert-warning small d-none" id="slNotice"></div>
+        <div class="card card-custom p-3 p-md-4 mb-4">
+          <h5 class="fw-bold mb-3">ย่อลิงก์ใหม่</h5>
+          <form id="formShortLink" class="row g-3">
+            <div class="col-12">
+              <label class="form-label small fw-bold" for="slUrl">ลิงก์ที่ต้องการย่อ</label>
+              <input type="url" class="form-control" id="slUrl" maxlength="2048" placeholder="https://" required>
+              <div class="d-flex flex-wrap gap-2 mt-2" id="slPresets"></div>
+            </div>
+            <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="slTitle">ชื่อที่ใช้จำ (ไม่บังคับ)</label><input type="text" class="form-control" id="slTitle" maxlength="200"></div>
+            <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="slAlias">ท้ายลิงก์ (เว้นว่างให้ระบบสุ่ม)</label><div class="input-group"><span class="input-group-text small" id="slHost"></span><input type="text" class="form-control" id="slAlias" maxlength="200" placeholder="vj-apply" autocapitalize="none" autocomplete="off"></div></div>
+            <div class="col-12"><button type="submit" class="btn btn-primary fw-bold" id="btnSlCreate">ย่อลิงก์</button></div>
+          </form>
+          <div class="sl-result d-none" id="slResult">
+            <img id="slQr" alt="">
+            <div class="flex-grow-1">
+              <strong class="d-block mb-2" id="slResultTitle"></strong>
+              <div class="input-group mb-2"><input type="text" class="form-control" id="slShort" readonly aria-label="ลิงก์ย่อ"><button type="button" class="btn btn-outline-primary" id="btnSlCopy">คัดลอก</button></div>
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSlSave">บันทึกรูป QR</button>
+            </div>
+          </div>
+        </div>
+        <div class="card card-custom p-3 p-md-4 mb-4">
+          <h5 class="fw-bold mb-3">ลิงก์ที่สร้างจากระบบนี้</h5>
+          <div class="sl-list" id="slList"><div class="text-center text-muted small py-4">กำลังโหลด...</div></div>
+        </div>
+        <div class="card card-custom p-3 p-md-4 d-none" id="slSetup">
+          <h5 class="fw-bold mb-1">เชื่อมต่อ ACE Connect</h5>
+          <p class="small text-muted mb-3" id="slState"></p>
+          <form id="formShortKey" class="row g-2 align-items-end">
+            <div class="col-12 col-lg-7"><label class="form-label small fw-bold" for="slKey">API key</label><input type="password" class="form-control" id="slKey" maxlength="260" placeholder="ace_" autocomplete="off" required></div>
+            <div class="col-12 col-lg-5 d-flex gap-2"><button type="submit" class="btn btn-primary">ตรวจและบันทึก</button><button type="button" class="btn btn-outline-danger d-none" id="btnSlDisconnect">เลิกเชื่อมต่อ</button></div>
+          </form>
+          <p class="small text-muted mt-3 mb-0">สร้าง API key ใน ACE Connect โดยเลือกสิทธิ์ links.read และ links.create และไม่ต้องจำกัด IP ระบบเก็บ API key ไว้ที่เซิร์ฟเวอร์และไม่แสดงซ้ำ <a id="slKeyPage" target="_blank" rel="noopener noreferrer" href="#">เปิดหน้า API key</a></p>
+        </div>
+      </section>
+
       <!-- QR SIGN-IN & LINKS TO THE OTHER ACE SYSTEMS -->
       <section id="view-qr-access" class="d-none">
         <div class="card card-custom p-3 p-md-4 mb-4">
@@ -2401,7 +2444,7 @@
             <h5 class="fw-bold mb-1"><i class="fa-solid fa-user-check text-primary me-2"></i>QR ลงทะเบียน (ใบเดียวใช้ได้ทุกคน)</h5>
             <p class="small text-muted mb-3">ติดไว้ให้พนักงานที่มีชื่อในระบบอยู่แล้วสแกน ยืนยันตัวด้วยชื่อและรหัสเดิมครั้งเดียว แล้วได้ QR ส่วนตัว QR ใบนี้ไม่มีข้อมูลของใคร</p>
             <div class="mb-3" id="qrRegisterCard"></div>
-            <div><button type="button" class="btn btn-outline-secondary btn-sm" id="btnQrRegisterSave" disabled><i class="fa-solid fa-download me-1"></i>บันทึกรูป</button></div>
+            <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary btn-sm" id="btnQrRegisterSave" disabled><i class="fa-solid fa-download me-1"></i>บันทึกรูป</button><button type="button" class="btn btn-outline-primary btn-sm" id="btnQrRegisterShare"><i class="fa-solid fa-share-nodes me-1"></i>แชร์ลิงก์</button></div>
           </div>
           <div class="card card-custom p-3 p-md-4">
             <h5 class="fw-bold mb-1"><i class="fa-solid fa-id-badge text-primary me-2"></i>บัตร QR พนักงาน</h5>
@@ -3492,7 +3535,7 @@
           getTimeCorrections: 1, getMyTimeCorrections: 1, getEmployeeRecord: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
         };
         const NO_CACHE_EFFECT = { getServerClockTime: 1, aceApplyFilePart: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1, getDevMode: 1,
-          getEmployeeHub: 1, getTikTokProfile: 1, getQrAccess: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getArchiveStatus: 1, getPayrollProfileMap: 1, listAccountSessions: 1, registerSessionDevice: 1,
+          getEmployeeHub: 1, getTikTokProfile: 1, getQrAccess: 1, getShortLinks: 1, getShareLink: 1, createShortLink: 1, saveShortLinkKey: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getArchiveStatus: 1, getPayrollProfileMap: 1, listAccountSessions: 1, registerSessionDevice: 1,
           aceGetBootstrap: 1, aceSchedBootstrap: 1, aceWorkBootstrap: 1, acePayBootstrap: 1, aceLineBootstrap: 1, aceOpsBootstrap: 1, aceOpsListEvents: 1, aceOpsGetEvent: 1, aceOpsListCandidates: 1, aceOpsGetCandidate: 1, aceOpsListItems: 1, aceOpsGetItem: 1, aceOpsListBuy: 1, aceOpsMyItems: 1, aceOpsImportScores: 1, aceWorkMyNotifications: 1,
           getRevenueMonth: 1, getRevenueHistory: 1, getRevenueCompare: 1 };
         /* Called without an account, so they also work while an admin views an employee's pages. */
@@ -5176,6 +5219,7 @@
       google.script.run.withSuccessHandler(function(info) {
         info = info || {};
         if (info.appUrl) $('#desktopAppUrl').val(info.appUrl);
+        if (currentUser && !viewAs) getShareLink_('work', function(res) { if (res) $('#desktopAppUrl').val(res.url); });
         applyDesktopDownloadInfo_(info);
       }).withFailureHandler(function() {}).getDesktopInstallInfo();
     }
@@ -5282,6 +5326,7 @@
       $('#sidebar').removeClass('d-none');
       $('#btnToggleSidebar').removeClass('d-none');
       $('body').addClass('mobile-nav-visible');
+      if (typeof openSharedPage_ === 'function') window.setTimeout(openSharedPage_, 0);
 
       $('body').toggleClass('is-admin', currentUser.userType === 'Admin');
       if (currentUser.userType === 'Employee') {
@@ -5290,7 +5335,7 @@
         $('#btnEditAdminTiktok').addClass('d-none');
         
         $('#navEmployee').removeClass('d-none');
-        $('#navAdmin, #navSuperAdmin').addClass('d-none');
+        $('#navAdmin, #navSuperAdmin, #navShortLinks').addClass('d-none');
         $('#mobileNavEmployee').removeClass('d-none');
         $('.mobile-nav-item').removeClass('active').filter('[data-tab="emp-dashboard"]').addClass('active');
         $('#mobileNavAdmin, #mobileSearchNav').addClass('d-none');
@@ -5304,7 +5349,7 @@
         $('#btnEditAdminTiktok').removeClass('d-none');
         
         $('#navEmployee').addClass('d-none');
-        $('#navAdmin').removeClass('d-none');
+        $('#navAdmin, #navShortLinks').removeClass('d-none');
         if (typeof updateLeavePendingBadge === 'function') window.setTimeout(updateLeavePendingBadge, 1500);
         $('#mobileNavEmployee').addClass('d-none');
         $('#mobileNavAdmin').removeClass('d-none');
@@ -7619,6 +7664,9 @@ function handleAddMemberToTeam(e) {
       } else if (tabName === 'admin-workdays') {
         showView('view-admin-workdays');
         initWorkdaysPage();
+      } else if (tabName === 'admin-shortlinks') {
+        showView('view-admin-shortlinks');
+        loadShortLinks_();
       } else if (tabName === 'qr-access') {
         showView('view-qr-access');
         loadQrAccess_();
@@ -7638,7 +7686,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function showView(viewId) {
-      $('#view-login, #view-admin-kpi-compare, #view-admin-revenue, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-admin-team-holidays, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-dev-mode').addClass('d-none');
+      $('#view-login, #view-admin-kpi-compare, #view-admin-revenue, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-admin-team-holidays, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-admin-shortlinks, #view-dev-mode').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -11234,8 +11282,8 @@ function handleSavePositions() {
         const lead = withCodes && s.url ? '\x3Cimg alt="QR ' + escapeHtml(s.name) + '" src="' + qrPlainImage_(s.url) + '">' : '\x3Cspan class="qr-ico">\x3Ci class="fa-solid ' + QR_SYSTEM_ICONS[s.key] + '">\x3C/i>\x3C/span>';
         const sub = s.key === 'work' ? 'ระบบที่ใช้งานอยู่' : s.url ? 'เปิดระบบ' : 'ยังไม่ได้ตั้งลิงก์';
         const text = '\x3Cspan>\x3Cstrong class="d-block">' + escapeHtml(s.name) + '\x3C/strong>\x3Csmall class="text-muted">' + sub + '\x3C/small>\x3C/span>';
-        if (s.key === 'work' || !s.url) return '\x3Cdiv class="qr-system">' + lead + text + '\x3C/div>';
-        return '\x3Ca class="qr-system" data-system="' + s.key + '" target="_blank" rel="noopener noreferrer" href="' + escapeHtml(s.url) + '">' + lead + text + '\x3C/a>';
+        const box = s.key === 'work' || !s.url ? '\x3Cdiv class="qr-system">' + lead + text + '\x3C/div>' : '\x3Ca class="qr-system" data-system="' + s.key + '" target="_blank" rel="noopener noreferrer" href="' + escapeHtml(s.url) + '">' + lead + text + '\x3C/a>';
+        return '\x3Cdiv class="qr-system-box">' + box + (s.url && !viewAs ? '\x3Cbutton type="button" class="btn btn-sm btn-outline-secondary qr-share" data-share-system="' + s.key + '" aria-label="แชร์ลิงก์ ' + escapeHtml(s.name) + '">\x3Ci class="fa-solid fa-share-nodes">\x3C/i>\x3C/button>' : '') + '\x3C/div>';
       }).join(''));
     }
 
@@ -11258,9 +11306,12 @@ function handleSavePositions() {
     /* Shared poster: carries no account, only opens the sign-in page in register mode. */
     function renderQrRegister_() {
       if (!qrAccess.canManage) return;
-      qrRegisterImage = qrCardImage_({ url: qrAccess.appUrl + '?qr=register', stgeName: 'ลงทะเบียน QR', team: 'สำหรับพนักงานที่มีชื่อในระบบแล้ว' }, 'สแกน แล้วยืนยันด้วยชื่อและรหัสเดิม');
-      $('#qrRegisterCard').html($('\x3Cimg alt="QR ลงทะเบียน">').attr('src', qrRegisterImage));
-      $('#btnQrRegisterSave').prop('disabled', false);
+      getShareLink_('register', function(res) {
+        const url = res ? shareQrText_(res) : qrAccess.appUrl + '?qr=register';
+        qrRegisterImage = qrCardImage_({ url: url, stgeName: 'ลงทะเบียน QR', team: 'สำหรับพนักงานที่มีชื่อในระบบแล้ว' }, 'สแกน แล้วยืนยันด้วยชื่อและรหัสเดิม');
+        $('#qrRegisterCard').html($('\x3Cimg alt="QR ลงทะเบียน">').attr('src', qrRegisterImage));
+        $('#btnQrRegisterSave').prop('disabled', false);
+      });
     }
 
     function saveQrImage_(src, name) {
@@ -11385,6 +11436,173 @@ function handleSavePositions() {
       });
     }
 
+    /* ===== Share a page: every link handed out is shortened by the server (getShareLink) ===== */
+    const SHARE_MODULE_PAGES = { aceNavLink: 'ace-kpi', aceSchNavLink: 'ace-queue', aceWkNavLink: 'ace-work', acePyNavLink: 'ace-pay', aceLnNavLink: 'ace-line', aceOpNavLink: 'ace-ops' };
+    let shareSeq = 0;
+    let shareQrImage = '';
+    let sharedPage = '';
+
+    function getShareLink_(key, onDone) {
+      google.script.run.withSuccessHandler(function(res) { onDone(res && res.success ? res : null, (res && res.message) || ''); })
+        .withFailureHandler(function(err) { onDone(null, (err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); }).getShareLink(currentUser, key, clientIp);
+    }
+    /* ?qr=1 makes ACE Connect count a scan apart from a click. A full link must stay as it is. */
+    function shareQrText_(res) { return res.short ? res.url + '?qr=1' : res.url; }
+
+    /* opts: title, url (shown if the server gives no answer), warnHtml (trusted markup). */
+    function shareLink_(key, opts) {
+      const o = opts || {}, seq = ++shareSeq;
+      shareQrImage = '';
+      $('#shareTitle').text(o.title || 'แชร์ลิงก์');
+      $('#shareWarn').html(o.warnHtml || '');
+      $('#shareQrBox').html('\x3Cspan class="spinner-border text-primary" role="status" aria-label="กำลังย่อลิงก์">\x3C/span>');
+      $('#shareUrl').val('');
+      $('#shareNote').text('กำลังย่อลิงก์...');
+      $('#btnShareCopy').text('คัดลอกลิงก์').add('#btnShareSave').prop('disabled', true);
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('shareModal')).show();
+      getShareLink_(key, function(res, message) {
+        if (seq !== shareSeq) return;
+        const link = res || (o.url ? { url: o.url, short: false, note: 'ย่อลิงก์ไม่สำเร็จ จึงเป็นลิงก์เต็ม' } : null);
+        if (!link) { $('#shareQrBox').empty(); $('#shareNote').text(message); return; }
+        if (!o.title) $('#shareTitle').text('แชร์: ' + link.title);
+        $('#shareUrl').val(link.url);
+        $('#shareNote').text(link.note || (key.indexOf('page:') === 0 ? 'ผู้รับต้องเข้าสู่ระบบ และเปิดได้เฉพาะหน้าที่บัญชีตัวเองมีสิทธิ์' : ''));
+        $('#btnShareCopy').prop('disabled', false);
+        loadReportLib_('qrcode', 'qrcode').then(function() {
+          if (seq !== shareSeq) return;
+          shareQrImage = qrPlainImage_(shareQrText_(link));
+          $('#shareQrBox').empty().append($('\x3Cimg>').attr({ src: shareQrImage, alt: 'QR ' + link.url }));
+          $('#btnShareSave').prop('disabled', false);
+        }).catch(function() { if (seq === shareSeq) $('#shareQrBox').empty(); });
+      });
+    }
+
+    function sharePageKey_(link) { return link ? link.getAttribute('data-tab') || SHARE_MODULE_PAGES[link.id] || '' : ''; }
+
+    /* A shared page opens through its own menu item, so it follows the same access rules as a tap on the menu.
+       The ACE modules add their menu items after sign-in, so wait for those. */
+    function openSharedPage_() {
+      if (!sharedPage || !currentUser || viewAs) return;
+      const page = sharedPage, user = currentUser, startTab = window.aceCurrentTab;
+      sharedPage = '';
+      const until = Date.now() + 20000;
+      let moved = false;
+      const onTap = function(e) { if (e.isTrusted) moved = true; };
+      const nav = '#sidebar, #mobileBottomNav';
+      document.querySelectorAll(nav).forEach(function(n) { n.addEventListener('click', onTap, true); });
+      const end = function() { document.querySelectorAll(nav).forEach(function(n) { n.removeEventListener('click', onTap, true); }); };
+      const look = function() {
+        if (moved || currentUser !== user) { end(); return; }
+        const link = Array.prototype.filter.call(document.querySelectorAll('#sidebar .nav-link, #mobileBottomNav [data-tab]'), function(n) { return sharePageKey_(n) === page && !n.closest('.d-none'); })[0];
+        if (link) { end(); link.click(); return; }
+        if ((page.indexOf('ace-') === 0 || page === 'dev-view') && Date.now() < until) { window.setTimeout(look, 300); return; }
+        end();
+        showModalAlert('เปิดหน้าที่แชร์ไม่ได้', 'บัญชีนี้ไม่มีสิทธิ์เปิดหน้านี้ หรือหน้านี้ยังไม่เปิดใช้งาน', 'warning');
+      };
+      window.setTimeout(look, 0);
+    }
+
+    $(document).ready(function() {
+      $('#btnSharePage').on('click', function() {
+        const active = document.querySelector('#sidebar .nav-link.active') || document.querySelector('.mobile-nav-item.active[data-tab]');
+        const page = sharePageKey_(active);
+        shareLink_(page ? 'page:' + page : 'work');
+      });
+      $('#btnShareCopy').on('click', function() {
+        const box = document.getElementById('shareUrl');
+        box.focus();
+        box.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        $(this).text(ok ? 'คัดลอกแล้ว' : 'กดค้างที่ลิงก์เพื่อคัดลอก');
+      });
+      $('#btnShareSave').on('click', function() { saveQrImage_(shareQrImage, 'ACE-link-QR.png'); });
+      $('#btnQrRegisterShare').on('click', function() { shareLink_('register'); });
+      $('#qrSystems').on('click', '[data-share-system]', function() { const key = this.getAttribute('data-share-system'); shareLink_(key === 'work' ? 'work' : 'sys:' + key); });
+    });
+
+    /* ===== Short links through ACE Connect (AceShortLink.gs) ===== */
+    let shortLinks = null;
+    let shortQrImage = '';
+    const SHORT_STATUS_TEXT = { active: 'ใช้งานได้', scheduled: 'ยังไม่ถึงเวลาเริ่ม', expired: 'หมดอายุ', limit_reached: 'ครบจำนวนคลิก', disabled: 'ปิดอยู่', suspended: 'ถูกระงับ', archived: 'เก็บเข้าคลัง', deleted: 'ถูกลบ', changed: 'เปลี่ยนปลายทางแล้ว' };
+
+    function loadShortLinks_() {
+      callServer('getShortLinks', [currentUser], function(res) {
+        if (!res || !res.success) { $('#slList').html('\x3Cdiv class="text-center text-muted small py-4">โหลดไม่สำเร็จ\x3C/div>'); showModalAlert('โหลดไม่สำเร็จ', (res && res.message) || '', 'error'); return; }
+        shortLinks = res;
+        const notice = res.ready ? res.notice : res.canManage ? 'ยังไม่ได้เชื่อมต่อ ACE Connect ใส่ API key ด้านล่างก่อนเริ่มใช้' : 'ยังไม่ได้เชื่อมต่อ ACE Connect กรุณาแจ้ง Super Admin';
+        $('#slNotice').toggleClass('d-none', !notice).text(notice);
+        $('#formShortLink :input').prop('disabled', !res.ready);
+        $('#slHost').text(res.service.replace(/^https:\/\//, '') + '/');
+        $('#slPresets').html(res.presets.map(function(p, i) { return '\x3Cbutton type="button" class="btn btn-outline-secondary btn-sm" data-sl-preset="' + i + '"' + (res.ready ? '' : ' disabled') + '>' + escapeHtml(p.name) + '\x3C/button>'; }).join(''));
+        $('#slSetup').toggleClass('d-none', !res.canManage);
+        $('#slState').text(res.ready ? 'เชื่อมต่อแล้ว ใส่ API key ใหม่เมื่อต้องการเปลี่ยน' : 'ใส่ API key ครั้งเดียว ผู้ดูแลระบบทุกคนใช้ได้');
+        $('#btnSlDisconnect').toggleClass('d-none', !res.ready);
+        $('#slKeyPage').attr('href', res.service + '/api-keys');
+        $('#slList').html(res.links.length ? res.links.map(function(l, i) {
+          const works = l.status === 'active';
+          return '\x3Cdiv class="sl-row">\x3Cdiv class="sl-main">\x3Cstrong class="d-block">' + escapeHtml(l.title || l.shortUrl) + '\x3C/strong>\x3Ca href="' + escapeHtml(l.shortUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(l.shortUrl) + '\x3C/a>\x3Csmall class="d-block text-muted text-truncate">' + escapeHtml(l.longUrl) + '\x3C/small>\x3Csmall class="d-block text-muted">' + escapeHtml([l.createdAt, l.createdBy].filter(Boolean).join(' · ')) + '\x3C/small>\x3C/div>' +
+            '\x3Cdiv class="sl-side">\x3Cspan>' + (l.clicks === null ? '' : l.clicks.toLocaleString() + ' คลิก') + '\x3C/span>' + (works ? '\x3Cbutton type="button" class="btn btn-outline-primary btn-sm" data-sl-show="' + i + '">ลิงก์ & QR\x3C/button>' : '\x3Cspan class="text-danger small">' + escapeHtml(SHORT_STATUS_TEXT[l.status] || l.status) + '\x3C/span>') + '\x3C/div>\x3C/div>';
+        }).join('') : '\x3Cdiv class="text-center text-muted small py-4">ยังไม่มีลิงก์ย่อ\x3C/div>');
+      });
+    }
+
+    /* ?qr=1 makes ACE Connect count a scan apart from a click. */
+    function showShortLink_(link) {
+      $('#slResultTitle').text(link.title || link.longUrl);
+      $('#slShort').val(link.shortUrl);
+      $('#btnSlCopy').text('คัดลอก');
+      $('#btnSlSave').prop('disabled', true);
+      $('#slQr').removeAttr('src').attr('alt', '');
+      $('#slResult').removeClass('d-none');
+      document.getElementById('slResult').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      loadReportLib_('qrcode', 'qrcode').then(function() {
+        if ($('#slShort').val() !== link.shortUrl) return;
+        shortQrImage = qrPlainImage_(link.shortUrl + '?qr=1');
+        $('#slQr').attr({ src: shortQrImage, alt: 'QR ' + link.shortUrl });
+        $('#btnSlSave').prop('disabled', false);
+      }).catch(function(err) { showModalAlert('สร้าง QR ไม่ได้', err.message, 'error'); });
+    }
+
+    $(document).ready(function() {
+      $('#slPresets').on('click', '[data-sl-preset]', function() {
+        const p = shortLinks.presets[Number(this.getAttribute('data-sl-preset'))];
+        $('#slUrl').val(p.url);
+        $('#slTitle').val(p.name);
+      });
+      $('#formShortLink').on('submit', function(e) {
+        e.preventDefault();
+        callServer('createShortLink', [currentUser, { url: $('#slUrl').val(), title: $('#slTitle').val(), alias: $('#slAlias').val() }, clientIp], function(res) {
+          if (!res || !res.success) { showModalAlert('ย่อลิงก์ไม่ได้', (res && res.message) || '', 'error'); return; }
+          $('#slUrl, #slTitle, #slAlias').val('');
+          showShortLink_(res);
+          if (res.reused) $('#slResultTitle').text((res.title || res.longUrl) + ' (ลิงก์นี้เคยย่อไว้แล้ว)');
+          loadShortLinks_();
+        }, 'กำลังย่อลิงก์...');
+      });
+      $('#slList').on('click', '[data-sl-show]', function() { showShortLink_(shortLinks.links[Number(this.getAttribute('data-sl-show'))]); });
+      $('#btnSlCopy').on('click', function() {
+        const box = document.getElementById('slShort');
+        box.focus();
+        box.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        $(this).text(ok ? 'คัดลอกแล้ว' : 'กดค้างเพื่อคัดลอก');
+      });
+      $('#btnSlSave').on('click', function() { saveQrImage_(shortQrImage, 'ACE-link-' + $('#slShort').val().split('/').pop().replace(/[^\w-]/g, '') + '.png'); });
+      const saveKey = function(key, loading) {
+        callServer('saveShortLinkKey', [currentUser, key, clientIp], function(res) {
+          showModalAlert(res && res.success ? 'เรียบร้อย' : 'เชื่อมต่อไม่ได้', (res && res.message) || '', res && res.success ? 'success' : 'error');
+          if (res && res.success) { $('#slKey').val(''); loadShortLinks_(); }
+        }, loading);
+      };
+      $('#formShortKey').on('submit', function(e) {
+        e.preventDefault();
+        if ($('#slKey').val().trim()) saveKey($('#slKey').val(), 'กำลังตรวจ API key...');
+      });
+      $('#btnSlDisconnect').on('click', function() { showModalConfirm('เลิกเชื่อมต่อ ACE Connect?', 'จะสร้างลิงก์ย่อใหม่ไม่ได้ ส่วนลิงก์ที่สร้างไว้แล้วยังเปิดได้', function() { saveKey('', 'กำลังบันทึก...'); }); });
+    });
+
     /* ===== Developer mode: an admin views an employee's pages, read-only (rules are enforced in Code.gs) ===== */
     let devModePeople = [];
 
@@ -11483,7 +11701,11 @@ function handleSavePositions() {
       if (!window.google || !google.script || !google.script.url) return;
       google.script.url.getLocation(function(loc) {
         const code = loc && loc.parameter && loc.parameter.qr;
-        if (!code) return;
+        if (!code) {
+          sharedPage = String((loc && loc.parameter && loc.parameter.page) || '');
+          if (sharedPage) { try { google.script.history.replace(null, {}, ''); } catch (e) {} openSharedPage_(); }
+          return;
+        }
         try { google.script.history.replace(null, {}, ''); } catch (e) {}
         if (code === 'register') { qrRegistering = true; $('#qrRegisterHint').removeClass('d-none'); return; }
         callServer('loginWithQr', [String(code), clientIp], function(res) {
@@ -11611,7 +11833,21 @@ function handleSavePositions() {
   </script>
   <!-- QR sign-in: choose a system after scanning, and freshly issued cards. -->
   <style>
-    .qr-systems { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .75rem; }
+    body:not(.mobile-nav-visible) #btnSharePage, body.viewing-as #btnSharePage { display: none; }
+    .share-qr { min-height: 220px; display: grid; place-items: center; margin-bottom: .75rem; }
+    .share-qr img { width: 220px; height: 220px; }
+    .qr-system-box { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+    .qr-system-box .qr-system { padding-right: 3.2rem; }
+    .qr-share { position: absolute; top: 0; bottom: 0; right: .6rem; margin: auto 0; height: fit-content; }
+    .sl-result { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid rgba(0,0,0,.09); }
+    .sl-result > div { min-width: 240px; }
+    .sl-result img { width: 160px; height: 160px; flex: none; }
+    .sl-row { display: flex; align-items: center; gap: 1rem; padding: .8rem 0; border-top: 1px solid rgba(0,0,0,.07); }
+    .sl-row:first-child { border-top: 0; }
+    .sl-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .sl-side { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .4rem .9rem; flex: none; max-width: 45%; }
+    @media (max-width: 575.98px) { .sl-row { flex-direction: column; align-items: stretch; gap: .5rem; } .sl-side { justify-content: space-between; max-width: none; } }
+    .qr-systems { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: .75rem; }
     .qr-system { display: flex; align-items: center; gap: .9rem; border: 1px solid rgba(0,0,0,.09); border-radius: 12px; padding: .8rem; color: inherit; text-decoration: none; background: #fff; }
     a.qr-system:hover, button.qr-system:hover { border-color: var(--lx-accent, #0b5cad); }
     .qr-system img { width: 84px; height: 84px; flex: none; }
@@ -11626,6 +11862,18 @@ function handleSavePositions() {
     <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
       <div class="modal-header"><h5 class="modal-title fw-bold" id="qrChooseTitle">เลือกระบบ</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
       <div class="modal-body d-grid gap-2" id="qrChooseBody"></div>
+    </div></div>
+  </div>
+  <div class="modal fade" id="shareModal" tabindex="-1" aria-labelledby="shareTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title fw-bold" id="shareTitle">แชร์ลิงก์</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
+      <div class="modal-body">
+        <div id="shareWarn"></div>
+        <div class="share-qr" id="shareQrBox"><span class="spinner-border text-primary" role="status" aria-label="กำลังย่อลิงก์"></span></div>
+        <input type="text" class="form-control text-center" id="shareUrl" readonly aria-label="ลิงก์สำหรับแชร์">
+        <p class="small text-muted text-center mt-2 mb-0" id="shareNote"></p>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" id="btnShareSave" disabled>บันทึกรูป QR</button><button type="button" class="btn btn-primary fw-bold" id="btnShareCopy" disabled>คัดลอกลิงก์</button></div>
     </div></div>
   </div>
   <div class="modal fade" id="qrOpenModal" tabindex="-1" aria-labelledby="qrOpenTitle" aria-hidden="true">

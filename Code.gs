@@ -29,6 +29,11 @@ const APP_CHANGELOG_ = [
     notes: ['ใบสมัครถามอายุ ประสบการณ์กี่ปี เคยทำที่ไหนมาบ้าง ลิงก์ผลงาน และคำถามเพิ่มเติมที่ตั้งเองได้ในแท็บตั้งค่า',
       'ข้อมูลที่กรอกถูกส่งไปในแชท LINE ด้วย และแจ้งผู้มีสิทธิ์สรรหาแบบครบทุกข้อ',
       'ระบบขอรูปและวิดีโอตามตำแหน่ง VJ / MC ในแชท แล้วเก็บเข้าหน้าผู้สมัครให้เปิดดูได้'] },
+  { version: '1.34.0', date: '2026-12-27', title: 'ย่อลิงก์ด้วย ACE Connect',
+    notes: ['เมนูใหม่ "ย่อลิงก์" สำหรับผู้ดูแลระบบ: วางลิงก์แล้วได้ลิงก์ย่อพร้อม QR ตั้งชื่อลิงก์เองได้ และเห็นจำนวนคลิก',
+      'ปุ่มแชร์ที่มุมบนของทุกหน้า ได้ลิงก์ย่อและ QR ที่เปิดตรงหน้านั้นหลังเข้าสู่ระบบ',
+      'ลิงก์รับสมัคร ลิงก์ลงทะเบียน QR ลิงก์ระบบ และลิงก์ของระบบ ACE อื่นย่อให้อัตโนมัติ',
+      'Super Admin ใส่ API key ของ ACE Connect ครั้งเดียวก่อนเริ่มใช้ ลิงก์เข้าสู่ระบบส่วนตัวย่อไม่ได้เพื่อความปลอดภัย'] },
   { version: '1.33.0', date: '2026-12-27', title: 'เข้า ACE Connect ด้วยบัญชี ACE WORK',
     notes: ['เมนู QR & ระบบ ACE มี ACE Connect (ย่อลิงก์) เพิ่ม กดเปิดแล้วเข้าด้วยบัญชี ACE WORK ได้เลย ครั้งแรกเลือกผูกบัญชีเดิมหรือสร้างบัญชีใหม่',
       'เพิ่มลิงก์ ACE System Monitoring (สถานะระบบ) ซึ่งเข้าด้วยบัญชี Google ขององค์กรตามเดิม',
@@ -1525,7 +1530,7 @@ const SYSTEM_LINK_DEFS_ = [
   { key: 'tracking', name: 'ACE Tracking (KPI & Bonus)', url: '' },
   { key: 'tiktok', name: 'TikTok User Management', url: '' },
   // Not an Apps Script app: its ticket goes in the URL fragment, which browsers never send to a server or its logs.
-  { key: 'shortlink', name: 'ACE Connect', url: '', fragment: true },
+  { key: 'shortlink', name: 'ACE Connect', url: 'https:\/\/go.acecn.workers.dev/login', fragment: true },
   // Signs people in with their Google Workspace account, so it never gets a ticket.
   { key: 'health', name: 'ACE System Monitoring', url: '', noTicket: true }
 ];
