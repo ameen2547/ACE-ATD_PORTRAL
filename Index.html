@@ -2382,6 +2382,8 @@
               <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_live">ACE Live Tracking</label><input type="url" class="form-control form-control-sm" id="qrLink_live" maxlength="500" placeholder="https://"></div>
               <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_tracking">ACE Tracking (KPI &amp; Bonus)</label><input type="url" class="form-control form-control-sm" id="qrLink_tracking" maxlength="500" placeholder="https://"></div>
               <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_tiktok">TikTok User Management</label><input type="url" class="form-control form-control-sm" id="qrLink_tiktok" maxlength="500" placeholder="https://"></div>
+              <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_shortlink">ACE Connect</label><input type="url" class="form-control form-control-sm" id="qrLink_shortlink" maxlength="500" placeholder="https://"></div>
+              <div class="col-12 col-lg-6"><label class="form-label small fw-bold" for="qrLink_health">ACE System Monitoring</label><input type="url" class="form-control form-control-sm" id="qrLink_health" maxlength="500" placeholder="https://"></div>
               <div class="col-12"><button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="fa-solid fa-floppy-disk me-1"></i>บันทึกลิงก์</button></div>
             </form>
           </div>
@@ -2391,7 +2393,7 @@
             <div class="mb-3 d-none" id="ssoSecretBox">
               <label class="form-label small fw-bold" for="ssoSecret">รหัสเชื่อมระบบ (แสดงครั้งเดียว)</label>
               <div class="input-group input-group-sm"><input type="text" class="form-control font-monospace" id="ssoSecret" readonly><button type="button" class="btn btn-outline-secondary" id="btnSsoCopy">คัดลอก</button></div>
-              <p class="small text-muted mt-2 mb-0">เปิดโปรเจกต์ Apps Script ของ ACE Portal, ACE Live Tracking, ACE Tracking และ TikTok User Management ไปที่ การตั้งค่าโปรเจ็กต์ แล้วเพิ่ม Script Property ชื่อ <strong>ACE_SSO_SECRET</strong> ใส่รหัสนี้ทั้งสองที่ ใครมีรหัสนี้ปลอมเป็นผู้ใช้คนอื่นได้ อย่าส่งต่อในแชต</p>
+              <p class="small text-muted mt-2 mb-0">เปิดโปรเจกต์ Apps Script ของ ACE Portal, ACE Live Tracking, ACE Tracking และ TikTok User Management ไปที่ การตั้งค่าโปรเจ็กต์ แล้วเพิ่ม Script Property ชื่อ <strong>ACE_SSO_SECRET</strong> ใส่รหัสนี้ทุกระบบ ส่วน ACE Connect ใส่เป็น secret ใน GitHub (ดู docs/SSO.md) ใครมีรหัสนี้ปลอมเป็นผู้ใช้คนอื่นได้ อย่าส่งต่อในแชต</p>
             </div>
             <div><button type="button" class="btn btn-outline-primary btn-sm" id="btnSsoCreate">สร้างรหัสเชื่อม</button></div>
           </div>
@@ -10674,7 +10676,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.32.0';
+    const CLIENT_APP_VERSION = '1.33.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -11159,7 +11161,7 @@ function handleSavePositions() {
     let qrMineTimer = 0;
     let qrRegisterImage = '';
     let qrRegistering = false;
-    const QR_SYSTEM_ICONS = { work: 'fa-clipboard-user', portal: 'fa-building-user', live: 'fa-tower-broadcast', tracking: 'fa-chart-line', tiktok: 'fa-users-viewfinder' };
+    const QR_SYSTEM_ICONS = { work: 'fa-clipboard-user', portal: 'fa-building-user', live: 'fa-tower-broadcast', tracking: 'fa-chart-line', tiktok: 'fa-users-viewfinder', shortlink: 'fa-link', health: 'fa-heart-pulse' };
 
     function qrPersonKey_(p) { return JSON.stringify([p.employeeId, p.stgeName, p.team]); }
 
@@ -11511,7 +11513,7 @@ function handleSavePositions() {
       });
       $('#formQrLinks').on('submit', function(e) {
         e.preventDefault();
-        callServer('saveSystemLinks', [currentUser, { portal: $('#qrLink_portal').val(), live: $('#qrLink_live').val(), tracking: $('#qrLink_tracking').val(), tiktok: $('#qrLink_tiktok').val() }, clientIp], function(res) {
+        callServer('saveSystemLinks', [currentUser, { portal: $('#qrLink_portal').val(), live: $('#qrLink_live').val(), tracking: $('#qrLink_tracking').val(), tiktok: $('#qrLink_tiktok').val(), shortlink: $('#qrLink_shortlink').val(), health: $('#qrLink_health').val() }, clientIp], function(res) {
           showModalAlert(res.success ? 'บันทึกแล้ว' : 'บันทึกไม่ได้', res.message, res.success ? 'success' : 'error');
           if (res.success) loadQrAccess_();
         }, 'กำลังบันทึก...');
@@ -11532,7 +11534,7 @@ function handleSavePositions() {
             $('#ssoSecretBox').removeClass('d-none');
           }, 'กำลังสร้างรหัส...');
         };
-        if (qrAccess && qrAccess.ssoReady) showModalConfirm('สร้างรหัสเชื่อมใหม่?', 'รหัสเดิมจะใช้ไม่ได้ทันที ต้องนำรหัสใหม่ไปใส่ในอีกสองระบบอีกครั้ง', run); else if (qrAccess) run();
+        if (qrAccess && qrAccess.ssoReady) showModalConfirm('สร้างรหัสเชื่อมใหม่?', 'รหัสเดิมจะใช้ไม่ได้ทันที ต้องนำรหัสใหม่ไปใส่ในทุกระบบที่เชื่อมไว้อีกครั้ง', run); else if (qrAccess) run();
       });
       $('#btnSsoCopy').on('click', function() {
         const box = document.getElementById('ssoSecret');
