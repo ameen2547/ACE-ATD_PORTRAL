@@ -4,7 +4,7 @@
  *
  * - Off until a Super Admin turns it on. Uses the API key of AceShortLink.gs, which must belong to a system in
  *   ACE Connect > ระบบ ACE.
- * - Employee list: ID, name, stage name, team, role, start date and shift of everybody who has not resigned.
+ * - Employee list: ID, name, stage name, team, role, start date, shift, work days and working hours of everybody who has not resigned.
  * - Attendance: name, team, time in, time out, hours and status.
  * - Leave, overtime, time corrections and the queue: who, when and the status. Never the reason, which can be about health.
  * - Never the IP address, password, ID card, pay, TikTok ID or contact details.
@@ -23,7 +23,8 @@ var ACE_SYNC_COLUMNS_ = [
   { key: 'work_hours', label: 'ชั่วโมงทำงาน', unit: 'ชม.' }, { key: 'status', label: 'สถานะ' }
 ];
 var ACE_SYNC_EMPLOYEE_COLUMNS_ = [
-  { key: 'stage_name', label: 'ชื่อในวงการ' }, { key: 'role', label: 'ตำแหน่ง' }, { key: 'work_start', label: 'วันเริ่มงาน' }, { key: 'shift', label: 'กะ' }
+  { key: 'stage_name', label: 'ชื่อในวงการ' }, { key: 'role', label: 'ตำแหน่ง' }, { key: 'work_start', label: 'วันเริ่มงาน' }, { key: 'shift', label: 'กะ' },
+  { key: 'work_days', label: 'วันทำงาน (1 = จันทร์)' }, { key: 'work_time', label: 'เวลาทำงาน' }
 ];
 var ACE_SYNC_ERRORS_ = {
   VALIDATION_ERROR: 'ACE Connect รุ่นที่ใช้อยู่ยังรับรายชื่อพนักงานไม่ได้ ต้องอัปเดต ACE Connect ก่อน',
@@ -50,7 +51,7 @@ function aceSyncEmployees_(ss) {
   var sheet = ss.getSheetByName('vj mc all');
   var rows = sheet && sheet.getLastRow() > 1 ? sheet.getDataRange().getValues() : [];
   if (!rows.length) throw new Error('vj mc all is empty'); // Never empty the list over there because the roster could not be read.
-  var idx = rosterFieldIndexes_(rows[0]), seen = {};
+  var idx = rosterFieldIndexes_(rows[0]), seen = {}, teams = getTeamWorkDaysMap_(ss), own = getEmployeeScheduleMap_(ss);
   var cell = function(row, key, max) {
     var v = idx[key] >= 0 ? row[idx[key]] : '';
     // A sheet keeps a time of day as a date in 1899.
@@ -63,8 +64,10 @@ function aceSyncEmployees_(ss) {
     var id = cell(row, 'employeeId', 120).toUpperCase() || (team + '|' + (stage || name)).toLowerCase().slice(0, 120);
     if (seen[id]) return out;
     seen[id] = true;
+    var hours = teams[team.toUpperCase()] || teams.DEFAULT || {}, days = resolveWorkDays_({ employeeId: cell(row, 'employeeId', 120), team: team }, teams, own);
     out.push({ person_id: id, person_name: name, team: team, values: {
-      stage_name: stage || null, role: cell(row, 'role', 100) || null, work_start: cell(row, 'workStart', 40) || null, shift: cell(row, 'shift', 100) || null } });
+      stage_name: stage || null, role: cell(row, 'role', 100) || null, work_start: cell(row, 'workStart', 40) || null, shift: cell(row, 'shift', 100) || null,
+      work_days: days, work_time: hours.workStart && hours.workEnd ? hours.workStart.slice(0, 5) + '-' + hours.workEnd.slice(0, 5) : null } });
     return out;
   }, []);
 }
@@ -130,8 +133,13 @@ function aceSyncQueues_(ss, from, to) {
   return aceSyncByDay_(sheetObjects_(ss.getSheetByName(ACE_SCHED_SHEETS.ASSIGNMENTS)), from, to, function(a) {
     var q = queues[a.QueueID];
     if (!q || String(a.Status) !== 'ACTIVE') return null;
-    return [attendanceDateKey_(q.BusinessDate), a.AssignmentID, a.StageName, a.Team, { room: aceSyncText_(q.RoomName, 100) || null, start: aceSchedStamp_(q.StartAt).slice(11) || null, end: aceSchedStamp_(q.EndAt).slice(11) || null }];
+    return [attendanceDateKey_(q.BusinessDate), a.AssignmentID, a.StageName, a.Team, { room: aceSyncText_(q.RoomName, 100) || null, start: aceSchedStamp_(q.StartAt).slice(11) || null, end: aceSchedStamp_(q.EndAt).slice(11) || null }]; // The sheet holds date and time.
   });
+}
+
+// A holiday is for one team or for everybody (ALL), so its "person" is that team.
+function aceSyncHolidays_(ss, from, to) {
+  return aceSyncByDay_(readHolidays_(ss), from, to, function(h) { return [h.date, h.team.toUpperCase(), h.name || 'วันหยุด', h.team, { holiday: aceSyncText_(h.name, 150) || null }]; });
 }
 
 var ACE_SYNC_STATES_ = { PENDING: 'รออนุมัติ', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ', CANCELLED: 'ยกเลิก' };
@@ -145,7 +153,8 @@ var ACE_SYNC_SETS_ = [
   { dataset: 'corrections', label: 'คำขอแก้เวลา', ahead: 0, read: aceSyncCorrections_, columns: [
     { key: 'time_in', label: 'ขอแก้เวลาเข้า' }, { key: 'time_out', label: 'ขอแก้เวลาออก' }, { key: 'status', label: 'สถานะ' }] },
   { dataset: 'queues', label: 'ตารางคิว', ahead: 14, read: aceSyncQueues_, columns: [
-    { key: 'room', label: 'ห้อง' }, { key: 'start', label: 'เริ่ม' }, { key: 'end', label: 'สิ้นสุด' }] }
+    { key: 'room', label: 'ห้อง' }, { key: 'start', label: 'เริ่ม' }, { key: 'end', label: 'สิ้นสุด' }] },
+  { dataset: 'holidays', label: 'วันหยุด', ahead: 31, read: aceSyncHolidays_, columns: [{ key: 'holiday', label: 'วันหยุด' }] }
 ];
 
 // Sends what changed. Stops at the first refusal; the next run goes on with the days that are still missing.

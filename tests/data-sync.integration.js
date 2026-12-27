@@ -63,7 +63,7 @@ r = s.setDataSync(sa, true, '');
 check('Turned on, with one hourly trigger', r.success && triggers.length === 1 && triggers[0].hours === 1 && s.aceSyncStatus_().on, J(r));
 check('31 days, not older', J(Object.keys(store).sort()) === J([day(-30), day(-1), today]), J(Object.keys(store)));
 const t = store[today];
-check('Employee list: who, and only the fields it needs', list.length === 7 && J(list[0]) === J({ person_id: 'EMP0001', person_name: 'Full Mint', team: 'T-ACE', values: { stage_name: 'Mint', role: 'VJ', work_start: '2026-01-01', shift: null } }), J(list && list[0]));
+check('Employee list: who, and only the fields it needs', list.length === 7 && J(list[0]) === J({ person_id: 'EMP0001', person_name: 'Full Mint', team: 'T-ACE', values: { stage_name: 'Mint', role: 'VJ', work_start: '2026-01-01', shift: null, work_days: '1,2,3,4,5,6', work_time: '18:00-23:59' } }), J(list && list[0]));
 check('No password in it', !/12345/.test(J(list)));
 check('Values of one person', J(t.find(x => x.person_name === 'Mint')) === J({ person_id: 't-ace|mint', person_name: 'Mint', team: 'T-ACE', values: { time_in: '10:05:00', time_out: null, work_hours: 0, status: 'สาย' } }), J(t));
 check('Missing team comes from the roster', t.find(x => x.person_name === 'Fah').team === 'T-ACE', J(t));
