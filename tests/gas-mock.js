@@ -74,7 +74,8 @@ function makeEnv(opts) {
       computeHmacSha256Signature: (text, key) => Array.from(crypto.createHmac('sha256', key).update(String(text), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
       DigestAlgorithm: { SHA_256: 'SHA_256', MD5: 'MD5' }, Charset: { UTF_8: 'UTF_8' }, sleep() {}
     },
-    HtmlService: { createHtmlOutputFromFile: name => ({ getContent: () => fs.readFileSync(opts.repo + '/' + name + '.html', 'utf8') }) },
+    HtmlService: { createHtmlOutputFromFile: name => ({ getContent: () => fs.readFileSync(opts.repo + '/' + name + '.html', 'utf8') }),
+      createHtmlOutput: html => { const o = { getContent: () => html, setTitle: () => o, setFaviconUrl: () => o, addMetaTag: () => o }; return o; } },
     ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) },
     Session: { getScriptTimeZone: () => 'Asia/Bangkok', getActiveUser: () => ({ getEmail: () => '' }), getEffectiveUser: () => ({ getEmail: () => '' }) },
     ContentService: { MimeType: { TEXT: 'TEXT', JSON: 'JSON' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) },
@@ -91,6 +92,7 @@ function makeEnv(opts) {
   if (opts.withHub !== false && opts.withPay !== false && fs.existsSync(opts.repo + '/AcePay.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AcePay.gs', 'utf8'), ctx, { filename: 'AcePay.gs' });
   if (opts.withHub !== false && opts.withLine !== false && fs.existsSync(opts.repo + '/AceLine.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceLine.gs', 'utf8'), ctx, { filename: 'AceLine.gs' });
   if (opts.withHub !== false && opts.withOps !== false && fs.existsSync(opts.repo + '/AceOps.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceOps.gs', 'utf8'), ctx, { filename: 'AceOps.gs' });
+  if (opts.withHub !== false && opts.withLine !== false && opts.withOps !== false && opts.withApply !== false && fs.existsSync(opts.repo + '/AceApply.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceApply.gs', 'utf8'), ctx, { filename: 'AceApply.gs' });
   const addBook = id => { books[id] = books[id] || new Spreadsheet(id); return books[id]; };
   return { ctx, db, src, props, cache, Sheet, addBook };
 }
