@@ -34,6 +34,9 @@ var ACE_APPLY_ASK = {
   MC: ['วิดีโอตัวเองตอนพูด', 'วิดีโอที่มีเสียงตัวเองตอนขึ้นไลฟ์ (หากมี)'],
   OTHER: ['รูปหรือวิดีโอผลงาน (หากมี)']
 };
+// Kinds of file an application needs, in the order of the first lines of ACE_APPLY_ASK. The bot can tell a
+// picture from a video, but not a dancing clip from a LIVE clip.
+var ACE_APPLY_NEED = { VJ: ['image', 'video'], MC: ['video'], OTHER: [] };
 var ACE_APPLY_KINDS = { image: 'รูปภาพ', video: 'วิดีโอ', audio: 'เสียง', file: 'ไฟล์' };
 var ACE_APPLY_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3' };
 var ACE_APPLY_FOLDER_KEY = 'ACE_APPLY_FOLDER_ID';
@@ -216,9 +219,9 @@ function aceApplyReply_(token, c, userId, text) {
 
 function aceApplyCard_(c, head) {
   var next = aceOpsSettings_().applyForm.nextSteps;
-  var got = aceApplyFileCount_(c);
+  var got = aceApplyFileCount_(c), missing = aceApplyMissingText_(c);
   return [head, '', 'ชื่อ: ' + c.name, 'ตำแหน่ง: ' + (ACE_APPLY_POSITIONS[c.position] || c.position), 'รหัสใบสมัคร: ACE-' + c.applyCode, 'สถานะ: ' + aceApplyStageText_(c)].concat(got ? ['รูปและวิดีโอที่ได้รับ: ' + got] : [])
-    .concat(!got && c.stage === 'APPLIED' ? ['', aceApplyAskText_(c)] : [])
+    .concat(!got && c.stage === 'APPLIED' ? ['', aceApplyAskText_(c)] : (missing ? ['', missing] : []))
     .concat(next ? ['', next] : ['', 'ทีมงานจะติดต่อกลับในแชทนี้ มีคำถามพิมพ์ไว้ได้เลย']).join('\n');
 }
 
@@ -300,6 +303,25 @@ function aceApplyFileCount_(c) {
   return Object.keys(ACE_APPLY_KINDS).filter(function(k) { return n[k]; }).map(function(k) { return ACE_APPLY_KINDS[k] + ' ' + n[k]; }).join(' · ');
 }
 
+// Needed kinds that have not arrived. Only while the team is still collecting; a file that failed to load does not count.
+function aceApplyMissing_(c) {
+  if (!c.applyCode || c.purgedAt || (c.stage !== 'APPLIED' && c.stage !== 'SCREENING')) return [];
+  var has = {};
+  (c.files || []).forEach(function(f) { if (f.status !== 'FAILED') has[f.type ? f.type.split('/')[0] : (f.as || f.kind)] = true; });
+  return (ACE_APPLY_NEED[c.position] || []).filter(function(k) { return !has[k]; });
+}
+function aceApplyMissingText_(c) {
+  var need = ACE_APPLY_NEED[c.position] || [], miss = aceApplyMissing_(c);
+  return miss.length ? 'ยังขาด:\n' + miss.map(function(k) { return '- ' + ACE_APPLY_ASK[c.position][need.indexOf(k)]; }).join('\n') +
+    (miss.indexOf('video') >= 0 ? '\nวิดีโอไฟล์ละไม่เกิน 50 MB ถ้าใหญ่กว่านั้นส่งเป็นลิงก์ได้' : '') : '';
+}
+
+// Whom to chase: NOCHAT = filled in the form but never sent the LINE message, FILES = in the chat but files are missing.
+function aceApplyFollow_(c) {
+  if (!c.applyCode || c.purgedAt || (c.stage !== 'APPLIED' && c.stage !== 'SCREENING')) return '';
+  return !c.lineUserId ? 'NOCHAT' : (aceApplyMissing_(c).length ? 'FILES' : '');
+}
+
 // Changes the Files cell under the script lock. fn gets the current list and returns the new one (null = no change).
 function aceApplyEditFiles_(candidateId, fn) {
   return aceOpsWithLock_(function() {
@@ -316,17 +338,21 @@ function aceApplyReceiveFile_(c, userId, token, msg) {
   var id = String(msg.id || '');
   if (!/^\d{1,40}$/.test(id)) return;
   var full = false;
+  var entry = { id: id, kind: msg.type, at: nowText_(), status: 'WAIT' };
+  // Pictures and videos can also be sent as a plain file; its name tells which until the content is loaded.
+  var ext = msg.type === 'file' ? String(msg.fileName || '').toLowerCase().split('.').pop() : '';
+  if (/^(jpe?g|png|gif|webp)$/.test(ext)) entry.as = 'image'; else if (/^(mp4|mov)$/.test(ext)) entry.as = 'video';
   var out = aceApplyEditFiles_(c.candidateId, function(files) {
     if (files.some(function(f) { return f.id === id; })) return null;
     if (files.length >= ACE_APPLY_LIMITS.files) { full = true; return null; }
-    return files.concat([{ id: id, kind: msg.type, at: nowText_(), status: 'WAIT' }]);
+    return files.concat([entry]);
   });
   if (full) { aceLineReply_(token, 'ได้รับไฟล์ครบ ' + ACE_APPLY_LIMITS.files + ' ไฟล์แล้ว ถ้ามีเพิ่มเติม ส่งเป็นลิงก์ได้เลย', ACE_APPLY_QUICK); return; }
   if (!out) return;
   if (out.__aceError) { aceLineReply_(token, 'ระบบกำลังทำงาน กรุณาส่งไฟล์นี้อีกครั้ง', ACE_APPLY_QUICK); return; }
   if (!out.changed) return;
   aceApplyLog_(c, userId, 'IN', 'FILE', '[ส่ง' + ACE_APPLY_KINDS[msg.type] + ']');
-  aceLineReply_(token, 'ได้รับ' + ACE_APPLY_KINDS[msg.type] + 'แล้ว ✅\nรวมที่ได้รับ: ' + aceApplyFileCount_(out.candidate) + '\nส่งเพิ่มได้เลย', ACE_APPLY_QUICK);
+  aceLineReply_(token, 'ได้รับ' + ACE_APPLY_KINDS[msg.type] + 'แล้ว ✅\nรวมที่ได้รับ: ' + aceApplyFileCount_(out.candidate) + '\n' + (aceApplyMissingText_(out.candidate) || 'ส่งเพิ่มได้เลย'), ACE_APPLY_QUICK);
   aceApplyFetchFile_(c, id, msg.type);
 }
 
