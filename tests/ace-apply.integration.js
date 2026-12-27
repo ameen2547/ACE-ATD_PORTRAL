@@ -14,9 +14,20 @@ const s = env.ctx;
 seed(env);
 env.db.getSheetByName('Admin_Users').data.push(['staff', 'x', 'Staff One', 'Admin', '', ''], ['boss', 'x', 'Boss Two', 'Super Admin', '', '']);
 const sa = adminSession(env, 'admin', 'Super Admin'), staff = adminSession(env, 'staff', 'Admin'), mint = employeeSession(env, 'Mint', 'T-ACE', 'EMP0001');
+const drive = {};
+let content = { code: 200, type: 'image/jpeg', bytes: Array.from(Buffer.from('JPEGDATA')) }, transcode = [];
+const mkFile = (blob, id) => ({ getId: () => id, getUrl: () => 'https://drive/' + id, getBlob: () => blob, setTrashed(v) { this.trashed = v; }, name: blob.name });
+const folder = { getId: () => 'F1', isTrashed: () => false, createFile: b => { const id = 'D' + (Object.keys(drive).length + 1); return (drive[id] = mkFile(b, id)); } };
+let foldersMade = 0;
+s.DriveApp = { getFolderById: id => { if (id !== 'F1') throw new Error('x'); return folder; }, createFolder: () => { foldersMade++; return folder; }, getFileById: id => drive[id] };
 const calls = [];
 let pushFail = false;
 s.UrlFetchApp = { fetch(url, opts) {
+  if (url.indexOf('https://api-data.line.me/') === 0) {
+    if (/transcoding$/.test(url)) return { getResponseCode: () => 200, getContentText: () => J({ status: transcode.shift() || 'succeeded' }) };
+    const c = content, blob = { getContentType: () => c.type, getBytes: () => c.bytes, setName(n) { blob.name = n; return blob; } };
+    return { getResponseCode: () => c.code, getBlob: () => blob };
+  }
   const p = url.replace('https://api.line.me/v2/bot', ''), body = opts.payload ? JSON.parse(opts.payload) : null;
   calls.push({ p, body });
   const reply = (code, d) => ({ getResponseCode: () => code, getContentText: () => J(d || {}) });
@@ -30,7 +41,7 @@ const say = (u, text) => hook({ type: 'message', replyToken: 'r', source: { type
 const lastReply = () => { const c = calls.filter(x => x.p === '/message/reply').pop(); return c ? c.body.messages[0].text : ''; };
 const pushes = u => calls.filter(x => (x.p === '/message/push' && x.body.to === u) || (x.p === '/message/multicast' && x.body.to.includes(u)));
 let k = 0;
-const form = o => Object.assign({ idem: 'test' + String(++k).padStart(16, '0'), position: 'VJ', name: 'สมหญิง ใจดี', stageName: 'หญิง', phone: '081-234-5678', tiktok: '@som.ying', experience: 'ไลฟ์ 1 ปี', available: 'เย็น', adult: true, consent: true, website: '' }, o);
+const form = o => Object.assign({ idem: 'test' + String(++k).padStart(16, '0'), position: 'VJ', name: 'สมหญิง ใจดี', stageName: 'หญิง', phone: '081-234-5678', tiktok: '@som.ying', age: 22, expYears: '1 ปี', expPlace: 'สังกัดตัวอย่าง', link: 'https://example.com/a', available: 'เย็น', answers: [['เริ่มงานได้เมื่อไร', 'ทันที'], ['คำถามปลอม', 'x']], consent: true, website: '' }, o);
 const cands = () => s.aceOpsCandidates_();
 let r;
 
@@ -47,7 +58,7 @@ r = s.aceOpsSaveSettings(staff, { applyForm: { open: true, positions: ['VJ'] } }
 check('OPEN', 'Admin cannot open the form', !r.ok);
 r = s.aceOpsSaveSettings(sa, { applyForm: { open: true, positions: [] } });
 check('OPEN', 'At least one position', !r.ok);
-r = s.aceOpsSaveSettings(sa, { applyForm: { open: true, positions: ['VJ', 'MC'], intro: '</script><b>x $& //', nextSteps: 'รอทีมงานติดต่อ' }, staff: { staff: ['recruit'] } });
+r = s.aceOpsSaveSettings(sa, { applyForm: { open: true, positions: ['VJ', 'MC'], intro: '</script><b>x $& //', nextSteps: 'รอทีมงานติดต่อ', questions: ['เริ่มงานได้เมื่อไร', '', 'เริ่มงานได้เมื่อไร'] }, staff: { staff: ['recruit'] } });
 check('OPEN', 'Super Admin opens the form', r.ok && r.data.settings.applyForm.open);
 const html = page({ apply: '1' });
 check('OPEN', 'Page has the positions, setting text cannot leave the script', html.includes('"open":true') && !html.includes('</script><b>') && html.split('</script>').length === 2);
@@ -56,21 +67,23 @@ check('OPEN', 'No raw // inside the page script', !/\/\//.test(html.match(/<scri
 check('OPEN', 'Embedded page matches AceApplyUI.html (run tools/embed-apply-ui.js)', s.aceApplyEmbeddedUi_() === fs.readFileSync(path.join(REPO, 'AceApplyUI.html'), 'utf8').split('\n').map(l => l.trim()).filter(Boolean).join('\n') + '\n');
 
 /* Validation */
-[['name', ''], ['phone', '123'], ['position', 'OTHER'], ['tiktok', 'a b<'], ['adult', false], ['consent', false], ['website', 'spam'], ['idem', 'x']].forEach(([f, v]) => check('VALID', 'Refused: ' + f, !s.aceApplySubmit(form({ [f]: v })).ok));
+[['name', ''], ['phone', '123'], ['position', 'OTHER'], ['tiktok', 'a b<'], ['age', 17], ['age', 'x'], ['stageName', ''], ['expYears', ''], ['link', 'javascript:alert(1)'], ['consent', false], ['website', 'spam'], ['idem', 'x']].forEach(([f, v]) => check('VALID', 'Refused: ' + f, !s.aceApplySubmit(form({ [f]: v })).ok));
 check('VALID', 'Nothing saved by refused forms', cands().length === 0 && !s.aceApplySubmit(null).ok);
 
 /* Submit */
 s.aceLineAppend_('ACE_LINE_LINKS', [['admin', 'a'], ['staff', 'b'], ['boss', 'c']].map(([u, c]) => ({ LinkID: 'L' + u, RecipientType: 'ADMIN', RecipientKey: u, Name: u, LineUserId: U(c), Status: 'ACTIVE' })));
-const f1 = form({ experience: '=HYPERLINK("x")' });
+const f1 = form({ expPlace: '=HYPERLINK("x")' + 'ก'.repeat(400) });
 r = s.aceApplySubmit(f1);
 const code = r.code;
 check('SUBMIT', 'Saved with a code', r.ok && /^ACE-[A-HJ-NP-Z2-9]{8}$/.test(code), J(r));
 const chat = decodeURIComponent(r.chatUrl);
 check('SUBMIT', 'Chat link has the OA and the message with the code', r.chatUrl.indexOf('https://line.me/R/oaMessage/%40ace1234/?') === 0 && chat.includes(code) && chat.includes('สมหญิง'));
 check('SUBMIT', 'Phone number is not in the LINE link', !chat.includes('081') && !J(r).includes('0812345678'));
+check('SUBMIT', 'Filled answers travel to the chat, long ones shortened', ['อายุ: 22 ปี', 'ประสบการณ์เป็น VJ: 1 ปี', 'TikTok: @som.ying', 'เริ่มงานได้เมื่อไร: ทันที'].every(t => chat.includes(t)) && !chat.includes('คำถามปลอม') && chat.length < 600);
 check('SUBMIT', 'Candidate row', cands().length === 1 && cands()[0].stage === 'APPLIED' && cands()[0].phone === '0812345678' && cands()[0].source === 'ONLINE' && cands()[0].contact === 'TikTok @som.ying', J(cands()[0]));
 check('SUBMIT', 'Same submit twice → same application', s.aceApplySubmit(f1).code === code && cands().length === 1);
-check('SUBMIT', 'Recruiting admins told once in LINE', [U('a'), U('b'), U('c')].every(u => pushes(u).length === 1) && !J(pushes(U('a'))).includes('0812345678'));
+check('SUBMIT', 'Recruiting admins told once in LINE, with every answer', [U('a'), U('b'), U('c')].every(u => pushes(u).length === 1) && ['0812345678', 'อายุ: 22 ปี', 'ก'.repeat(400)].every(t => J(pushes(U('a'))).includes(t)));
+check('SUBMIT', 'The log of the alert has no personal data', !J(s.aceLineReadLog_()).includes('0812345678') && !J(s.aceLineReadLog_()).includes('สมหญิง'));
 s.aceLineSaveSettings_({ events: { ADMIN_RECRUIT: false } });
 s.aceApplySubmit(form({ name: 'คนที่ สอง' }));
 check('SUBMIT', 'Alert can be switched off', pushes(U('a')).length === 1);
@@ -82,6 +95,7 @@ check('SUBMIT', 'Same phone is marked for recruiters', s.aceOpsListCandidates(sa
 
 /* Chat */
 say(U(1), chat.slice(chat.indexOf('?') + 1));
+check('CHAT', 'Asks for the VJ pictures and videos', lastReply().includes('ตอนเต้น') && lastReply().includes('มั่นใจที่สุด'));
 check('CHAT', 'Message pairs LINE and answers', cands()[0].lineUserId === U(1) && cands()[0].lineName === 'ไลน์1' && lastReply().includes('ได้รับใบสมัครของคุณแล้ว') && lastReply().includes('รอทีมงานติดต่อ'), lastReply());
 say(U(2), code);
 check('CHAT', 'Another LINE cannot take the code', cands()[0].lineUserId === U(1) && lastReply().includes('ไม่พบใบสมัคร') && !lastReply().includes('สมหญิง'));
@@ -91,8 +105,36 @@ say(U(1), 'พรุ่งนี้ว่างค่ะ');
 check('CHAT', 'Free text acknowledged, no employee how-to', lastReply().includes('ได้รับข้อความแล้ว') && !lastReply().includes('ขอรหัสเชื่อม'));
 say(U(1), 'สถานะใบสมัคร');
 check('CHAT', 'Status answer', lastReply().includes('สถานะ: ได้รับใบสมัครแล้ว'));
-hook({ type: 'message', replyToken: 'r', source: { type: 'user', userId: U(1) }, message: { type: 'image' } });
-check('CHAT', 'Picture answered', lastReply().includes('ส่งเป็นลิงก์'));
+const send = (u, type, id) => hook({ type: 'message', replyToken: 'r', source: { type: 'user', userId: u }, message: { type, id } });
+send(U(1), 'sticker', '1');
+check('CHAT', 'Sticker answered', lastReply().includes('รูป หรือวิดีโอ'));
+send(U(1), 'image', '1001');
+let fl = cands()[0].files;
+check('FILES', 'Picture saved in the private folder and confirmed', fl.length === 1 && fl[0].status === 'SAVED' && drive[fl[0].driveId].name.endsWith('.jpg') && lastReply().includes('รูปภาพ 1'), J(fl));
+send(U(1), 'image', '1001');
+check('FILES', 'Same message twice is one file', cands()[0].files.length === 1);
+content = { code: 200, type: 'video/mp4', bytes: Array.from(Buffer.alloc(7 * 1024 * 1024, 5)) }; transcode = ['processing', 'processing', 'succeeded'];
+send(U(1), 'video', '1002');
+check('FILES', 'Video waits for LINE to finish, then saved', cands()[0].files[1].status === 'SAVED' && transcode.length === 0 && lastReply().includes('วิดีโอ 1') && foldersMade === 1);
+content = { code: 200, type: 'text/html', bytes: [1] };
+send(U(1), 'file', '1003');
+check('FILES', 'Other file types are not stored', cands()[0].files[2].status === 'FAILED' && Object.keys(drive).length === 2);
+content = { code: 404 };
+send(U(1), 'video', '1004');
+check('FILES', 'Failed download is marked', cands()[0].files[3].status === 'FAILED');
+{ const id0 = cands()[0].candidateId;
+  check('FILES', 'Retry still failing says so', !s.aceApplyRetryFile(sa, id0, '1004').ok);
+  content = { code: 200, type: 'video/mp4', bytes: [1, 2] };
+  check('FILES', 'Retry works', s.aceApplyRetryFile(staff, id0, '1004').data.files[3].status === 'SAVED');
+  const a = s.aceApplyFilePart(staff, id0, '1002', 0), b = s.aceApplyFilePart(staff, id0, '1002', 1);
+  check('FILES', 'Recruiter reads the video in parts', a.ok && a.data.parts === 2 && Buffer.concat([a, b].map(x => Buffer.from(x.data.data, 'base64'))).length === 7 * 1024 * 1024);
+  check('FILES', 'Employee cannot open files, bad ids refused', !s.aceApplyFilePart(mint, id0, '1002', 0).ok && !s.aceApplyFilePart(staff, id0, '9', 0).ok && !s.aceApplyFilePart(staff, cands()[1].candidateId, '1002', 0).ok);
+  const g = J(s.aceOpsGetCandidate(sa, id0)) + J(s.aceOpsListCandidates(sa));
+  check('FILES', 'Drive ids stay on the server', !g.includes('driveId') && g.includes('ประสบการณ์เป็น VJ')); }
+for (let i = 0; i < 12; i++) send(U(1), 'image', String(2000 + i));
+check('FILES', 'At most 12 files', cands()[0].files.length === 12 && lastReply().includes('ครบ 12'));
+send(U(3), 'image', '3001');
+check('FILES', 'A stranger cannot store files', Object.keys(drive).length === 11, String(Object.keys(drive).length));
 hook({ type: 'follow', replyToken: 'r', source: { type: 'user', userId: U(1) } });
 check('CHAT', 'Follow by an applicant → application card', lastReply().includes('ใบสมัครของคุณ'));
 hook({ type: 'follow', replyToken: 'r', source: { type: 'user', userId: U(3) } });
@@ -104,6 +146,8 @@ say(U(4), cands()[1].applyCode ? 'ACE-' + cands()[1].applyCode : '');
 check('CHAT', 'Code guessing is blocked', lastReply().includes('หลายครั้ง') && !cands()[1].lineUserId);
 say(U('a'), 'ACE-' + cands()[2].applyCode);
 check('CHAT', 'A linked admin can test with their own LINE', cands()[2].lineUserId === U('a') && s.aceLineActiveLinks_().filter(l => l.key === 'admin').length === 1);
+send(U('a'), 'image', '4001');
+check('FILES', 'A linked admin testing with their own LINE can send pictures', cands()[2].files.length === 1);
 say(U('a'), 'เมนู');
 check('CHAT', 'Their admin commands still work', lastReply().includes('รออนุมัติ'));
 
@@ -127,6 +171,7 @@ s.aceHubUpdateById_('ACE_RC_CANDIDATES', 'CandidateID', id, { DecisionAt: '2020-
 s.aceOpsPurgeCandidates(sa);
 const logs = J(s.aceLineReadLog_().filter(l => l.key === id));
 check('PURGE', 'LINE id, code and chat copy cleared', !cands()[0].lineUserId && !cands()[0].applyCode && !logs.includes('พรุ่งนี้ว่างค่ะ') && !logs.includes(U(1)) && !logs.includes('สมหญิง'));
+check('PURGE', 'Answers cleared and files moved to the trash', !cands()[0].files.length && !cands()[0].details.age && fl.concat([{ driveId: 'D2' }]).every(f => drive[f.driveId].trashed));
 
 /* Limits */
 let okCount = 0; for (let i = 0; i < 40; i++) if (s.aceApplySubmit(form()).ok) okCount++;

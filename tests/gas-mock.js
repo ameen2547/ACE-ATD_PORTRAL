@@ -70,6 +70,7 @@ function makeEnv(opts) {
       getUuid: () => crypto.randomUUID(),
       formatDate: fmtDate,
       computeDigest: (alg, text) => { const h = crypto.createHash(alg === 'MD5' ? 'md5' : 'sha256').update(String(text), 'utf8').digest(); return Array.from(h).map(b => (b > 127 ? b - 256 : b)); },
+      base64Encode: v => Buffer.from(v.map ? v.map(b => (b + 256) % 256) : String(v)).toString('base64'),
       base64EncodeWebSafe: v => Buffer.from(Array.isArray(v) ? v.map(b => (b + 256) % 256) : String(v)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       computeHmacSha256Signature: (text, key) => Array.from(crypto.createHmac('sha256', key).update(String(text), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
       DigestAlgorithm: { SHA_256: 'SHA_256', MD5: 'MD5' }, Charset: { UTF_8: 'UTF_8' }, sleep() {}

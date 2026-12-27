@@ -60,6 +60,8 @@
   #aceOpModal .op-msg.out { align-self: flex-end; background: #def5e6; }
   #aceOpModal .op-msg small { display: block; color: #5d5a6e; }
   #aceOpModal .op-qr { display: block; width: 220px; height: 220px; margin: 0 auto .75rem; }
+  #aceOpModal .op-file img, #aceOpModal .op-file video { display: block; max-width: 100%; max-height: 26rem; border-radius: 10px; margin-top: .6rem; }
+  #aceOpModal .op-file audio { width: 100%; margin-top: .6rem; }
   .op-line { color: #0a7a38; font-weight: 600; }
   .op-badge { display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; background: #efeef3; color: #5d5a6e; }
   .op-badge.s-CONFIRMED, .op-badge.s-SUBMITTED, .op-badge.s-BOOKED, .op-badge.s-SCREENING, .op-badge.s-AUDITION { background: #e3ebfb; color: #1d3f8f; }
@@ -585,7 +587,7 @@
     var list = d.candidates.filter(function(c) { return (!stage || c.candidate.stage === stage) && (!q || (c.candidate.name + ' ' + c.candidate.stageName).toLowerCase().indexOf(q) >= 0); }).map(function(c) {
       var x = c.candidate;
       return T('div', 'class="op-item" tabindex="0" data-op-cand="' + esc(x.candidateId) + '"', T('div', 'class="op-ico"', T('i', 'class="fa-solid fa-user-plus"', '')) +
-        T('div', 'class="op-main"', T('div', 'class="op-title"', esc(x.name) + (x.stageName ? ' · ' + esc(x.stageName) : '')) + T('div', 'class="op-meta"', esc(x.position) + ' · ' + esc(SOURCES[x.source] || x.source) + ' · ' + esc(String(x.createdAt).slice(0, 10)) + (x.purgedAt ? ' · ล้างข้อมูลติดต่อแล้ว' : '') + (x.lineLinked ? ' · ' + T('span', 'class="op-line"', 'อยู่ในแชท LINE') : '') + (c.samePhone ? ' · เบอร์ซ้ำกับใบสมัครอื่น' : ''))) +
+        T('div', 'class="op-main"', T('div', 'class="op-title"', esc(x.name) + (x.stageName ? ' · ' + esc(x.stageName) : '')) + T('div', 'class="op-meta"', esc(x.position) + ' · ' + esc(SOURCES[x.source] || x.source) + ' · ' + esc(String(x.createdAt).slice(0, 10)) + (x.purgedAt ? ' · ล้างข้อมูลติดต่อแล้ว' : '') + (x.lineLinked ? ' · ' + T('span', 'class="op-line"', 'อยู่ในแชท LINE') : '') + (x.files.length ? ' · รูป/วิดีโอ ' + x.files.length : '') + (c.samePhone ? ' · เบอร์ซ้ำกับใบสมัครอื่น' : ''))) +
         T('div', 'class="op-amt"', c.average === null ? T('span', 'class="op-meta"', 'ยังไม่มีคะแนน') : num(c.average) + T('div', 'class="op-meta"', c.judges + ' กรรมการ')) + badge(x.stage, c.stageLabel));
     }).join('') || empty('ไม่มีผู้สมัคร');
     el('aceOpRecruit').innerHTML = tools + warn + T('div', 'class="op-list"', list) + T('div', 'class="op-note mt-2"', 'ระบบเรียงตามคะแนนเฉลี่ยเพื่อช่วยดูเท่านั้น การรับหรือไม่รับเป็นการตัดสินของผู้มีสิทธิ์พร้อมเหตุผล ข้อมูลติดต่อของผู้ไม่ผ่าน/ถอนตัวจะถูกล้างหลัง ' + st.boot.retentionDays + ' วัน');
@@ -624,6 +626,45 @@
       T('div', 'class="d-flex justify-content-between align-items-center gap-2 mt-2"', T('span', 'class="op-note"', 'ใช้โควตา LINE 1 ข้อความต่อการส่ง 1 ครั้ง') + T('button', 'type="button" class="btn btn-sm btn-success" id="aceOpChatSend"', 'ส่งทาง LINE'));
   }
 
+  /* Pictures and videos the applicant sent in the LINE chat. */
+  function filesHtml(files) {
+    return T('div', 'class="d-flex flex-wrap gap-2"', files.map(function(f, i) {
+      var ok = f.status === 'SAVED';
+      return T('button', 'type="button" class="btn btn-sm ' + (ok ? 'btn-outline-dark' : 'btn-outline-danger') + '" data-op-file="' + i + '"', esc(ok ? 'ดู' + f.label + ' ' + (i + 1) + (f.size ? ' (' + num(Math.max(.1, Math.round(f.size / 104857.6) / 10)) + ' MB)' : '') : f.label + ' ' + (i + 1) + ': ' + (f.status === 'WAIT' ? 'กำลังโหลดจาก LINE' : f.error) + ' · ลองอีกครั้ง'));
+    }).join('')) + T('div', 'id="aceOpFileView" class="op-file"', '');
+  }
+  function filesBox(x) { return x.files.length ? T('h6', 'class="mt-3"', 'รูปและวิดีโอ') + T('div', 'id="aceOpFiles"', filesHtml(x.files)) : ''; }
+  function bindFiles(x) {
+    document.querySelectorAll('#aceOpFiles [data-op-file]').forEach(function(b) {
+      b.addEventListener('click', function() {
+        var f = x.files[Number(b.getAttribute('data-op-file'))], old = b.textContent;
+        var fail = function(err) { busy(b, false); b.textContent = old; toast('เปิดไฟล์ไม่ได้', err.message, 'error'); };
+        busy(b, true); b.textContent = 'กำลังโหลด…';
+        if (f.status !== 'SAVED') { rpc('aceApplyRetryFile', [x.candidateId, f.id], function(d) { x.files = d.files; if (el('aceOpFiles')) { el('aceOpFiles').innerHTML = filesHtml(x.files); bindFiles(x); } }, fail); return; }
+        var chunks = [];
+        var next = function(n) {
+          rpc('aceApplyFilePart', [x.candidateId, f.id, n], function(d) {
+            var view = el('aceOpFileView');
+            if (!view || !document.body.contains(b)) return;
+            if (d.driveUrl) { busy(b, false); b.textContent = old; view.innerHTML = T('a', 'target="_blank" rel="noopener" href="' + esc(d.driveUrl) + '"', 'ไฟล์ใหญ่ เปิดใน Google Drive'); return; }
+            var bin = atob(d.data), bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            chunks.push(bytes);
+            if (n + 1 < d.parts) { b.textContent = 'กำลังโหลด ' + Math.round((n + 1) / d.parts * 100) + '%'; next(n + 1); return; }
+            busy(b, false); b.textContent = old;
+            if (st.fileUrl) URL.revokeObjectURL(st.fileUrl);
+            st.fileUrl = URL.createObjectURL(new Blob(chunks, { type: d.type }));
+            var node = document.createElement(d.type.indexOf('image/') === 0 ? 'img' : (d.type.indexOf('audio/') === 0 ? 'audio' : 'video'));
+            if (node.tagName === 'IMG') node.alt = f.label + 'จากผู้สมัคร'; else { node.controls = true; node.setAttribute('playsinline', ''); }
+            node.src = st.fileUrl;
+            view.innerHTML = ''; view.appendChild(node);
+          }, fail);
+        };
+        next(0);
+      });
+    });
+  }
+
   function candidateForm(c) {
     var x = c || {};
     var body = T('div', 'class="op-form"',
@@ -653,8 +694,11 @@
       var x = v.candidate, me = String(currentUser.username || '').toLowerCase();
       var mine = v.scores.filter(function(s) { return s.judge.toLowerCase() === me; })[0];
       var decided = ['HIRED', 'REJECTED', 'WITHDRAWN'].indexOf(x.stage) >= 0;
-      var info = T('table', 'class="op-table"', T('tbody', '', [['ชื่อในวงการ', x.stageName], ['ตำแหน่ง', x.position], ['เบอร์โทร', x.phone], ['ติดต่อ', x.contact], ['มาจาก', SOURCES[x.source] || x.source], ['ผู้แนะนำ', x.referredBy],
-        ['นัดออดิชัน', String(x.auditionAt).replace('T', ' ')], ['บันทึก', x.note], ['ผลการตัดสิน', x.decisionReason ? x.decisionReason + ' (' + x.decisionBy + ' ' + x.decisionAt + ')' : '']].filter(function(r) { return r[1]; }).map(function(r) { return T('tr', '', T('td', 'class="op-note"', esc(r[0])) + T('td', 'style="white-space:pre-line"', esc(r[1]))); }).join('')));
+      var info = T('table', 'class="op-table"', T('tbody', '', [['ชื่อเล่น / ชื่อในวงการ', x.stageName], ['ตำแหน่ง', x.position], ['เบอร์โทร', x.phone], ['ติดต่อ', x.contact], ['มาจาก', SOURCES[x.source] || x.source], ['ผู้แนะนำ', x.referredBy],
+        ['นัดออดิชัน', String(x.auditionAt).replace('T', ' ')]].concat(x.details || []).concat([['บันทึก', x.note], ['ผลการตัดสิน', x.decisionReason ? x.decisionReason + ' (' + x.decisionBy + ' ' + x.decisionAt + ')' : '']]).filter(function(r) { return r[1]; }).map(function(r) {
+        var web = r[0] === 'ลิงก์ผลงาน' && /^https?:\/\//i.test(r[1]);
+        return T('tr', '', T('td', 'class="op-note"', esc(r[0])) + T('td', 'style="white-space:pre-line;overflow-wrap:anywhere"', web ? T('a', 'target="_blank" rel="noopener noreferrer" href="' + esc(r[1]) + '"', esc(r[1])) : esc(r[1])));
+      }).join('')));
       var scoreRows = v.scores.map(function(s) { return T('tr', '', T('td', '', esc(s.judge)) + T('td', 'class="n"', num(s.total)) + T('td', '', esc(s.comment) + (s.rubricVersion !== v.rubricVersion ? T('div', 'class="op-meta"', 'ใช้เกณฑ์ชุดเก่า') : ''))); }).join('');
       var rubric = !decided && x.stage !== 'OFFER' && v.rubric.length && !x.purgedAt ? T('h6', 'class="mt-3"', mine ? 'คะแนนของฉัน (แก้ได้)' : 'ให้คะแนนออดิชัน (1–10)') + T('div', 'class="op-form"', v.rubric.map(function(k) {
         return field(k.label + ' · น้ำหนัก ' + k.weight, T('input', 'type="number" min="1" max="10" class="form-control form-control-sm" data-op-rub="' + esc(k.key) + '" value="' + esc(mine && mine.scores[k.key] !== undefined ? mine.scores[k.key] : '') + '"'));
@@ -668,9 +712,10 @@
         foot += T('button', 'type="button" class="btn btn-sm btn-outline-danger" data-op-dec="REJECTED"', 'ไม่ผ่าน');
       }
       modal(x.name, steps(RC_FLOW, st.boot.rcStages, x.stage) + (x.stage === 'REJECTED' || x.stage === 'WITHDRAWN' ? T('div', 'class="mb-2"', badge(x.stage, v.stageLabel)) : '') + info +
-        T('h6', 'class="mt-3"', 'คะแนนจากกรรมการ' + (v.average !== null ? ' · เฉลี่ย ' + num(v.average) + ' / 100' : '')) + (scoreRows ? T('table', 'class="op-table"', T('tbody', '', scoreRows)) : T('div', 'class="op-note"', 'ยังไม่มี')) + rubric +
+        filesBox(x) + T('h6', 'class="mt-3"', 'คะแนนจากกรรมการ' + (v.average !== null ? ' · เฉลี่ย ' + num(v.average) + ' / 100' : '')) + (scoreRows ? T('table', 'class="op-table"', T('tbody', '', scoreRows)) : T('div', 'class="op-note"', 'ยังไม่มี')) + rubric +
         chatBox(x, v.chat || []) + (x.stage === 'HIRED' ? T('div', 'class="op-warn mt-2"', 'ระบบไม่เพิ่มพนักงานให้อัตโนมัติ ให้เพิ่มคนนี้ในชีตรายชื่อพนักงานหลักตามขั้นตอนเดิม') : ''), foot);
       onOk('aceOpCaEdit', function() { candidateForm(x); });
+      bindFiles(x);
       var log = el('aceOpChat'); if (log) log.scrollTop = log.scrollHeight;
       document.querySelectorAll('#aceOpModal [data-op-tpl]').forEach(function(b) { b.addEventListener('click', function() { var t = el('aceOpChatText'); t.value = chatTemplates(x)[Number(b.getAttribute('data-op-tpl'))][1]; t.focus(); }); });
       onOk('aceOpChatSend', function(b) {
@@ -935,7 +980,8 @@
         T('label', 'class="d-flex gap-2 align-items-center mb-2"', '\x3Cinput type="checkbox" id="aceOpApOpen"' + (s.applyForm.open ? ' checked' : '') + '>' + T('b', '', 'เปิดรับสมัคร')) +
         T('div', 'class="d-flex flex-wrap gap-3 mb-2"', T('span', 'class="op-note"', 'ตำแหน่ง') + ['VJ', 'MC', 'OTHER'].map(function(p) { return T('label', 'class="d-flex gap-1 align-items-center"', '\x3Cinput type="checkbox" data-op-appos value="' + p + '"' + (s.applyForm.positions.indexOf(p) >= 0 ? ' checked' : '') + '>' + (p === 'OTHER' ? 'อื่น ๆ' : p)); }).join('')) +
         T('div', 'class="op-form"', field('ข้อความต้อนรับบนฟอร์ม (ไม่บังคับ)', T('textarea', 'class="form-control form-control-sm" id="aceOpApIntro" rows="3" maxlength="600"', esc(s.applyForm.intro))) +
-          field('ขั้นต่อไปที่บอกผู้สมัครในแชท (ไม่บังคับ)', T('textarea', 'class="form-control form-control-sm" id="aceOpApNext" rows="3" maxlength="600"', esc(s.applyForm.nextSteps))))) +
+          field('ขั้นต่อไปที่บอกผู้สมัครในแชท (ไม่บังคับ)', T('textarea', 'class="form-control form-control-sm" id="aceOpApNext" rows="3" maxlength="600"', esc(s.applyForm.nextSteps))) +
+          field('คำถามเพิ่มเติมในฟอร์ม บรรทัดละ 1 ข้อ ไม่เกิน 8 ข้อ (ไม่บังคับ)', T('textarea', 'class="form-control form-control-sm" id="aceOpApQs" rows="3" maxlength="1000" placeholder="เช่น เริ่มงานได้เมื่อไร"', esc((s.applyForm.questions || []).join('\n'))), true))) +
       T('div', 'class="op-panel"', T('h3', '', 'ข้อมูลผู้สมัคร') + T('div', 'class="op-toolbar mb-0"', T('label', 'class="op-note" for="aceOpRet"', 'ล้างข้อมูลติดต่อของผู้ไม่ผ่าน / ถอนตัว หลัง') + T('input', 'type="number" min="30" max="3650" class="form-control form-control-sm" style="max-width:7rem" id="aceOpRet" value="' + esc(s.retentionDays) + '"') + T('span', 'class="op-note"', 'วัน') +
         T('button', 'type="button" class="btn btn-sm btn-outline-danger" data-op-do="st-purge"', 'ล้างข้อมูลที่ครบกำหนดตอนนี้'))) +
       T('div', 'class="op-panel"', T('h3', '', 'แผนก (สำหรับงบและการขอซื้อ)') + T('input', 'class="form-control form-control-sm" id="aceOpDepts" placeholder="คั่นด้วย ," value="' + esc((s.departments || []).join(', ')) + '"') +
@@ -952,7 +998,7 @@
     document.querySelectorAll('#aceOpRubric [data-op-crit]').forEach(function(r) { var l = r.querySelector('[data-k="label"]').value.trim(); if (l) rubric.push({ label: l, weight: Number(r.querySelector('[data-k="weight"]').value) }); });
     var input = { staff: staff, retentionDays: Number(val('aceOpRet')), departments: val('aceOpDepts').split(',').map(function(x) { return x.trim(); }).filter(Boolean) };
     if (rubric.length) input.rubric = rubric;
-    input.applyForm = { open: el('aceOpApOpen').checked, intro: val('aceOpApIntro'), nextSteps: val('aceOpApNext'), positions: Array.prototype.map.call(document.querySelectorAll('#aceOpSettings [data-op-appos]:checked'), function(c) { return c.value; }) };
+    input.applyForm = { open: el('aceOpApOpen').checked, intro: val('aceOpApIntro'), nextSteps: val('aceOpApNext'), questions: val('aceOpApQs').split('\n'), positions: Array.prototype.map.call(document.querySelectorAll('#aceOpSettings [data-op-appos]:checked'), function(c) { return c.value; }) };
     busy(b, true);
     rpc('aceOpsSaveSettings', [input], function(d) {
       busy(b, false);
