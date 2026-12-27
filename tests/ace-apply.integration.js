@@ -111,11 +111,21 @@ check('CHAT', 'Sticker answered', lastReply().includes('รูป หรือ�
 send(U(1), 'image', '1001');
 let fl = cands()[0].files;
 check('FILES', 'Picture saved in the private folder and confirmed', fl.length === 1 && fl[0].status === 'SAVED' && drive[fl[0].driveId].name.endsWith('.jpg') && lastReply().includes('รูปภาพ 1'), J(fl));
+check('FOLLOW', 'Bot says the video is still missing, recruiter sees it', lastReply().includes('ยังขาด') && lastReply().includes('ตอนเต้น') && !lastReply().includes('มั่นใจที่สุด'));
+{ const v = s.aceOpsListCandidates(sa).data.candidates, one = v.find(x => x.candidate.candidateId === cands()[0].candidateId);
+  check('FOLLOW', 'Follow-up marks: files missing / not in the chat', one.follow === 'FILES' && J(one.missing) === J(['วิดีโอ']) && v.filter(x => x.follow === 'NOCHAT').length === 2); }
 send(U(1), 'image', '1001');
 check('FILES', 'Same message twice is one file', cands()[0].files.length === 1);
 content = { code: 200, type: 'video/mp4', bytes: Array.from(Buffer.alloc(7 * 1024 * 1024, 5)) }; transcode = ['processing', 'processing', 'succeeded'];
 send(U(1), 'video', '1002');
 check('FILES', 'Video waits for LINE to finish, then saved', cands()[0].files[1].status === 'SAVED' && transcode.length === 0 && lastReply().includes('วิดีโอ 1') && foldersMade === 1);
+check('FOLLOW', 'Complete → no more asking', !lastReply().includes('ยังขาด') && s.aceOpsGetCandidate(sa, cands()[0].candidateId).data.follow === '');
+{ const base = { applyCode: 'X', stage: 'APPLIED', position: 'VJ', files: [] }, miss = o => J(s.aceApplyMissing_(Object.assign({}, base, o)));
+  check('FOLLOW', 'Failed files do not count, files by real type do', miss({ files: [{ kind: 'video', status: 'FAILED' }, { kind: 'file', type: 'image/png', status: 'SAVED' }] }) === J(['video']) && miss({ files: [{ kind: 'file', as: 'video', status: 'WAIT' }] }) === J(['image']));
+  check('FOLLOW', 'MC needs a video, other positions nothing, nobody after screening', miss({ position: 'MC' }) === J(['video']) && miss({ position: 'OTHER' }) === '[]' && miss({ stage: 'AUDITION' }) === '[]' && miss({ applyCode: '' }) === '[]');
+  const day = n => s.Utilities.formatDate(new Date(Date.now() + n * 864e5), 'Asia/Bangkok', 'yyyy-MM-dd'), idle = o => s.aceOpsIdleDays_(Object.assign({}, base, { createdAt: day(-40) + ' 10:00:00' }, o));
+  check('FOLLOW', 'Idle days: last activity counts, decided and upcoming auditions do not', idle({}) === 40 && idle({ files: [{ at: day(-5) + ' 09:00:00' }] }) === 5 && idle({ stage: 'REJECTED' }) === 0 && idle({ auditionAt: day(3) + 'T10:00' }) === 0, String(idle({})));
+  check('FOLLOW', 'Days before the reminder: default 30, bounds, Super Admin only', s.aceOpsListCandidates(sa).data.staleDays === 30 && !s.aceOpsSaveSettings(sa, { staleDays: 3 }).ok && !s.aceOpsSaveSettings(staff, { staleDays: 14 }).ok && s.aceOpsSaveSettings(sa, { staleDays: 14 }).data.settings.staleDays === 14); }
 content = { code: 200, type: 'text/html', bytes: [1] };
 send(U(1), 'file', '1003');
 check('FILES', 'Other file types are not stored', cands()[0].files[2].status === 'FAILED' && Object.keys(drive).length === 2);
