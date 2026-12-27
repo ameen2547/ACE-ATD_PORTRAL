@@ -22,9 +22,12 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.38.0';
+const APP_VERSION = '1.39.0';
 const APP_RELEASE_DATE = '2026-12-28';
 const APP_CHANGELOG_ = [
+  { version: '1.39.0', date: '2026-12-28', title: 'รวมข้อมูลไว้ใน ACE Connect มากขึ้น',
+    notes: ['การส่งข้อมูลไป ACE Connect เพิ่มวันลา OT คำขอแก้เวลา และตารางคิวที่ประกาศแล้ว ชีตเดิมยังเป็นข้อมูลหลัก ระบบอ่านอย่างเดียว',
+      'ไม่ส่งเหตุผลการลา OT หรือการแก้เวลา และถ้าข้อมูลมีมาก ระบบจะทยอยส่งในรอบชั่วโมงถัดไป'] },
   { version: '1.38.0', date: '2026-12-28', title: 'ส่งข้อมูลพนักงานไป ACE Connect',
     notes: ['Super Admin เปิดส่งรายชื่อพนักงานและเวลาเข้างานไป ACE Connect ได้ในเมนู "ย่อลิงก์" ระบบส่งทุกชั่วโมงเฉพาะส่วนที่เปลี่ยน',
       'ส่งเฉพาะรหัส ชื่อ ทีม ตำแหน่ง วันเริ่มงาน กะ และเวลาเข้า-ออก ไม่ส่งข้อมูลติดต่อ บัตรประชาชน หรือเงินเดือน ปิดไว้จนกว่าจะเปิดเอง'] },
