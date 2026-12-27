@@ -113,7 +113,7 @@ function getShortLinks(clientUser) {
     var presets = [{ name: 'หน้าเข้าสู่ระบบ', url: WEB_APP_URL_ }, { name: 'ลงทะเบียน QR พนักงาน', url: WEB_APP_URL_ + '?qr=register' }];
     // Same address as aceApplyUrl_(), which would also look up desktop releases on GitHub.
     if (typeof aceApplyUrl_ === 'function') presets.unshift({ name: 'ฟอร์มรับสมัคร VJ / MC', url: WEB_APP_URL_ + '?apply=1' });
-    return { success: true, ready: !!aceShortKey_(), canManage: admin.role === 'Super Admin', service: aceShortBase_(), presets: presets, notice: notice,
+    return { success: true, ready: !!aceShortKey_(), canManage: admin.role === 'Super Admin', service: aceShortBase_(), presets: presets, notice: notice, sync: admin.role === 'Super Admin' ? aceSyncStatus_() : null,
       links: rows.reverse().slice(0, 200).map(function(x) {
         return { title: x.title, longUrl: x.longUrl, shortUrl: x.shortUrl, status: x.status, clicks: x.linkId in clicks ? clicks[x.linkId] : null, createdAt: x.createdAt, createdBy: x.createdBy };
       }) };
