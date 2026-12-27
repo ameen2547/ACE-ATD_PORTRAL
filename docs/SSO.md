@@ -11,7 +11,7 @@ ACE System Monitoring อยู่ในรายการด้วย แต่
 1. ใส่ลิงก์ `/exec` ของแต่ละระบบในหน้า QR & ระบบ ACE (Portal และ Live มีค่าเริ่มต้นแล้ว Tracking และ TikTok ต้องใส่เอง)
 2. กด **สร้างรหัสเชื่อม** แล้วคัดลอก (แสดงครั้งเดียว)
 3. ในโปรเจกต์ Apps Script ของทุกระบบปลายทาง: การตั้งค่าโปรเจ็กต์ > Script Properties > เพิ่ม `ACE_SSO_SECRET` เป็นรหัสนั้น
-4. ACE Connect ไม่ใช่ Apps Script: ใส่ที่อยู่เว็บในช่อง ACE Connect (ระบบเติม `/login` ให้) แล้วเพิ่มรหัสเดียวกันเป็น repository secret `STAGING_ACE_SSO_SECRET` ของ ace-shortlink จากนั้น Deploy ACE Connect ใหม่
+4. ACE Connect ไม่ใช่ Apps Script: ช่อง ACE Connect มีที่อยู่เริ่มต้นแล้ว (ถ้าเปลี่ยน ระบบเติม `/login` ให้) เพิ่มรหัสเดียวกันเป็น repository secret `STAGING_ACE_SSO_SECRET` ของ ace-shortlink จากนั้น Deploy ACE Connect ใหม่
 
 ถ้าเคยสร้างรหัสไว้แล้ว ไม่ต้องสร้างใหม่ เปิดดูได้ที่ Script Properties ของโปรเจกต์ ACE WORK
 

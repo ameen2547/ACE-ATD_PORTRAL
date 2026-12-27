@@ -93,6 +93,7 @@ function makeEnv(opts) {
   if (opts.withHub !== false && opts.withLine !== false && fs.existsSync(opts.repo + '/AceLine.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceLine.gs', 'utf8'), ctx, { filename: 'AceLine.gs' });
   if (opts.withHub !== false && opts.withOps !== false && fs.existsSync(opts.repo + '/AceOps.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceOps.gs', 'utf8'), ctx, { filename: 'AceOps.gs' });
   if (opts.withHub !== false && opts.withLine !== false && opts.withOps !== false && opts.withApply !== false && fs.existsSync(opts.repo + '/AceApply.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceApply.gs', 'utf8'), ctx, { filename: 'AceApply.gs' });
+  if (fs.existsSync(opts.repo + '/AceShortLink.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceShortLink.gs', 'utf8'), ctx, { filename: 'AceShortLink.gs' });
   const addBook = id => { books[id] = books[id] || new Spreadsheet(id); return books[id]; };
   return { ctx, db, src, props, cache, Sheet, addBook };
 }

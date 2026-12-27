@@ -596,14 +596,26 @@
     var a = st.boot.apply;
     var warn = (a.open ? '' : T('div', 'class="op-warn"', 'ฟอร์มยังปิดอยู่ คนที่เปิดลิงก์นี้จะเห็นว่ายังไม่เปิดรับสมัคร Super Admin เปิดได้ในแท็บตั้งค่า')) +
       (a.line ? '' : T('div', 'class="op-warn"', 'ยังไม่ได้ตั้งค่า LINE OA ผู้สมัครกรอกฟอร์มได้ แต่จะไม่ถูกพาเข้าแชท'));
-    modal('ลิงก์ & QR รับสมัคร', warn + T('div', 'id="aceOpApQr"', '') + T('input', 'class="form-control form-control-sm" id="aceOpApUrl" readonly aria-label="ลิงก์รับสมัคร" value="' + esc(a.url) + '"'), okBtn('aceOpApCopy', 'คัดลอกลิงก์'));
+    var url = a.shortUrl || a.url;
+    modal('ลิงก์ & QR รับสมัคร', warn + T('div', 'id="aceOpApQr"', '') + T('input', 'class="form-control form-control-sm" id="aceOpApUrl" readonly aria-label="ลิงก์รับสมัคร" value="' + esc(url) + '"') +
+      (a.shortUrl ? T('div', 'class="op-note mt-2 text-break"', 'ลิงก์เต็ม: ' + esc(a.url)) : ''),
+      (!a.shortUrl && a.canShorten ? T('button', 'type="button" class="btn btn-outline-primary" id="aceOpApShort"', 'ย่อลิงก์') : '') + okBtn('aceOpApCopy', 'คัดลอกลิงก์'));
     onOk('aceOpApCopy', function(b) {
       var i = el('aceOpApUrl'); i.focus(); i.select();
       var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
       b.textContent = ok ? 'คัดลอกแล้ว' : 'กดค้างที่ลิงก์เพื่อคัดลอก';
     });
+    if (el('aceOpApShort')) onOk('aceOpApShort', function(b) {
+      busy(b, true);
+      var failed = function(message) { busy(b, false); toast('ย่อลิงก์ไม่สำเร็จ', message, 'error'); };
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res || !res.success) { failed((res && res.message) || 'กรุณาลองใหม่'); return; }
+        a.shortUrl = res.shortUrl;
+        if (el('aceOpApShort')) applyLink();
+      }).withFailureHandler(function(err) { failed((err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); }).createShortLink(currentUser, { url: a.url, title: 'ฟอร์มรับสมัคร VJ / MC' }, '');
+    });
     if (typeof loadReportLib_ === 'function' && typeof qrPlainImage_ === 'function') loadReportLib_('qrcode', 'qrcode').then(function() {
-      var h = el('aceOpApQr'); if (h) h.innerHTML = '\x3Cimg class="op-qr" alt="QR ใบสมัคร" src="' + qrPlainImage_(a.url) + '">';
+      var h = el('aceOpApQr'); if (h) h.innerHTML = '\x3Cimg class="op-qr" alt="QR ใบสมัคร" src="' + qrPlainImage_(a.shortUrl ? a.shortUrl + '?qr=1' : a.url) + '">';
     }).catch(function() {});
   }
 

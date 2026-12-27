@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.33.0';
+const APP_VERSION = '1.34.0';
 const APP_RELEASE_DATE = '2026-12-27';
 const APP_CHANGELOG_ = [
+  { version: '1.34.0', date: '2026-12-27', title: 'ย่อลิงก์ด้วย ACE Connect',
+    notes: ['เมนูใหม่ "ย่อลิงก์" สำหรับผู้ดูแลระบบ: วางลิงก์แล้วได้ลิงก์ย่อพร้อม QR ตั้งชื่อลิงก์เองได้ และเห็นจำนวนคลิก',
+      'หน้าต่างลิงก์ & QR รับสมัครใช้ลิงก์ย่อได้ในปุ่มเดียว',
+      'Super Admin ใส่ API key ของ ACE Connect ครั้งเดียวก่อนเริ่มใช้ ลิงก์เข้าสู่ระบบส่วนตัวย่อไม่ได้เพื่อความปลอดภัย'] },
   { version: '1.33.0', date: '2026-12-27', title: 'เข้า ACE Connect ด้วยบัญชี ACE WORK',
     notes: ['เมนู QR & ระบบ ACE มี ACE Connect (ย่อลิงก์) เพิ่ม กดเปิดแล้วเข้าด้วยบัญชี ACE WORK ได้เลย ครั้งแรกเลือกผูกบัญชีเดิมหรือสร้างบัญชีใหม่',
       'เพิ่มลิงก์ ACE System Monitoring (สถานะระบบ) ซึ่งเข้าด้วยบัญชี Google ขององค์กรตามเดิม',
@@ -1521,7 +1525,7 @@ const SYSTEM_LINK_DEFS_ = [
   { key: 'tracking', name: 'ACE Tracking (KPI & Bonus)', url: '' },
   { key: 'tiktok', name: 'TikTok User Management', url: '' },
   // Not an Apps Script app: its ticket goes in the URL fragment, which browsers never send to a server or its logs.
-  { key: 'shortlink', name: 'ACE Connect', url: '', fragment: true },
+  { key: 'shortlink', name: 'ACE Connect', url: 'https:\/\/go.acecn.workers.dev/login', fragment: true },
   // Signs people in with their Google Workspace account, so it never gets a ticket.
   { key: 'health', name: 'ACE System Monitoring', url: '', noTicket: true }
 ];
