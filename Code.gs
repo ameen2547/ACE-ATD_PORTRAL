@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.31.0';
-const APP_RELEASE_DATE = '2026-12-26';
+const APP_VERSION = '1.32.0';
+const APP_RELEASE_DATE = '2026-12-27';
 const APP_CHANGELOG_ = [
+  { version: '1.32.0', date: '2026-12-27', title: 'รับสมัคร VJ / MC ออนไลน์ ต่อเข้าแชท LINE OA',
+    notes: ['ฟอร์มสมัครงานสาธารณะ (ปิดไว้จนกว่าจะเปิดในแท็บตั้งค่าของหน้า PK · สรรหา · ทรัพย์สิน) กรอกเสร็จแล้วพาเข้าแชท LINE OA พร้อมข้อความที่พิมพ์ไว้ให้',
+      'ใบสมัครเข้าหน้าสรรหาทันที และแจ้งผู้มีสิทธิ์สรรหาทาง LINE',
+      'เมื่อผู้สมัครกดส่งข้อความในแชท ระบบผูก LINE กับใบสมัครและตอบสถานะให้เอง ทีมงานอ่านและตอบแชทได้จากหน้าผู้สมัคร'] },
   { version: '1.31.0', date: '2026-12-26', title: 'PK สรรหา ชุด/อุปกรณ์ และขอซื้อตามงบ (เฟส 5)',
     notes: ['หน้าใหม่ \'PK · สรรหา · ทรัพย์สิน\' (ปิดไว้จนกว่าจะเปิดใช้): กิจกรรม PK ที่ผู้จัดกรอกกติกาเองและต้องยืนยันก่อนเริ่ม บันทึกหรือนำเข้าคะแนน จัดอันดับตามกติกาการตัดสินเสมอ และจอ LED',
       'คะแนนพิเศษและการปรับคะแนนต้องให้อีกคนอนุมัติ ถ้าเสมอแล้วกติกาตัดสินไม่ได้ ระบบไม่ให้ปิดคะแนนจนผู้มีสิทธิ์กำหนดลำดับพร้อมเหตุผล',
@@ -434,6 +438,8 @@ function logoutUser(clientUser) {
 
 function doGet(e) {
   recordAppVersion_();
+  // Public job application form (AceApply.gs), e.g. …/exec?apply=1.
+  if (e && e.parameter && e.parameter.apply && typeof aceApplyPage_ === 'function') return aceApplyPage_();
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
     .setTitle('ACE WORK ATTENDANCE | ระบบบันทึกและสรุปเวลาเข้า-ออกงาน')

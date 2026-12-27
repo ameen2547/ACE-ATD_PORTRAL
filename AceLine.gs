@@ -59,13 +59,14 @@ var ACE_LINE_EVENTS = {
   WORK_NOTIFY: 'ศูนย์แจ้งเตือน: คำขอ หนังสือเตือน ตารางคิว สลิปเงินเดือน ประกาศ',
   ADMIN_ALERTS: 'แจ้งผู้ดูแลเมื่อมีคำขอใหม่ (ลา OT แก้เวลา) และสำรองข้อมูลไม่สำเร็จ',
   ADMIN_DIGEST: 'สรุปการลงเวลารายวัน ถึงผู้ดูแล',
+  ADMIN_RECRUIT: 'มีผู้สมัครใหม่จากใบสมัครออนไลน์ ถึงผู้มีสิทธิ์สรรหา (ไม่เกิน 20 ใบสมัครต่อวัน)',
   ANNOUNCEMENT: 'ประกาศบริษัท ถึงกลุ่มผู้รับของประกาศ',
   SCHEDULE: 'ตารางคิว MC ที่เผยแพร่ ถึง MC แต่ละคน (เมื่อยังไม่เปิดระบบคำขอ & แจ้งเตือน)'
 };
 var ACE_LINE_DEFAULT_SETTINGS = {
   basicId: '',
   botName: '',
-  events: { LEAVE_DECIDED: true, OT_DECIDED: true, CORRECTION_DECIDED: true, WORK_NOTIFY: true, ADMIN_ALERTS: true, ADMIN_DIGEST: false, ANNOUNCEMENT: true, SCHEDULE: true },
+  events: { LEAVE_DECIDED: true, OT_DECIDED: true, CORRECTION_DECIDED: true, WORK_NOTIFY: true, ADMIN_ALERTS: true, ADMIN_DIGEST: false, ADMIN_RECRUIT: true, ANNOUNCEMENT: true, SCHEDULE: true },
   incomingAck: true,
   adminApprove: true,       // admins may approve leave / OT / time corrections / requests with buttons in LINE
   employeeKpi: false,       // employees may see their own KPI (revenue) with the command "ยอด"
@@ -501,23 +502,27 @@ function aceLineHandleEvent_(ev) {
       aceLineReply_(token, 'ยินดีต้อนรับกลับ ' + blocked.name + ' 🙌\nบัญชี LINE นี้ยังเชื่อมกับระบบอยู่ จะได้รับแจ้งเตือนตามเดิม\nพิมพ์ "เมนู" เพื่อดูคำสั่ง', blocked.type === 'ADMIN' ? ACE_LINE_MENU_ADMIN : ACE_LINE_MENU_EMP);
       return;
     }
+    if (!link && typeof aceApplyHandleOther_ === 'function' && aceApplyHandleOther_(userId, token, ev)) return;
     aceLineReply_(token, link ? 'ยินดีต้อนรับกลับ ' + link.name + ' พิมพ์ "เมนู" เพื่อดูคำสั่ง' : aceLineHowToLink_(), link ? (link.type === 'ADMIN' ? ACE_LINE_MENU_ADMIN : ACE_LINE_MENU_EMP) : null);
     return;
   }
   if (ev.type === 'postback' && ev.postback) {
     aceLineLog_([{ direction: 'IN', kind: 'POSTBACK', event: 'ACTION', type: who.type, key: who.key, name: who.name, lineUserId: userId, text: aceLineClean_(ev.postback.data, 200), status: 'RECEIVED' }]);
-    if (!link) { aceLineReply_(token, aceLineHowToLink_()); return; }
+    if (!link) { if (typeof aceApplyHandleOther_ !== 'function' || !aceApplyHandleOther_(userId, token, ev)) aceLineReply_(token, aceLineHowToLink_()); return; }
     var pb = aceLineHandlePostback_(link, String(ev.postback.data || ''));
     if (pb) aceLineReplyMessages_(token, pb);
     return;
   }
   if (ev.type !== 'message' || !ev.message) return;
   if (ev.message.type !== 'text') {
+    if (!link && typeof aceApplyHandleOther_ === 'function' && aceApplyHandleOther_(userId, token, ev)) return;
     aceLineLog_([{ direction: 'IN', kind: 'MESSAGE', event: 'NON_TEXT', type: who.type, key: who.key, name: who.name, lineUserId: userId, text: '[' + String(ev.message.type || '') + ']', status: 'RECEIVED' }]);
     if (link && aceLineSettings_().incomingAck) aceLineReply_(token, 'ได้รับแล้ว ผู้ดูแลจะเห็นในระบบ (คำสั่งอัตโนมัติรับเฉพาะข้อความตัวอักษร พิมพ์ "เมนู")', ACE_LINE_MENU_EMP);
     return;
   }
   var text = aceLineClean_(ev.message.text, 1000);
+  // Applicants (AceApply.gs): the application code, and messages from a LINE that is only an applicant's.
+  if (typeof aceApplyHandleText_ === 'function' && !/^\s*\d{6}\s*$/.test(text) && aceApplyHandleText_(userId, token, text, link)) return;
   var codeMatch = text.replace(/\s+/g, ' ').match(/^(?:link|เชื่อม|รหัส)?\s*(\d{6})$/i);
   if (codeMatch) {
     aceLineLog_([{ direction: 'IN', kind: 'MESSAGE', event: 'LINK_CODE', type: who.type, key: who.key, name: who.name, lineUserId: userId, text: 'ส่งรหัสเชื่อมบัญชี', status: 'RECEIVED' }]);
@@ -539,7 +544,8 @@ function aceLineHandleEvent_(ev) {
 
 function aceLineHowToLink_() {
   return 'สวัสดีครับ นี่คือ LINE ของระบบ ACE WORK 👋\n\nวิธีเชื่อมบัญชีเพื่อรับแจ้งเตือนส่วนตัว\n1) เข้าระบบ ACE WORK ATTENDANCE\n2) เมนู "LINE แจ้งเตือน" → กด "ขอรหัสเชื่อม LINE"\n3) ส่งรหัส 6 หลักนั้นมาในแชทนี้' +
-    (aceLineAppUrl_() ? '\n\nเข้าระบบ: ' + aceLineAppUrl_() : '');
+    (aceLineAppUrl_() ? '\n\nเข้าระบบ: ' + aceLineAppUrl_() : '') +
+    (typeof aceApplyOpen_ === 'function' && aceApplyOpen_() ? '\n\nสมัครงาน VJ / MC: พิมพ์ "สมัครงาน" ถ้ากรอกใบสมัครแล้ว ส่งรหัสที่ขึ้นต้นด้วย ACE- มาในแชทนี้' : '');
 }
 
 /* ------------------------------ Chat commands (free replies) ------------------------------ */

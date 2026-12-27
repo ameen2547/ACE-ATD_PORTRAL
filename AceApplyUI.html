@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<title>สมัครงาน VJ / MC | ACE</title>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Public application form, served by aceApplyPage_ for /exec?apply=1. After a change run: node tools/embed-apply-ui.js
+     Apps Script strips line comments from served pages, so the script below uses only block comments
+     and writes every double slash inside a string as \/\/. -->
+<style>
+  :root { --ink: #0b1f3a; --muted: #526580; --line: #cfdeec; --sky: #d8effd; --blue: #1766ae; --bad: #b42318; --green: #06c755; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-family: 'Anuphan', 'Noto Sans Thai', system-ui, sans-serif; font-size: 16px; line-height: 1.55; color: var(--ink); background: #fff; }
+  header { background: linear-gradient(180deg, #9fd2f5, var(--sky)); padding: 22px 20px 58px; }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .brand img { width: 40px; height: 40px; border-radius: 10px; }
+  h1 { font-size: 1.75rem; line-height: 1.25; margin: 18px 0 6px; font-weight: 700; text-wrap: balance; }
+  header p { margin: 0; white-space: pre-line; }
+  main { padding: 0 16px 40px; margin-top: -36px; }
+  .sheet { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .f { margin-bottom: 16px; }
+  .f > label, legend { display: block; font-weight: 600; margin-bottom: 6px; padding: 0; }
+  .opt { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=tel], textarea { width: 100%; min-height: 48px; font: inherit; color: inherit; padding: 11px 13px; border: 1px solid #a9bfd4; border-radius: 10px; background: #fff; }
+  textarea { min-height: 84px; resize: vertical; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, .pos input:focus-visible + span { outline: 3px solid #6bb8ef; outline-offset: 2px; }
+  [aria-invalid=true] { border-color: var(--bad) !important; }
+  .err { color: var(--bad); font-size: .9rem; margin-top: 5px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+  .pos { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pos label { flex: 1 1 90px; position: relative; }
+  .pos input { position: absolute; opacity: 0; inset: 0; }
+  .pos span { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid #a9bfd4; border-radius: 10px; font-weight: 600; cursor: pointer; }
+  .pos input:checked + span { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .chk { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; cursor: pointer; }
+  .chk input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--blue); }
+  .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; font-size: 1.08rem; text-decoration: none; cursor: pointer; background: var(--blue); color: #fff; }
+  .btn[disabled] { opacity: .65; cursor: progress; }
+  .btn.line { background: var(--green); color: #06270f; }
+  .hint { color: var(--muted); font-size: .92rem; margin: 10px 0 0; }
+  .trap { position: absolute; left: -9999px; }
+  h2 { font-size: 1.35rem; margin: 0 0 6px; }
+  .code { font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+  ol { padding-left: 1.3em; margin: 14px 0 18px; } li { margin-bottom: 4px; }
+  .qr { text-align: center; } .qr canvas { width: 220px; height: 220px; }
+  .plain { color: var(--blue); }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><img src="https://raw.githubusercontent.com/ameen2547/ACE-ATD_PORTRAL/main/assets/logo-192.png" alt="">ACE</div>
+  <h1 id="title">สมัครงานกับ ACE</h1>
+  <p id="intro">กรอกข้อมูลแล้วคุยกับทีมงานต่อใน LINE ได้เลย</p>
+</div></header>
+<main><div class="wrap">
+  <section class="sheet" id="closed" hidden><h2>ขณะนี้ยังไม่เปิดรับสมัคร</h2><p class="hint">กรุณากลับมาดูใหม่ภายหลัง</p></section>
+
+  <form class="sheet" id="form" novalidate hidden>
+    <fieldset id="f-position"><legend>ตำแหน่งที่สมัคร</legend><div class="pos" id="positions"></div></fieldset>
+    <div class="f"><label for="name">ชื่อ-นามสกุล</label><input type="text" id="name" maxlength="120" autocomplete="name"></div>
+    <div class="f"><label for="stageName">ชื่อเล่น / ชื่อในวงการ <span class="opt">(ถ้ามี)</span></label><input type="text" id="stageName" maxlength="80"></div>
+    <div class="f"><label for="phone">เบอร์โทร</label><input type="tel" id="phone" maxlength="20" autocomplete="tel" inputmode="tel"></div>
+    <div class="f"><label for="tiktok">TikTok ID <span class="opt">(ถ้ามี)</span></label><input type="text" id="tiktok" maxlength="30" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="@"></div>
+    <div class="f"><label for="experience">ประสบการณ์ไลฟ์หรืองานที่เคยทำ <span class="opt">(ถ้ามี)</span></label><textarea id="experience" maxlength="600"></textarea></div>
+    <div class="f"><label for="available">วันและเวลาที่สะดวก <span class="opt">(ถ้ามี)</span></label><input type="text" id="available" maxlength="200"></div>
+    <div class="trap" aria-hidden="true"><label for="website">Website</label><input type="text" id="website" tabindex="-1" autocomplete="off"></div>
+    <label class="chk"><input type="checkbox" id="adult"><span>ฉันอายุ 18 ปีขึ้นไป</span></label>
+    <label class="chk"><input type="checkbox" id="consent"><span id="consentText"></span></label>
+    <div class="err" id="formErr" role="alert"></div>
+    <button class="btn" id="send" type="submit">ส่งใบสมัครและไปที่ LINE</button>
+  </form>
+
+  <section class="sheet" id="done" tabindex="-1" hidden>
+    <h2>บันทึกใบสมัครแล้ว</h2>
+    <div>รหัสใบสมัคร <span class="code" id="code"></span></div>
+    <div id="toLine">
+      <ol><li id="step1">กดปุ่มด้านล่างเพื่อเปิดแชท LINE</li><li>กด <b>ส่ง</b> ข้อความที่พิมพ์ไว้ให้แล้ว</li><li>ทีมงานจะคุยต่อกับคุณในแชทนั้น</li></ol>
+      <div class="qr" id="qr" hidden><canvas id="qrCanvas" width="440" height="440" role="img" aria-label="QR เปิดแชท LINE"></canvas></div>
+      <a class="btn line" id="open" target="_top">เปิดแชท LINE</a>
+      <p class="hint">ถ้าแชทไม่เปิด <a class="plain" id="add" target="_top">เพิ่มเพื่อน LINE ก่อน</a> แล้วส่งรหัสใบสมัครในแชท</p>
+    </div>
+    <p id="noLine" hidden>ทีมงานจะติดต่อกลับตามเบอร์โทรที่ให้ไว้</p>
+  </section>
+</div></main>
+<script>
+(function() {
+  'use strict';
+  var CONF = "__ACE_APPLY_CONF__";
+  var $ = function(id) { return document.getElementById(id); };
+  var idem = '';
+  for (var i = 0; i < 24; i++) idem += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(Math.floor(Math.random() * 36));
+  if (CONF.intro) $('intro').textContent = CONF.intro;
+  if (!CONF.open) { $('closed').hidden = false; $('intro').hidden = true; return; }
+  $('form').hidden = false;
+  $('consentText').textContent = 'ยินยอมให้ ACE เก็บข้อมูลนี้เพื่อพิจารณาการสมัครงาน หากไม่ผ่านหรือถอนตัว ข้อมูลติดต่อจะเก็บไว้อย่างน้อย ' + CONF.retentionDays + ' วันก่อนล้าง';
+  CONF.positions.forEach(function(p) {
+    var l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('span');
+    r.type = 'radio'; r.name = 'position'; r.value = p[0]; r.checked = CONF.positions.length === 1;
+    s.textContent = p[1];
+    l.appendChild(r); l.appendChild(s); $('positions').appendChild(l);
+  });
+
+  function clearErr() {
+    document.querySelectorAll('.err.one').forEach(function(n) { n.remove(); });
+    document.querySelectorAll('[aria-invalid]').forEach(function(n) { n.removeAttribute('aria-invalid'); n.removeAttribute('aria-describedby'); });
+    $('formErr').textContent = '';
+  }
+  function fieldErr(node, box, text) {
+    var d = document.createElement('div');
+    d.className = 'err one'; d.id = 'e-' + (node.id || node.name); d.textContent = text;
+    box.appendChild(d);
+    node.setAttribute('aria-invalid', 'true'); node.setAttribute('aria-describedby', d.id);
+    return node;
+  }
+  function fixed(e) {
+    var n = e.target.name === 'position' ? document.querySelector('input[name=position]') : e.target;
+    var d = $('e-' + (n.id || n.name));
+    if (d) { d.remove(); n.removeAttribute('aria-invalid'); n.removeAttribute('aria-describedby'); }
+    if (n.type === 'checkbox') $('formErr').textContent = '';
+  }
+  $('form').addEventListener('input', fixed);
+  $('form').addEventListener('change', fixed);
+  function isPhone() { return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); }
+
+  $('form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    clearErr();
+    var pos = document.querySelector('input[name=position]:checked');
+    var bad = [];
+    if (!pos) bad.push(fieldErr(document.querySelector('input[name=position]'), $('f-position'), 'เลือกตำแหน่งที่สมัคร'));
+    if ($('name').value.trim().length < 2) bad.push(fieldErr($('name'), $('name').parentNode, 'กรอกชื่อ-นามสกุล'));
+    if (!/^\+?\d{9,15}$/.test($('phone').value.replace(/[^\d+]/g, ''))) bad.push(fieldErr($('phone'), $('phone').parentNode, 'กรอกเบอร์โทรให้ครบ เช่น 0812345678'));
+    if ($('tiktok').value.trim() && !/^@?[A-Za-z0-9._]{2,24}$/.test($('tiktok').value.trim())) bad.push(fieldErr($('tiktok'), $('tiktok').parentNode, 'ใช้ได้เฉพาะ a-z 0-9 จุด และขีดล่าง'));
+    if (bad.length) { bad[0].focus(); return; }
+    if (!$('adult').checked) { $('formErr').textContent = 'ผู้สมัครต้องมีอายุ 18 ปีขึ้นไป'; $('adult').focus(); return; }
+    if (!$('consent').checked) { $('formErr').textContent = 'กรุณายินยอมให้เก็บข้อมูลเพื่อการสมัครงาน'; $('consent').focus(); return; }
+    var btn = $('send');
+    btn.disabled = true; btn.textContent = 'กำลังส่งใบสมัคร…';
+    var again = function(msg) { btn.disabled = false; btn.textContent = 'ส่งใบสมัครและไปที่ LINE'; $('formErr').textContent = msg; };
+    google.script.run
+      .withSuccessHandler(function(res) { if (res && res.ok) done(res); else again((res && res.message) || 'ส่งไม่สำเร็จ กรุณาลองใหม่'); })
+      .withFailureHandler(function() { again('เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้ง ข้อมูลที่กรอกยังอยู่'); })
+      .aceApplySubmit({ idem: idem, position: pos.value, name: $('name').value, stageName: $('stageName').value, phone: $('phone').value, tiktok: $('tiktok').value,
+        experience: $('experience').value, available: $('available').value, adult: true, consent: true, website: $('website').value });
+  });
+
+  function done(res) {
+    $('form').hidden = true; $('done').hidden = false; $('done').focus(); window.scrollTo(0, 0);
+    $('intro').hidden = true;
+    $('code').textContent = res.code;
+    if (!res.chatUrl) { $('toLine').hidden = true; $('noLine').hidden = false; return; }
+    $('open').href = res.chatUrl;
+    $('add').href = res.addFriendUrl;
+    if (!isPhone()) { showQr(res.chatUrl.split('?')[0] + '?' + res.code); return; }
+    /* The browser allows this jump only shortly after the tap on "send"; otherwise the green button stays. */
+    try { window.top.location.href = res.chatUrl; } catch (err) {}
+  }
+
+  /* The LINE chat link works only on phones, so a computer shows it as a QR code (only the code as text, to keep the QR easy to scan). */
+  function showQr(url) {
+    var s = document.createElement('script');
+    s.src = 'https:\/\/cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+    s.integrity = 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k'; s.crossOrigin = 'anonymous';
+    s.onload = function() {
+      var qr = window.qrcode(0, 'L'); qr.addData(url); qr.make();
+      var n = qr.getModuleCount(), cell = Math.floor(440 / (n + 8)), pad = Math.floor((440 - cell * n) / 2), g = $('qrCanvas').getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 440, 440); g.fillStyle = '#0b1f3a';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(pad + c * cell, pad + r * cell, cell, cell);
+      $('qr').hidden = false; $('open').hidden = true;
+      $('step1').textContent = 'ใช้กล้องมือถือสแกน QR นี้เพื่อเปิดแชท LINE';
+    };
+    document.head.appendChild(s);
+  }
+})();
+</script>
+</body>
+</html>
