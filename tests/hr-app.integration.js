@@ -103,10 +103,10 @@ check('Links to share', s.aceShareTarget_('hr').url.endsWith('/exec?app=hr') && 
 
 /* ---- The separate website: hr-site/HrSite.gs, with UrlFetchApp wired to this doPost ---- */
 const siteProps = {}, siteLog = [];
-let online = true;
-const site = vm.createContext({ console: { error: m => siteLog.push(String(m)) }, JSON, String, Array,
+let online = true, status = 200, lastSize = 0;
+const site = vm.createContext({ console: { error: m => siteLog.push(String(m)) }, JSON, String, Array, Utilities: s.Utilities,
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => siteProps[k] || null, setProperty: (k, v) => { siteProps[k] = v; } }) }, HtmlService: s.HtmlService,
-  UrlFetchApp: { fetch: (url, o) => { if (!online) throw new Error('offline'); const q = new URL(url); return { getResponseCode: () => 200, getContentText: () => s.doPost({ parameter: Object.fromEntries(q.searchParams), postData: { contents: o.payload } }).text }; } } });
+  UrlFetchApp: { fetch: (url, o) => { if (!online) throw new Error('offline'); const q = new URL(url); const t = s.doPost({ parameter: Object.fromEntries(q.searchParams), postData: { contents: o.payload } }).text; lastSize = t.length; return { getResponseCode: () => status, getContentText: () => t }; } } });
 vm.runInContext(fs.readFileSync(REPO + '/hr-site/HrSite.gs', 'utf8'), site);
 check('Before setup: the setup page, and no calls', site.doGet().getContent().includes('id="k"') && site.hrCall('loginAdmin', ['hana', '12345', '']).code === 'BAD_KEY');
 check('A made-up key is refused, also before one exists', !site.saveHrSiteKey('a'.repeat(96)).ok && !site.saveHrSiteKey('short').ok && !siteProps.HR_SITE_KEY);
@@ -114,7 +114,13 @@ const key = s.createHrSiteKey(sa, '').key;
 check('The main system keeps only a hash of the key, and logs without it', /^[a-f0-9]{96}$/.test(key) && !J(env.props).includes(key) && !J(env.db.getSheetByName('System_Logs').data).includes(key));
 check('The right key connects the site', site.saveHrSiteKey(key).ok && siteProps.HR_SITE_KEY === key);
 check('A connected site cannot be re-pointed from its own page', !site.saveHrSiteKey(key).ok);
-const page = site.doGet().getContent(), told = app(page);
+const page = site.doGet().getContent(), told = app(page), packed = lastSize;
+const plain = s.aceHrRun_(J({ key, action: 'page' }));
+check('The page travels packed and arrives whole; an older site still gets it as text', page === plain.value && packed < page.length / 2 && page.includes('สรรหา'), packed + ' / ' + page.length);
+status = 500; siteLog.length = 0;
+const broken = site.doGet().getContent();
+check('A failed load shows and logs the status and size, never the key', /HTTP 500 SIZE \d+/.test(broken) && /HTTP 500/.test(siteLog.join()) && !(broken + siteLog.join()).includes(key) && !siteLog.join().includes('"ok"'), broken);
+status = 200;
 check('The site shows the HR page in remote mode', told.app === 'hr' && told.remote === true && told.methods.includes('getEmployeeHub') && page.includes('view-ace-ops') && !page.includes(key));
 const inn = site.hrCall('loginAdmin', ['hana', '12345', '']);
 check('Signing in through the site', inn.ok && inn.value.success && inn.value.user.role === 'HR', J(inn));

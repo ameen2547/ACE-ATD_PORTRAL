@@ -12,14 +12,23 @@ var KEY_PROP_ = 'HR_SITE_KEY';
 
 function doGet() {
   var key = savedKey_();
-  var page = key ? post_(key, { action: 'page' }) : { ok: false, code: 'BAD_KEY' };
+  var page = key ? page_(key) : { ok: false, code: 'BAD_KEY' };
   var out;
   if (page.ok) out = HtmlService.createHtmlOutput(page.value);
   else if (page.code === 'BAD_KEY') out = setupPage_(!!key);
-  else out = HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">เปิดระบบ HR ไม่ได้ในตอนนี้ กรุณาโหลดหน้าใหม่อีกครั้ง</p>');
+  else out = HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">เปิดระบบ HR ไม่ได้ในตอนนี้ กรุณาโหลดหน้าใหม่อีกครั้ง<br><small>รหัสปัญหา ' + String(page.detail || page.code || '').replace(/[^A-Z0-9 _-]/gi, '').slice(0, 60) + '</small></p>');
   return out.setTitle('ACE HR | ระบบงานบุคคล')
     .setFaviconUrl('https:\/\/raw.githubusercontent.com/ameen2547/ACE-ATD_PORTRAL/main/assets/logo-192.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
+}
+
+// The page arrives packed, because it is over 1 MB as text.
+function page_(key) {
+  var res = post_(key, { action: 'page', gzip: true });
+  if (!res.ok || !res.gzip) return res;
+  try {
+    return { ok: true, value: Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(res.gzip), 'application/x-gzip')).getDataAsString('UTF-8') };
+  } catch (e) { console.error('Page could not be unpacked: ' + e); return { ok: false, code: 'UNREACHABLE', detail: 'UNPACK' }; }
 }
 
 // Every call of the page. The main system decides which functions this site may use and what the account may do.
@@ -48,14 +57,19 @@ function saveHrSiteKey(value) {
 function savedKey_() { return PropertiesService.getScriptProperties().getProperty(KEY_PROP_) || ''; }
 
 function post_(key, command) {
+  var detail = 'FETCH';
   try {
     // The key comes first: the main system reads a large message (an uploaded document) only when it starts with it.
     command = Object.assign({ key: key }, command);
     var res = UrlFetchApp.fetch(MAIN_URL_, { method: 'post', contentType: 'application/json', payload: JSON.stringify(command), muteHttpExceptions: true });
-    var out = res.getResponseCode() === 200 ? JSON.parse(res.getContentText('UTF-8')) : null;
+    var text = res.getContentText('UTF-8');
+    // Shown on the error page and logged, so a failure can be told apart without the key or any data in it.
+    detail = 'HTTP ' + res.getResponseCode() + ' SIZE ' + text.length;
+    var out = res.getResponseCode() === 200 ? JSON.parse(text) : null;
     if (out && typeof out.ok === 'boolean') return out;
-  } catch (e) { console.error('Main system: ' + e); }
-  return { ok: false, code: 'UNREACHABLE', message: 'เชื่อมต่อระบบหลักไม่ได้ กรุณาลองใหม่' };
+    console.error('Main system: ' + detail);
+  } catch (e) { console.error('Main system: ' + detail + ' ' + e); }
+  return { ok: false, code: 'UNREACHABLE', detail: detail, message: 'เชื่อมต่อระบบหลักไม่ได้ กรุณาลองใหม่' };
 }
 
 function setupPage_(replaced) {

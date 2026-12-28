@@ -62,7 +62,12 @@ function aceHrRun_(text) {
   if (text.length <= ACE_HR_MAX_BODY_ || (big && aceHrKeyOk_(big[1]))) { try { c = JSON.parse(text); } catch (e) {} }
   if (!c || !aceHrKeyOk_(c.key)) return { ok: false, code: 'BAD_KEY', message: 'รหัสเชื่อมของเว็บ HR ไม่ถูกต้องหรือถูกยกเลิกแล้ว' };
   if (c.action === 'ping') return { ok: true, value: APP_VERSION };
-  if (c.action === 'page') return { ok: true, value: aceHrPage_(true).getContent() };
+  if (c.action === 'page') {
+    var html = aceHrPage_(true).getContent();
+    // The page is over 1 MB as text; packed it is about a third of that. A site from before 1.43.1 does not ask for this.
+    if (c.gzip === true) return { ok: true, gzip: Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(html, 'text/html')).getBytes()) };
+    return { ok: true, value: html };
+  }
   if (c.action !== 'call' || ACE_HR_SITE_METHODS_.indexOf(c.fn) < 0 || typeof globalThis[c.fn] !== 'function') return { ok: false, code: 'NOT_ALLOWED', message: 'เว็บ HR ใช้คำสั่งนี้ไม่ได้' };
   var value = globalThis[c.fn].apply(null, Array.isArray(c.args) ? c.args : []);
   return { ok: true, value: value === undefined ? null : value };
