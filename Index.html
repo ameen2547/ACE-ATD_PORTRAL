@@ -1404,6 +1404,9 @@
 
       <!-- HR page and HR accounts; #navAdmin stays hidden then. Recruitment-only accounts see just the first group. -->
       <div id="navHr" class="d-none">
+        <a class="nav-link" data-tab="hr-home">
+          <i class="fa-solid fa-sun"></i> <span>วันนี้</span>
+        </a>
         <div class="nav-section-title" data-tone="pink">สรรหา</div>
         <a class="nav-link" data-tab="hr-recruit">
           <i class="fa-solid fa-user-plus"></i> <span>ผู้สมัคร VJ / MC</span>
@@ -1494,10 +1497,10 @@
       <button class="mobile-nav-item" type="button" data-mobile-action="menu"><i class="fa-solid fa-bars"></i><span>เมนู</span></button>
     </div>
     <div id="mobileNavHr" class="d-none" style="display:contents">
+      <a class="mobile-nav-item" data-tab="hr-home" href="javascript:void(0)"><i class="fa-solid fa-sun"></i><span>วันนี้</span></a>
       <a class="mobile-nav-item" data-tab="hr-recruit" href="javascript:void(0)"><i class="fa-solid fa-user-plus"></i><span>สรรหา</span></a>
       <a class="mobile-nav-item js-hr-staff" data-tab="admin-hr" href="javascript:void(0)"><i class="fa-solid fa-id-card-clip"></i><span>พนักงาน</span></a>
       <a class="mobile-nav-item js-hr-staff" data-tab="admin-leave" href="javascript:void(0)"><i class="fa-solid fa-umbrella-beach"></i><span>วันลา</span></a>
-      <a class="mobile-nav-item js-hr-staff" data-tab="admin-overtime" href="javascript:void(0)"><i class="fa-solid fa-business-time"></i><span>OT</span></a>
       <button class="mobile-nav-item" type="button" data-mobile-action="menu"><i class="fa-solid fa-bars"></i><span>เมนู</span></button>
     </div>
   </nav>
@@ -1613,6 +1616,16 @@
             <a href="javascript:void(0)" id="loginAppGuide">วิธีติดตั้ง</a>
           </div>
         </div>
+      </section>
+
+      <!-- HR page: what waits for HR today -->
+      <section id="view-hr-home" class="d-none">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+          <div><h4 class="fw-bold mb-0">สิ่งที่ต้องทำวันนี้</h4><div class="small text-muted" id="hrHomeDate"></div></div>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="btnRefreshHrHome" title="โหลดใหม่" aria-label="โหลดใหม่"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+        <div id="hrHomeBody"></div>
+        <div id="hrHomeLine"></div>
       </section>
 
       <!-- HR page: shown until the recruitment module is ready -->
@@ -3256,6 +3269,7 @@
             <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#hrTabOverview" type="button">ภาพรวม</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#hrTabProfile" type="button">ข้อมูลพนักงาน</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#hrTabLeave" type="button">การลา</button></li>
+            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#hrTabPaper" type="button">เอกสาร &amp; เช็กลิสต์</button></li>
             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#hrTabHistory" type="button">ประวัติการเปลี่ยนแปลง</button></li>
           </ul>
           <div class="tab-content">
@@ -3318,6 +3332,7 @@
               <div class="row g-3 mb-3" id="hrLeaveBalances"></div>
               <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>ประเภท</th><th>วันที่</th><th>จำนวนวัน</th><th>สถานะ</th><th>เหตุผล</th></tr></thead><tbody id="hrLeaveRows"></tbody></table></div>
             </div>
+            <div class="tab-pane fade" id="hrTabPaper"></div>
             <div class="tab-pane fade" id="hrTabHistory">
               <p class="small text-muted">ทุกการเปลี่ยนแปลงที่ทำผ่านแอป (ตั้งแต่เวอร์ชัน 1.6.0) ค่าจ้างและเลขบัญชีจะไม่แสดงตัวเลขในประวัติ</p>
               <ul class="sys-timeline" id="hrHistoryList"></ul>
@@ -3630,10 +3645,10 @@
           getOvertimeLogs: 1, getMyOvertimeLogs: 1, getOvertimeTeamOptions: 1, getPositionsList: 1,
           getEmployeeAttendance: 1, getMemberProfileDetails: 1, getLeaveOptions: 1, getHolidays: 1, getTeamHolidays: 1,
           getMyLeaveRequests: 1, getLeaveRequests: 1, getAttendanceExceptions: 1, getMyAttendanceExceptions: 1, getMonthlyWorkGrid: 1, getMyWorkGrid: 1,
-          getTimeCorrections: 1, getMyTimeCorrections: 1, getEmployeeRecord: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1
+          getTimeCorrections: 1, getMyTimeCorrections: 1, getEmployeeRecord: 1, getAllAttendanceLogs: 1, getEmployeeNameCandidates: 1, getAdminTodo: 1, getHrHome: 1
         };
         const NO_CACHE_EFFECT = { getServerClockTime: 1, aceApplyFilePart: 1, getEmployeeLoginNameOptions: 1, getSystemLogs: 1, getAdminAuditSearch: 1, getAutomationStatus: 1, getAllMembersWithTeams: 1, getSystemStatus: 1, getDevMode: 1,
-          getEmployeeHub: 1, getTikTokProfile: 1, getQrAccess: 1, getShortLinks: 1, getShareLink: 1, createShortLink: 1, saveShortLinkKey: 1, setDataSync: 1, runDataSyncNow: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getHrSiteInfo: 1, getArchiveStatus: 1, getPayrollProfileMap: 1, listAccountSessions: 1, registerSessionDevice: 1,
+          getEmployeeHub: 1, getTikTokProfile: 1, getQrAccess: 1, getShortLinks: 1, getShareLink: 1, createShortLink: 1, saveShortLinkKey: 1, setDataSync: 1, runDataSyncNow: 1, getDesktopInstallInfo: 1, getAppUpdateInfo: 1, getHrSiteInfo: 1, getEmployeePaperwork: 1, openEmployeeDocument: 1, getArchiveStatus: 1, getPayrollProfileMap: 1, listAccountSessions: 1, registerSessionDevice: 1,
           aceGetBootstrap: 1, aceSchedBootstrap: 1, aceWorkBootstrap: 1, acePayBootstrap: 1, aceLineBootstrap: 1, aceOpsBootstrap: 1, aceOpsListEvents: 1, aceOpsGetEvent: 1, aceOpsListCandidates: 1, aceOpsGetCandidate: 1, aceOpsListItems: 1, aceOpsGetItem: 1, aceOpsListBuy: 1, aceOpsMyItems: 1, aceOpsImportScores: 1, aceWorkMyNotifications: 1,
           getRevenueMonth: 1, getRevenueHistory: 1, getRevenueCompare: 1 };
         /* Called without an account, so they also work while an admin views an employee's pages. */
@@ -3724,7 +3739,7 @@
     /* ===== HR page and HR accounts (docs/HR_APP.md) =====
        The menu below is only what is shown: what an account may do is checked on the server. */
     const HR_APP = !!(window.ACE_APP && window.ACE_APP.app === 'hr');
-    const HR_TABS = ['admin-hr', 'admin-members', 'admin-team-holidays', 'admin-leave', 'admin-exceptions', 'admin-overtime', 'admin-workdays', 'hr-recruit', 'account-sessions'];
+    const HR_TABS = ['hr-home', 'admin-hr', 'admin-members', 'admin-team-holidays', 'admin-leave', 'admin-exceptions', 'admin-overtime', 'admin-workdays', 'hr-recruit', 'account-sessions'];
     const ROLE_LABELS = { HR: 'HR', Recruiter: 'HR รับสมัคร' };
     function roleLabel_(role) { return ROLE_LABELS[role] || String(role || ''); }
     function isHrRole_() { return !!currentUser && currentUser.userType === 'Admin' && !!ROLE_LABELS[currentUser.role]; }
@@ -3734,11 +3749,12 @@
     function hrTab_(tabName) {
       if (!hrView_()) return tabName;
       if (tabName === 'ace-ops') return 'hr-recruit';
-      const allowed = isRecruiter_() ? ['hr-recruit', 'account-sessions'] : HR_TABS;
-      return allowed.indexOf(tabName) >= 0 ? tabName : (isRecruiter_() ? 'hr-recruit' : 'admin-hr');
+      const allowed = isRecruiter_() ? ['hr-home', 'hr-recruit', 'account-sessions'] : HR_TABS;
+      return allowed.indexOf(tabName) >= 0 ? tabName : 'hr-home';
     }
+    function homeTab_() { return hrView_() ? 'hr-home' : 'admin-hr'; }
 
-    let hrRecruitTimer = null;
+    let hrRecruitTimer = null, hrRecruitWant = null;
     /* The recruitment module starts about a second after sign-in, so wait for it. */
     function openHrRecruit_() {
       window.clearTimeout(hrRecruitTimer);
@@ -3748,7 +3764,7 @@
       const user = currentUser, until = Date.now() + 20000;
       const look = function() {
         if (currentUser !== user || window.aceCurrentTab !== 'hr-recruit') return;
-        if (typeof window.aceOpsOpenRecruit === 'function' && window.aceOpsOpenRecruit()) return;
+        if (typeof window.aceOpsOpenRecruit === 'function' && window.aceOpsOpenRecruit(hrRecruitWant)) { hrRecruitWant = null; return; }
         if (Date.now() < until && document.getElementById('view-ace-ops')) { hrRecruitTimer = window.setTimeout(look, 300); return; }
         $('#hrRecruitWait').addClass('d-none');
         $('#hrRecruitOff').removeClass('d-none');
@@ -5468,7 +5484,7 @@
           if (res.success) {
             currentUser = res.user;
             setupUserProfileUI();
-            switchTab('admin-hr');
+            switchTab(homeTab_());
             showLoginSuccessNotice('สิทธิ์การใช้งาน: ' + roleLabel_(currentUser.role));
           } else {
             showModalAlert('เข้าสู่ระบบไม่สำเร็จ', res.message, 'error');
@@ -7814,6 +7830,9 @@ function handleAddMemberToTeam(e) {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }
         }, 30);
+      } else if (tabName === 'hr-home') {
+        showView('view-hr-home');
+        loadHrHome_();
       } else if (tabName === 'hr-recruit') {
         openHrRecruit_();
       } else if (tabName === 'admin-hr') {
@@ -7892,7 +7911,7 @@ function handleAddMemberToTeam(e) {
     }
 
     function showView(viewId) {
-      $('#view-login, #view-hr-recruit-wait, #view-admin-kpi-compare, #view-admin-revenue, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-admin-team-holidays, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-admin-shortlinks, #view-dev-mode').addClass('d-none');
+      $('#view-login, #view-hr-home, #view-hr-recruit-wait, #view-admin-kpi-compare, #view-admin-revenue, #view-admin-analytics, #view-emp-dashboard, #view-admin-upload, #view-admin-overtime, #view-admin-reports, #view-admin-shifts, #view-admin-members, #view-super-users, #view-super-logs, #view-super-audit-search, #view-admin-exceptions, #view-admin-leave, #view-admin-team-holidays, #view-super-automation, #view-super-status, #view-admin-workdays, #view-account-sessions, #view-admin-hr, #view-admin-workgrid, #view-qr-access, #view-admin-shortlinks, #view-dev-mode').addClass('d-none');
       $('#' + viewId).removeClass('d-none');
     }
 
@@ -9373,7 +9392,9 @@ function handleSavePositions() {
 
     /* Opens at once with what the registry already has. The form stays out of reach until its data is in,
        so half-loaded values cannot be saved. */
-    function openHrRecord(employeeId, stgeName, team) {
+    function openHrRecord(employeeId, stgeName, team, tab) {
+      hrPaperId = String(employeeId || '');
+      $('#hrTabPaper').empty();
       const asked = ++hrRecordAsked;
       const known = rosterMember_(String(employeeId || ''), String(stgeName), String(team || ''));
       let card = '';
@@ -9390,7 +9411,8 @@ function handleSavePositions() {
       };
       const showNote = function(text, tone) { $('#hrRecordLogs').html('\x3Ctr>\x3Ctd colspan="5" class="text-center ' + tone + '">' + escapeHtml(text) + '\x3C/td>\x3C/tr>'); };
       const open = function() {
-        bootstrap.Tab.getOrCreateInstance(document.querySelector('#hrRecordModal [data-bs-target="#hrTabOverview"]')).show();
+        bootstrap.Tab.getOrCreateInstance(document.querySelector('#hrRecordModal [data-bs-target="' + (tab || '#hrTabOverview') + '"]')).show();
+        if (tab === '#hrTabPaper') loadHrPaper_();
         $('#hrRecordModal').modal('show');
       };
       hrRecordCurrent = null;
@@ -9449,6 +9471,181 @@ function handleSavePositions() {
         .withFailureHandler(function(err) { if (!known) hideModalLoading(); if (asked === hrRecordAsked) fill({ message: (err && err.message) || 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' }); })
         .getEmployeeRecord(currentUser, employeeId || '', stgeName, team || '');
     }
+
+    /* ===== HR: today (getHrHome) ===== */
+    function hrTag_(tag, attrs, inner) { return '\x3C' + tag + (attrs ? ' ' + attrs : '') + '>' + (inner == null ? '' : inner) + '\x3C/' + tag + '>'; }
+    function hrDay_(key) { return new Date(String(key).slice(0, 10) + 'T12:00:00').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' }); }
+
+    function loadHrHome_() {
+      const user = currentUser;
+      if (!$('#hrHomeBody').children().length) $('#hrHomeBody').html(hrTag_('div', 'class="text-center text-muted py-5"', 'กำลังโหลด...'));
+      const fail = function(message) { $('#hrHomeBody').html(hrTag_('div', 'class="card card-custom p-4 text-center text-danger"', escapeHtml(message || 'โหลดไม่สำเร็จ กดปุ่มโหลดใหม่'))); };
+      google.script.run.withSuccessHandler(function(res) {
+        if (currentUser !== user) return;
+        if (!res || !res.success) { fail(res && res.message); return; }
+        renderHrHome_(res);
+      }).withFailureHandler(function(err) { if (currentUser === user) fail(err && err.message); }).getHrHome(user);
+      loadHrLine_();
+    }
+
+    function renderHrHome_(d) {
+      const T = hrTag_, rc = d.recruit, tiles = [], boxes = [];
+      $('#hrHomeDate').text(new Date(d.today + 'T12:00:00').toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+      const tile = function(label, n, attrs) { tiles.push(T('div', 'class="col-6 col-lg-3"', T('button', 'type="button" class="card card-custom w-100 h-100 p-3 text-start" ' + attrs, T('span', 'class="small text-muted"', label) + T('span', 'class="fs-3 fw-bold' + (n ? '' : ' text-muted') + '"', n)))); };
+      if (d.staff) {
+        tile('ลารออนุมัติ', d.counts.leave, 'data-hr-tab="admin-leave"');
+        tile('OT รออนุมัติ', d.counts.ot, 'data-hr-tab="admin-overtime"');
+        tile('ขอแก้เวลา', d.counts.correction, 'data-hr-tab="admin-exceptions"');
+      }
+      if (rc) tile('ผู้สมัครพร้อมตรวจ', rc.ready, 'data-hr-rc="READY"');
+      const row = function(main, sub, attrs, right) { return T(attrs ? 'button' : 'div', (attrs ? 'type="button" ' + attrs + ' ' : '') + 'class="d-flex w-100 justify-content-between align-items-center gap-2 text-start bg-transparent border-0 border-top px-0 py-2"', T('span', 'style="min-width:0;overflow-wrap:anywhere"', T('span', 'class="d-block"', escapeHtml(main)) + (sub ? T('span', 'class="d-block small text-muted"', escapeHtml(sub)) : '')) + (right || '')); };
+      const box = function(title, rows) { boxes.push(T('div', 'class="col-12 col-lg-6"', T('div', 'class="card card-custom p-3 h-100"', T('div', 'class="fw-bold mb-2"', title) + rows))); };
+      const pill = function(text, tone) { return T('span', 'class="sys-pill ' + tone + ' flex-shrink-0"', escapeHtml(text)); };
+      const person = function(p) { return 'data-hr-emp="' + escapeHtml(p.employeeId) + '" data-hr-name="' + escapeHtml(p.stgeName) + '" data-hr-team="' + escapeHtml(p.team || '') + '"'; };
+      if (rc) {
+        const work = [['รอเข้าแชท LINE', rc.nochat, 'NOCHAT'], ['ยังส่งรูปหรือวิดีโอไม่ครบ', rc.files, 'FILES'], ['ต้องเสนอเวลาออดิชันใหม่', rc.renew, 'RENEW'], ['รอผู้สมัครเลือกเวลา', rc.picking, ''], ['ออดิชันแล้ว รอให้คะแนน', rc.toScore, ''], ['ให้คะแนนแล้ว รอตัดสิน', rc.decide, '']].filter(function(w) { return w[1]; });
+        box('ผู้สมัคร', work.map(function(w) { return row(w[0], '', 'data-hr-rc="' + w[2] + '"', T('b', '', w[1])); }).join('') || T('div', 'class="small text-muted"', 'ไม่มีงานค้าง'));
+        box('นัดออดิชัน 7 วันนี้', rc.auditions.map(function(a) { return row(a.name + (a.stageName ? ' (' + a.stageName + ')' : ''), a.position, 'data-hr-cand="' + escapeHtml(a.candidateId) + '"', pill(hrDay_(a.at) + ' ' + a.at.slice(11, 16), a.at.slice(0, 10) === d.today ? 'warn' : 'ok')); }).join('') || T('div', 'class="small text-muted"', 'ยังไม่มีนัด'));
+        if (rc.toRoster.length) box('รับแล้ว ยังไม่เพิ่มเป็นพนักงาน', rc.toRoster.map(function(a) { return row(a.name + (a.stageName ? ' (' + a.stageName + ')' : ''), a.position, 'data-hr-cand="' + escapeHtml(a.candidateId) + '"', pill('เพิ่ม', 'warn')); }).join(''));
+      }
+      if (d.staff) {
+        const TAB = { LEAVE: 'admin-leave', OT: 'admin-overtime', CORRECTION: 'admin-exceptions' };
+        if (d.waiting.length) box('คำขอรออนุมัติ', d.waiting.map(function(w) { return row(w.stgeName + ' · ' + w.team, w.title, 'data-hr-tab="' + TAB[w.kind] + '"', pill(TODO_KIND_LABELS[w.kind] || w.kind, 'ok')); }).join(''));
+        box('สัญญา เอกสาร และทดลองงาน', d.due.map(function(x) { return row(x.stgeName + ' · ' + x.team, x.what, person(x), pill(hrDay_(x.date) + (x.overdue ? ' เลยแล้ว' : ''), x.overdue ? 'error' : 'warn')); }).join('') || T('div', 'class="small text-muted"', 'ไม่มีรายการใน 30 วันนี้'));
+        if (d.checks.length) box('เช็กลิสต์ที่ยังไม่เสร็จ', d.checks.map(function(c) { return row(c.stgeName + ' · ' + c.label, 'ถัดไป: ' + (c.next || '-'), person(c), T('b', 'class="text-nowrap"', c.done + ' / ' + c.total)); }).join(''));
+      }
+      $('#hrHomeBody').html(T('div', 'class="row g-3 mb-3"', tiles.join('')) + T('div', 'class="row g-3 mb-3"', boxes.join('')) + (!rc && !d.staff ? T('div', 'class="card card-custom p-4 text-center"', 'ยังไม่เปิดระบบสรรหาให้บัญชีนี้') : ''));
+    }
+
+    /* The LINE link of this account, for new-applicant alerts. Stays empty when LINE OA is not in use. */
+    function loadHrLine_() {
+      const user = currentUser;
+      google.script.run.withSuccessHandler(function(res) {
+        if (currentUser !== user) return;
+        const d = res && res.ok ? res.data : null;
+        if (!d || !d.configured) { $('#hrHomeLine').empty(); return; }
+        const on = d.link && d.link.status === 'ACTIVE';
+        $('#hrHomeLine').html(hrTag_('div', 'class="card card-custom p-3"', hrTag_('div', 'class="d-flex flex-wrap justify-content-between align-items-center gap-2"',
+          hrTag_('div', '', hrTag_('div', 'class="fw-bold"', 'แจ้งเตือนทาง LINE') + hrTag_('div', 'class="small text-muted"', on ? 'เชื่อมกับ ' + escapeHtml(d.link.lineName || 'LINE ของคุณ') + ' แล้ว จะแจ้งเมื่อมีผู้สมัครใหม่ ส่งไฟล์ครบ หรือตอบนัดออดิชัน' : (d.link ? 'คุณบล็อก LINE OA อยู่ เลิกบล็อกแล้วจะได้รับแจ้งเตือนต่อ' : 'เชื่อม LINE เพื่อรับแจ้งเมื่อมีผู้สมัครใหม่ ส่งไฟล์ครบ หรือตอบนัดออดิชัน'))) +
+          (on ? hrTag_('button', 'type="button" class="btn btn-outline-danger btn-sm" id="btnHrLineOff"', 'ยกเลิกการเชื่อม') : (d.link ? '' : hrTag_('button', 'type="button" class="btn btn-primary btn-sm" id="btnHrLineOn"', 'ขอรหัสเชื่อม LINE')))) + hrTag_('div', 'id="hrLineCode"', '')));
+      }).withFailureHandler(function() {}).aceLineBootstrap(user);
+    }
+
+    /* ===== HR: documents and checklists in the employee file ===== */
+    let hrPaperId = '', hrPaper = null, hrPaperUrl = '';
+    function loadHrPaper_() {
+      const id = hrPaperId;
+      if (!id) { $('#hrTabPaper').html(hrTag_('div', 'class="text-muted text-center py-4"', 'พนักงานคนนี้ยังไม่มีรหัสพนักงาน กรุณาโหลดรายชื่อใหม่')); return; }
+      $('#hrTabPaper').html(hrTag_('div', 'class="text-muted text-center py-4"', 'กำลังโหลด...'));
+      callServer('getEmployeePaperwork', [currentUser, id], function(res) {
+        if (id !== hrPaperId) return;
+        if (!res || !res.success) { $('#hrTabPaper').html(hrTag_('div', 'class="text-danger text-center py-4"', escapeHtml((res && res.message) || 'โหลดไม่สำเร็จ'))); return; }
+        renderHrPaper_(res);
+      });
+    }
+
+    function renderHrPaper_(d) {
+      const T = hrTag_;
+      hrPaper = d;
+      const docs = d.docs.map(function(x) {
+        return T('div', 'class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top py-2"', T('div', 'style="min-width:0;overflow-wrap:anywhere"', T('div', '', escapeHtml(x.label + (x.title ? ' · ' + x.title : '')) + (x.expiresOn ? ' ' + T('span', 'class="sys-pill ' + (x.expired ? 'error' : 'ok') + '"', (x.expired ? 'หมดอายุ ' : 'ถึง ') + escapeHtml(hrDay_(x.expiresOn))) : '')) +
+          T('div', 'class="small text-muted"', escapeHtml(String(x.createdAt).slice(0, 10) + ' · ' + x.createdBy + (x.hasFile ? '' : ' · ไม่มีไฟล์แนบ')))) +
+          T('div', 'class="d-flex gap-2"', (x.hasFile ? T('button', 'type="button" class="btn btn-outline-primary btn-sm" data-paper-open="' + x.docId + '"', 'เปิด') : '') + T('button', 'type="button" class="btn btn-outline-danger btn-sm" data-paper-del="' + x.docId + '"', 'ลบ')));
+      }).join('') || T('div', 'class="small text-muted"', 'ยังไม่มีเอกสาร');
+      const form = T('div', 'class="row g-2 mt-2"', T('div', 'class="col-6 col-md-3"', T('label', 'class="form-label small mb-1" for="paperType"', 'ประเภท') + T('select', 'class="form-select form-select-sm" id="paperType"', Object.keys(d.types).map(function(k) { return T('option', 'value="' + k + '"', escapeHtml(d.types[k])); }).join(''))) +
+        T('div', 'class="col-6 col-md-3"', T('label', 'class="form-label small mb-1" for="paperTitle"', 'ชื่อเอกสาร') + T('input', 'class="form-control form-control-sm" id="paperTitle" maxlength="120"')) +
+        T('div', 'class="col-6 col-md-3"', T('label', 'class="form-label small mb-1" for="paperExpires"', 'วันหมดอายุ (ถ้ามี)') + T('input', 'type="date" class="form-control form-control-sm" id="paperExpires"')) +
+        T('div', 'class="col-6 col-md-3"', T('label', 'class="form-label small mb-1" for="paperFile"', 'ไฟล์ PDF หรือรูป') + T('input', 'type="file" accept="application/pdf,image/jpeg,image/png" class="form-control form-control-sm" id="paperFile"')) +
+        T('div', 'class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2"', T('span', 'class="small text-muted"', 'ไม่เกิน ' + d.maxMb + ' MB เห็นเฉพาะ HR และแอดมิน ระบบบันทึกทุกครั้งที่มีคนเปิด') + T('button', 'type="button" class="btn btn-primary btn-sm" id="btnPaperAdd"', 'เพิ่มเอกสาร')));
+      const checks = d.checks.map(function(c) {
+        const left = c.items.filter(function(i) { return !i.done; }).length;
+        return T('div', 'class="border rounded-3 p-3 mt-2" data-check="' + c.checkId + '"', T('div', 'class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1"', T('span', 'class="fw-bold"', 'เช็กลิสต์' + escapeHtml(c.label)) + T('span', 'class="sys-pill ' + (left ? 'warn' : 'ok') + '"', left ? 'เหลือ ' + left : 'เสร็จแล้ว')) +
+          c.items.map(function(i) {
+            return T('div', 'class="d-flex align-items-start gap-2 py-1"', '\x3Cinput type="checkbox" class="form-check-input mt-1" id="' + c.checkId + i.id + '" data-check-item="' + i.id + '"' + (i.done ? ' checked' : '') + '>' + T('label', 'class="flex-grow-1" for="' + c.checkId + i.id + '"', escapeHtml(i.text) + (i.done ? T('span', 'class="d-block small text-muted"', escapeHtml(String(i.at).slice(0, 10) + ' · ' + i.by)) : '')) +
+              (c.status === 'OPEN' ? T('button', 'type="button" class="btn-close" style="font-size:.6rem" data-check-drop="' + i.id + '" aria-label="ลบรายการ ' + escapeHtml(i.text) + '"') : ''));
+          }).join('') +
+          (c.status === 'OPEN' ? T('div', 'class="d-flex gap-2 mt-2"', T('input', 'class="form-control form-control-sm" data-check-new maxlength="120" placeholder="เพิ่มรายการ" aria-label="เพิ่มรายการ"') + T('button', 'type="button" class="btn btn-outline-primary btn-sm text-nowrap" data-check-add', 'เพิ่ม')) +
+            T('div', 'class="d-flex flex-wrap gap-2 mt-2"', T('button', 'type="button" class="btn btn-link btn-sm p-0" data-check-act="TEMPLATE"', 'ใช้รายการนี้เป็นชุดมาตรฐาน') + T('button', 'type="button" class="btn btn-link btn-sm text-danger p-0" data-check-act="CANCEL"', 'ยกเลิกเช็กลิสต์')) : ''));
+      }).join('');
+      const borrowed = d.borrowed.length ? T('div', 'class="alert alert-warning py-2 px-3 small mt-2 mb-0"', 'ชุดและอุปกรณ์ที่ยังไม่คืน: ' + escapeHtml(d.borrowed.map(function(b) { return b.name + (b.qty > 1 ? ' ×' + b.qty : ''); }).join(', '))) : '';
+      const start = Object.keys(d.lists).filter(function(k) { return !d.checks.some(function(c) { return c.kind === k && c.status === 'OPEN'; }); }).map(function(k) { return T('button', 'type="button" class="btn btn-outline-primary btn-sm" data-check-start="' + k + '"', 'เริ่มเช็กลิสต์' + escapeHtml(d.lists[k])); }).join('');
+      $('#hrTabPaper').html(T('div', 'class="row g-4"', T('div', 'class="col-12 col-lg-7"', T('div', 'class="fw-bold mb-2"', 'เอกสาร') + docs + T('div', 'id="paperView"', '') + form) +
+        T('div', 'class="col-12 col-lg-5"', T('div', 'class="d-flex flex-wrap justify-content-between align-items-center gap-2"', T('span', 'class="fw-bold"', 'เช็กลิสต์') + T('div', 'class="d-flex flex-wrap gap-2"', start)) + borrowed + checks)));
+    }
+
+    function hrPaperCall_(method, args, loadingText, done) {
+      const id = hrPaperId;
+      callServer(method, [currentUser, id].concat(args, [clientIp]), function(res) {
+        if (id !== hrPaperId) return;
+        if (!res || !res.success) { showModalAlert('ทำรายการไม่สำเร็จ', (res && res.message) || 'กรุณาลองใหม่', 'error'); if (hrPaper) renderHrPaper_(hrPaper); return; }
+        if (done) done(res); else renderHrPaper_(res);
+      }, loadingText);
+    }
+
+    /* Photos from a phone are made smaller first; other files go up as they are. */
+    function hrFileData_(file, done, fail) {
+      const read = function(blob) { const r = new FileReader(); r.onload = function() { done(String(r.result).split(',')[1] || ''); }; r.onerror = fail; r.readAsDataURL(blob); };
+      if (file.type.indexOf('image/') !== 0 || file.size < 900000) { read(file); return; }
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = function() {
+        const k = Math.min(1, 2200 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function(b) { read(b || file); }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function() { URL.revokeObjectURL(url); fail(); };
+      img.src = url;
+    }
+
+    $(function() {
+      $('#btnRefreshHrHome').on('click', loadHrHome_);
+      $('#view-hr-home').on('click', '[data-hr-tab]', function() { switchTab($(this).attr('data-hr-tab')); })
+        .on('click', '[data-hr-rc]', function() { hrRecruitWant = { follow: $(this).attr('data-hr-rc') }; switchTab('hr-recruit'); })
+        .on('click', '[data-hr-cand]', function() { hrRecruitWant = { candidateId: $(this).attr('data-hr-cand') }; switchTab('hr-recruit'); })
+        .on('click', '[data-hr-emp]', function() { openHrRecord($(this).attr('data-hr-emp'), $(this).attr('data-hr-name'), $(this).attr('data-hr-team'), '#hrTabPaper'); })
+        .on('click', '#btnHrLineOff', function() { showModalConfirm('ยกเลิกการเชื่อม LINE', 'จะไม่ได้รับแจ้งเตือนผู้สมัครทาง LINE อีก เชื่อมใหม่ได้ทุกเมื่อ', function() { callServer('aceLineUnlinkMe', [currentUser], loadHrLine_, 'กำลังยกเลิก...'); }); })
+        .on('click', '#btnHrLineOn', function() {
+          callServer('aceLineCreateLinkCode', [currentUser], function(res) {
+            if (!res || !res.ok) { showModalAlert('ขอรหัสไม่สำเร็จ', (res && res.error && res.error.message) || 'กรุณาลองใหม่', 'error'); return; }
+            const d = res.data, link = function(url, text) { return url ? hrTag_('a', 'class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener" href="' + escapeHtml(url) + '"', text) : ''; };
+            $('#hrLineCode').html(hrTag_('div', 'class="border-top mt-3 pt-3"', hrTag_('div', 'class="small"', 'เพิ่ม LINE OA เป็นเพื่อน แล้วส่งรหัสนี้ในแชท (ใช้ได้ ' + d.expiresInMin + ' นาที)') + hrTag_('div', 'class="fs-2 fw-bold my-1" style="letter-spacing:.2em"', escapeHtml(d.code)) +
+              hrTag_('div', 'class="d-flex flex-wrap gap-2"', link(d.addFriendUrl, 'เพิ่มเพื่อน') + link(d.sendCodeUrl, 'เปิด LINE แล้วส่งรหัส'))));
+          }, 'กำลังขอรหัส...');
+        });
+      $('#hrRecordModal [data-bs-target="#hrTabPaper"]').on('show.bs.tab', function() { if (!$('#hrTabPaper').children().length) loadHrPaper_(); });
+      $('#hrTabPaper').on('click', '#btnPaperAdd', function() {
+        const file = ($('#paperFile')[0].files || [])[0], input = { type: $('#paperType').val(), title: $('#paperTitle').val().trim(), expiresOn: $('#paperExpires').val(), data: '' };
+        const send = function() { hrPaperCall_('saveEmployeeDocument', [input], 'กำลังบันทึกเอกสาร...'); };
+        if (!file) { if (!input.expiresOn) { showModalAlert('ข้อมูลไม่ครบ', 'เลือกไฟล์ หรือใส่วันหมดอายุ', 'warning'); return; } send(); return; }
+        if (file.type.indexOf('image/') !== 0 && file.size > hrPaper.maxMb * 1048576) { showModalAlert('ไฟล์ใหญ่เกินไป', 'ไฟล์ต้องไม่เกิน ' + hrPaper.maxMb + ' MB', 'warning'); return; }
+        const id = hrPaperId;
+        hrFileData_(file, function(data) { if (id !== hrPaperId) return; input.data = data; send(); }, function() { showModalAlert('อ่านไฟล์ไม่ได้', 'กรุณาเลือกไฟล์ใหม่', 'error'); });
+      }).on('click', '[data-paper-open]', function() {
+        hrPaperCall_('openEmployeeDocument', [$(this).attr('data-paper-open')], 'กำลังเปิดไฟล์...', function(res) {
+          const bin = atob(res.data), bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          if (hrPaperUrl) URL.revokeObjectURL(hrPaperUrl);
+          hrPaperUrl = URL.createObjectURL(new Blob([bytes], { type: res.mime }));
+          const link = hrTag_('a', 'class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="' + hrPaperUrl + '"', res.mime === 'application/pdf' ? 'เปิด PDF' : 'เปิดภาพเต็ม');
+          $('#paperView').html(hrTag_('div', 'class="border rounded-3 p-2 my-2"', (res.mime === 'application/pdf' ? '' : '\x3Cimg alt="เอกสารพนักงาน" class="d-block mb-2" style="max-width:100%;max-height:24rem" src="' + hrPaperUrl + '">') + link));
+        });
+      }).on('click', '[data-paper-del]', function() {
+        const id = $(this).attr('data-paper-del');
+        showModalConfirm('ลบเอกสาร', 'ไฟล์จะย้ายไปถังขยะของ Google Drive และถูกลบถาวรใน 30 วัน', function() { hrPaperCall_('removeEmployeeDocument', [id], 'กำลังลบ...'); });
+      }).on('click', '[data-check-start]', function() { hrPaperCall_('updateEmployeeChecklist', [{ action: 'START', kind: $(this).attr('data-check-start') }], 'กำลังเปิดเช็กลิสต์...');
+      }).on('change', '[data-check-item]', function() { hrPaperCall_('updateEmployeeChecklist', [{ action: 'TICK', checkId: $(this).closest('[data-check]').attr('data-check'), itemId: $(this).attr('data-check-item'), done: this.checked }], 'กำลังบันทึก...');
+      }).on('click', '[data-check-drop]', function() { hrPaperCall_('updateEmployeeChecklist', [{ action: 'REMOVE', checkId: $(this).closest('[data-check]').attr('data-check'), itemId: $(this).attr('data-check-drop') }], 'กำลังบันทึก...');
+      }).on('click', '[data-check-add]', function() {
+        const $c = $(this).closest('[data-check]'), text = $c.find('[data-check-new]').val().trim();
+        if (text) hrPaperCall_('updateEmployeeChecklist', [{ action: 'ADD', checkId: $c.attr('data-check'), text: text }], 'กำลังบันทึก...');
+      }).on('click', '[data-check-act]', function() {
+        const action = $(this).attr('data-check-act'), checkId = $(this).closest('[data-check]').attr('data-check');
+        const go = function() { hrPaperCall_('updateEmployeeChecklist', [{ action: action, checkId: checkId }], 'กำลังบันทึก...', action === 'TEMPLATE' ? function(res) { renderHrPaper_(res); showModalAlert('บันทึกแล้ว', 'เช็กลิสต์ใหม่จะเริ่มจากรายการนี้', 'success'); } : null); };
+        if (action === 'CANCEL') showModalConfirm('ยกเลิกเช็กลิสต์', 'เช็กลิสต์นี้จะหายไปจากแฟ้มพนักงาน', go); else go();
+      });
+    });
 
     function saveHrProfile(e) {
       e.preventDefault();
@@ -10934,7 +11131,7 @@ function handleSavePositions() {
     });
 
     /* ---------- App version + updates ---------- */
-    const CLIENT_APP_VERSION = '1.42.0';
+    const CLIENT_APP_VERSION = '1.43.0';
     const UPDATE_RESUME_KEY = 'ace_update_resume_v1';
     const UPDATE_TRIED_KEY = 'ace_update_tried_v1';
     const SEEN_VERSION_KEY = 'ace_seen_app_version_v1';
@@ -11052,7 +11249,7 @@ function handleSavePositions() {
             loadEmployeeDashboardData();
             if (saved.tab && saved.tab !== 'emp-dashboard') switchTab(saved.tab);
           } else {
-            switchTab(saved.tab || 'admin-hr');
+            switchTab(saved.tab || homeTab_());
           }
         }
         announce();
@@ -11715,7 +11912,7 @@ function handleSavePositions() {
     $(document).ready(function() {
       $('#btnSharePage').on('click', function() {
         const page = sharePageKey_(activeNavLink_());
-        if (HR_APP || (hrView_() && page === 'hr-recruit')) shareLink_(page && page !== 'account-sessions' ? 'hr:' + page : 'hr');
+        if (HR_APP || (hrView_() && page.indexOf('hr-') === 0)) shareLink_(page && page !== 'account-sessions' ? 'hr:' + page : 'hr');
         else shareLink_(page ? 'page:' + page : 'work');
       });
       $('#btnShareCopy').on('click', function() {
@@ -11939,7 +12136,7 @@ function handleSavePositions() {
           currentUser = res.user;
           setupUserProfileUI();
           if (currentUser.userType === 'Employee') { showView('view-emp-dashboard'); loadEmployeeDashboardData(); }
-          else switchTab('admin-hr');
+          else switchTab(homeTab_());
           showLoginSuccessNotice('ยินดีต้อนรับคุณ: ' + (currentUser.stgeName || currentUser.name));
           showQrChooser_();
         }, 'กำลังเข้าสู่ระบบด้วย QR...');

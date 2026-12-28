@@ -49,7 +49,8 @@ function savedKey_() { return PropertiesService.getScriptProperties().getPropert
 
 function post_(key, command) {
   try {
-    command.key = key;
+    // The key comes first: the main system reads a large message (an uploaded document) only when it starts with it.
+    command = Object.assign({ key: key }, command);
     var res = UrlFetchApp.fetch(MAIN_URL_, { method: 'post', contentType: 'application/json', payload: JSON.stringify(command), muteHttpExceptions: true });
     var out = res.getResponseCode() === 200 ? JSON.parse(res.getContentText('UTF-8')) : null;
     if (out && typeof out.ok === 'boolean') return out;

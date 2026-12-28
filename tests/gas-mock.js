@@ -72,7 +72,8 @@ function makeEnv(opts) {
       computeDigest: (alg, text) => { const h = crypto.createHash(alg === 'MD5' ? 'md5' : 'sha256').update(String(text), 'utf8').digest(); return Array.from(h).map(b => (b > 127 ? b - 256 : b)); },
       base64Encode: v => Buffer.from(v.map ? v.map(b => (b + 256) % 256) : String(v)).toString('base64'),
       base64DecodeWebSafe: t => Array.from(Buffer.from(String(t), 'base64url')).map(b => (b > 127 ? b - 256 : b)),
-      newBlob: v => ({ getDataAsString: () => Buffer.from(v.map(b => (b + 256) % 256)).toString('utf8') }),
+      base64Decode: t => { if (!/^[A-Za-z0-9+/]*=*$/.test(t)) throw new Error('bad base64'); return Array.from(Buffer.from(t, 'base64')).map(b => (b > 127 ? b - 256 : b)); },
+      newBlob: (v, type, name) => ({ getBytes: () => v, getContentType: () => type, getName: () => name, getDataAsString: () => Buffer.from(v.map(b => (b + 256) % 256)).toString('utf8') }),
       base64EncodeWebSafe: v => Buffer.from(Array.isArray(v) ? v.map(b => (b + 256) % 256) : String(v)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       computeHmacSha256Signature: (text, key) => Array.from(crypto.createHmac('sha256', key).update(String(text), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
       DigestAlgorithm: { SHA_256: 'SHA_256', MD5: 'MD5' }, Charset: { UTF_8: 'UTF_8' }, sleep() {}
@@ -106,6 +107,7 @@ function makeEnv(opts) {
   if (fs.existsSync(opts.repo + '/AceDataSync.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceDataSync.gs', 'utf8'), ctx, { filename: 'AceDataSync.gs' });
   if (fs.existsSync(opts.repo + '/AceConnectEdit.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceConnectEdit.gs', 'utf8'), ctx, { filename: 'AceConnectEdit.gs' });
   if (fs.existsSync(opts.repo + '/AceHr.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceHr.gs', 'utf8'), ctx, { filename: 'AceHr.gs' });
+  if (fs.existsSync(opts.repo + '/AceHrDesk.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceHrDesk.gs', 'utf8'), ctx, { filename: 'AceHrDesk.gs' });
   const addBook = id => { books[id] = books[id] || new Spreadsheet(id); return books[id]; };
   return { ctx, db, src, props, cache, Sheet, addBook };
 }
