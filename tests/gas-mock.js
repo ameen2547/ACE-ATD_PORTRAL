@@ -78,6 +78,12 @@ function makeEnv(opts) {
       DigestAlgorithm: { SHA_256: 'SHA_256', MD5: 'MD5' }, Charset: { UTF_8: 'UTF_8' }, sleep() {}
     },
     HtmlService: { createHtmlOutputFromFile: name => ({ getContent: () => fs.readFileSync(opts.repo + '/' + name + '.html', 'utf8') }),
+      // Runs the <?!= … ?> scriptlets like Apps Script: names set on the template are visible to them.
+      createTemplateFromFile: name => { const t = { evaluate: () => {
+        const own = Object.keys(t).filter(k => k !== 'evaluate');
+        return ctx.HtmlService.createHtmlOutput(fs.readFileSync(opts.repo + '/' + name + '.html', 'utf8').replace(/<\?!=([\s\S]*?)\?>/g, (m, code) => {
+          ctx.__tpl = t; return String(vm.runInContext('(function(' + own.join(',') + '){return (' + code + ');}).apply(null, ' + JSON.stringify(own) + '.map(function(k){return __tpl[k];}))', ctx)); }));
+      } }; return t; },
       createHtmlOutput: html => { const o = { getContent: () => html, setTitle: () => o, setFaviconUrl: () => o, addMetaTag: () => o }; return o; } },
     ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) },
     Session: { getScriptTimeZone: () => 'Asia/Bangkok', getActiveUser: () => ({ getEmail: () => '' }), getEffectiveUser: () => ({ getEmail: () => '' }) },
@@ -99,6 +105,7 @@ function makeEnv(opts) {
   if (fs.existsSync(opts.repo + '/AceShortLink.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceShortLink.gs', 'utf8'), ctx, { filename: 'AceShortLink.gs' });
   if (fs.existsSync(opts.repo + '/AceDataSync.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceDataSync.gs', 'utf8'), ctx, { filename: 'AceDataSync.gs' });
   if (fs.existsSync(opts.repo + '/AceConnectEdit.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceConnectEdit.gs', 'utf8'), ctx, { filename: 'AceConnectEdit.gs' });
+  if (fs.existsSync(opts.repo + '/AceHr.gs')) vm.runInContext(fs.readFileSync(opts.repo + '/AceHr.gs', 'utf8'), ctx, { filename: 'AceHr.gs' });
   const addBook = id => { books[id] = books[id] || new Spreadsheet(id); return books[id]; };
   return { ctx, db, src, props, cache, Sheet, addBook };
 }

@@ -193,12 +193,19 @@ var ACE_SHARE_PAGES_ = {
   'ace-kpi': 'KPI & Intelligence', 'ace-queue': 'ตารางคิว MC', 'ace-work': 'คำขอ & อนุมัติ', 'ace-pay': 'เงินเดือน & สลิป', 'ace-line': 'LINE OA', 'ace-ops': 'PK · สรรหา · ทรัพย์สิน'
 };
 
-// key: 'work', 'register', 'apply', 'page:<page>' or 'sys:<system>'. Returns { title, url }, or null for anything else,
+var ACE_SHARE_HR_PAGES_ = {
+  'hr-recruit': 'สรรหา', 'admin-hr': 'ทะเบียนพนักงาน', 'admin-members': 'จัดการพนักงาน', 'admin-team-holidays': 'วันหยุดประจำทีม', 'admin-leave': 'วันลา & วันหยุด',
+  'admin-exceptions': 'ขาดงาน / ออกก่อนเวลา', 'admin-overtime': 'บันทึก OT รายเดือน', 'admin-workdays': 'คำนวณวันทำงาน'
+};
+
+// key: 'work', 'register', 'apply', 'hr', 'hr:<page>', 'page:<page>' or 'sys:<system>'. Returns { title, url }, or null for anything else,
 // so no caller can have an address of their own choosing shortened here.
 function aceShareTarget_(key) {
   var k = String(key || ''), id = k.split(':')[1] || '';
   if (k === 'work') return { title: 'หน้าเข้าสู่ระบบ', url: WEB_APP_URL_ };
   if (k === 'register') return { title: 'ลงทะเบียน QR พนักงาน', url: WEB_APP_URL_ + '?qr=register' };
+  if (k === 'hr') return typeof aceHrUrl_ === 'function' ? { title: 'ระบบ HR', url: aceHrUrl_() } : null;
+  if (k === 'hr:' + id && typeof aceHrUrl_ === 'function' && Object.prototype.hasOwnProperty.call(ACE_SHARE_HR_PAGES_, id)) return { title: 'HR · ' + ACE_SHARE_HR_PAGES_[id], url: aceHrUrl_() + '&page=' + id };
   if (k === 'apply') return typeof aceApplyUrl_ === 'function' ? { title: 'ฟอร์มรับสมัคร VJ / MC', url: WEB_APP_URL_ + '?apply=1' } : null;
   if (k === 'page:' + id && Object.prototype.hasOwnProperty.call(ACE_SHARE_PAGES_, id)) return { title: ACE_SHARE_PAGES_[id], url: WEB_APP_URL_ + '?page=' + id };
   if (k === 'sys:' + id) {
