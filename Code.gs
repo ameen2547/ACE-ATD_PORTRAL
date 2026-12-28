@@ -22,9 +22,12 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.40.0';
+const APP_VERSION = '1.41.0';
 const APP_RELEASE_DATE = '2026-12-28';
 const APP_CHANGELOG_ = [
+  { version: '1.41.0', date: '2026-12-28', title: 'ส่งวันมาทำงานไป ACE Connect',
+    notes: ['นับจากชีตรายเดือน VJ วันที่มียอด และ MC วันที่มีชื่อในช่อง รวมกับที่แก้ในหน้าตารางงานรายเดือน ไม่ส่งตัวเลขยอด',
+      'ช่องที่ยังไม่กรอกจะไม่ถูกนับเป็นวันหยุด'] },
   { version: '1.40.0', date: '2026-12-28', title: 'จัดตารางงานจาก ACE Connect ได้',
     notes: ['แอดมินเพิ่ม แก้ ยกเลิก และประกาศคิว MC และตั้งวันทำงานของพนักงานจากหน้า ตารางงาน ใน ACE Connect ได้ ระบบบันทึกลงชีตเดิมและตรวจคิวซ้อน วันลา และงวดที่ปิดเหมือนหน้าจัดคิว',
       'ใช้ได้เฉพาะตอนที่ Super Admin เปิดการส่งข้อมูลไป ACE Connect และส่งวันทำงาน เวลาทำงาน และวันหยุดเพิ่มไปด้วย'] },
