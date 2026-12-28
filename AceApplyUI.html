@@ -70,6 +70,7 @@
     <div class="f"><label for="expPlace">เคยทำมาจากที่ไหนบ้าง <span class="opt">(ถ้ามี)</span></label><textarea id="expPlace" maxlength="600" placeholder="ชื่อบริษัท สังกัด หรือช่อง และทำช่วงไหน"></textarea></div>
     <div class="f"><label for="link">ลิงก์ผลงาน <span class="opt">(ถ้ามี)</span></label><input type="text" id="link" maxlength="300" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://"></div>
     <div class="f"><label for="available">วันและเวลาที่สะดวก <span class="opt">(ถ้ามี)</span></label><input type="text" id="available" maxlength="200"></div>
+    <div class="f" id="refBox" hidden><label for="referredBy">ใครแนะนำมา <span class="opt">(ถ้ามี)</span></label><input type="text" id="referredBy" maxlength="80"></div>
     <div class="trap" aria-hidden="true"><label for="website">Website</label><input type="text" id="website" tabindex="-1" autocomplete="off"></div>
     <div id="extra"></div>
     <div class="ask" id="ask" hidden><b>เตรียมไว้ส่งในแชท LINE หลังส่งใบสมัคร</b><ul id="askList"></ul></div>
@@ -100,6 +101,7 @@
   if (CONF.intro) $('intro').textContent = CONF.intro;
   if (!CONF.open) { $('closed').hidden = false; $('intro').hidden = true; return; }
   $('form').hidden = false;
+  $('refBox').hidden = CONF.from !== 'friend';
   $('consentText').textContent = 'ยินยอมให้ ACE เก็บข้อมูลนี้ รวมถึงรูปและวิดีโอที่ส่งในแชท เพื่อพิจารณาการสมัครงาน หากไม่ผ่านหรือถอนตัว ข้อมูลเหล่านี้จะเก็บไว้อย่างน้อย ' + CONF.retentionDays + ' วันก่อนล้าง';
   CONF.questions.forEach(function(q, i) {
     var d = document.createElement('div'), l = document.createElement('label'), a = document.createElement('textarea'), o = document.createElement('span');
@@ -170,7 +172,7 @@
       .withFailureHandler(function() { again('เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วกดส่งอีกครั้ง ข้อมูลที่กรอกยังอยู่'); })
       .aceApplySubmit({ idem: idem, position: pos.value, name: $('name').value, stageName: $('stageName').value, phone: $('phone').value, tiktok: $('tiktok').value,
         age: age, expYears: $('expYears').value, expPlace: $('expPlace').value, link: $('link').value, available: $('available').value,
-        answers: CONF.questions.map(function(q, i) { return [q, $('q' + i).value]; }), consent: true, website: $('website').value });
+        answers: CONF.questions.map(function(q, i) { return [q, $('q' + i).value]; }), consent: true, website: $('website').value, from: CONF.from, referredBy: $('referredBy').value });
   });
 
   function done(res) {

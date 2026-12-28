@@ -68,7 +68,7 @@ const closed = { manageAdminUsers: u => ['GET_ALL', null, u, ''], getSystemLogs:
   getAllAttendanceLogs: u => [{}, u], saveShiftSettings: u => [[], u, ''], savePositionsList: u => [['x'], u, ''], deleteMember: u => ['Mint', u, '', 'T-ACE'], deleteOvertimeLog: u => ['OT-AAAA', u, ''], setRosterMode: u => [u, 'portal', ''],
   saveAttendanceLogs: u => [[], u, ''], saveSystemLinks: u => [u, {}, ''], createSsoSecret: u => [u, ''], manageLoginQrs: u => [u, 'REVOKE', [], ''], getDevMode: u => [u], startViewAs: u => [u, { stgeName: 'Mint' }, ''], getSystemStatus: u => [u],
   getShortLinks: u => [u], saveShortLinkKey: u => [u, 'x', ''], setDataSync: u => [u, true, ''], getHrSiteInfo: u => [u], createHrSiteKey: u => [u, ''], removeHrSiteKey: u => [u, ''], saveAutomationSettings: u => [{}, u, ''], runBackupNow: u => [u, ''],
-  aceGetBootstrap: u => [u], acePayBootstrap: u => [u], aceWorkBootstrap: u => [u], aceSchedBootstrap: u => [u], aceLineBootstrap: u => [u], aceLineAdminSummary: u => [u], aceOpsSaveSettings: u => [u, {}], aceOpsSetFlag: u => [u, true] };
+  aceGetBootstrap: u => [u], acePayBootstrap: u => [u], aceWorkBootstrap: u => [u], aceSchedBootstrap: u => [u], aceLineAdminSummary: u => [u], aceOpsSaveSettings: u => [u, {}], aceOpsSetFlag: u => [u, true] };
 s.aceSetupHub(); s.aceSetupSchedule(); s.aceSetupWork(); s.aceSetupPay(); s.aceSetupLine(); s.aceSetupOps(['somebody']);
 Object.keys(closed).forEach(fn => {
   check(fn + ': exists and is refused for HR and recruitment-only', typeof s[fn] === 'function' && [hr, rc].every(u => { const r = call(fn, closed[fn](u)); return refused(r) && !r.thrown; }), J(call(fn, closed[fn](hr))).slice(0, 160));
@@ -124,7 +124,7 @@ check('Same answer as the main system', viaSite.ok && viaSite.value.success && J
 check('Functions outside the list are refused, whoever asks', ['getSystemLogs', 'manageAdminUsers', 'createHrSiteKey', 'acePayBootstrap', 'loginEmployee', 'getDatabase', 'constructor', 'aceHrRun_', ''].every(f => site.hrCall(f, [sa]).code === 'NOT_ALLOWED'));
 check('Every listed function exists', s.ACE_HR_SITE_METHODS_.every(f => typeof s[f] === 'function'), s.ACE_HR_SITE_METHODS_.filter(f => typeof s[f] !== 'function').join());
 const raw = t => JSON.parse(s.doPost({ parameter: { hr: '1' }, postData: { contents: t } }).text).code;
-check('Broken, keyless and oversized requests are refused', raw('{') === 'BAD_KEY' && raw('null') === 'BAD_KEY' && raw(J({ action: 'page' })) === 'BAD_KEY' && raw(J({ key, action: 'call', fn: 'getServerClockTime', args: ['x'.repeat(300001)] })) === 'BAD_KEY');
+check('Broken, keyless and oversized requests are refused', raw('{') === 'BAD_KEY' && raw('null') === 'BAD_KEY' && raw(J({ action: 'page' })) === 'BAD_KEY' && raw(J({ action: 'call', fn: 'getServerClockTime', args: ['x'.repeat(300001)], key })) === 'BAD_KEY' && raw(J({ key: 'a'.repeat(96), action: 'call', fn: 'getServerClockTime', args: ['x'.repeat(300001)] })) === 'BAD_KEY' && raw(J({ key, action: 'call', fn: 'getServerClockTime', args: ['x'.repeat(8000001)] })) === 'BAD_KEY');
 check('The LINE webhook still answers', s.doPost({ parameter: {}, postData: { contents: '{}' } }).text === 'OK');
 const key2 = s.createHrSiteKey(sa, '').key;
 check('A new key stops the old site, which then asks for it', site.hrCall('getServerClockTime', []).code === 'BAD_KEY' && site.doGet().getContent().includes('id="k"') && site.saveHrSiteKey(key2).ok && site.hrCall('getServerClockTime', []).ok);

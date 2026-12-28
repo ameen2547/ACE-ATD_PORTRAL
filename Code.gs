@@ -22,9 +22,16 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.42.0';
+const APP_VERSION = '1.43.0';
 const APP_RELEASE_DATE = '2026-12-28';
 const APP_CHANGELOG_ = [
+  { version: '1.43.0', date: '2026-12-28', title: 'งาน HR ครบขั้นตอนขึ้น',
+    notes: ['HR เชื่อม LINE ได้: แจ้งเมื่อมีผู้สมัครใหม่ ส่งรูปและวิดีโอครบ หรือตอบนัดออดิชัน และพิมพ์ "ผู้สมัคร" ในแชทเพื่อดูสรุป',
+      'นัดออดิชันผ่าน LINE: ส่งเวลาให้ผู้สมัครแตะเลือกในแชท ระบบบันทึกนัดและเตือนก่อนถึงเวลา',
+      'ลิงก์รับสมัครแยกตามช่องทาง (TikTok, Facebook, Instagram, LINE, เพื่อนแนะนำ, ป้าย) พร้อมตารางสรุปว่าช่องทางไหนได้คนที่ผ่าน',
+      'รับเข้าทำงานแล้วกดเพิ่มเป็นพนักงานได้จากหน้าผู้สมัคร',
+      'หน้าแรกของ HR "วันนี้" รวมคำขอรออนุมัติ ผู้สมัคร นัดออดิชัน และสัญญาหรือทดลองงานที่ใกล้ครบ',
+      'แฟ้มพนักงานเก็บเอกสารพร้อมวันหมดอายุ และมีเช็กลิสต์เข้างานและลาออก'] },
   { version: '1.42.0', date: '2026-12-28', title: 'ระบบแยกสำหรับ HR',
     notes: ['หน้า HR มีลิงก์ของตัวเอง (เมนู จัดการผู้ดูแลระบบ > ระบบ HR) เห็นเฉพาะงานสรรหา พนักงาน เวลา และวันลา ใช้ข้อมูลชุดเดิม',
       'บัญชีบทบาทใหม่ HR และ HR รับสมัคร (เห็นเฉพาะผู้สมัครและแชท LINE) ทั้งสองแบบไม่เห็นเงินเดือน KPI และการตั้งค่าระบบ เปลี่ยนบทบาทบัญชีเดิมได้จากปุ่มแก้ไข',
@@ -480,7 +487,7 @@ function logoutUser(clientUser) {
 function doGet(e) {
   recordAppVersion_();
   // Public job application form (AceApply.gs), e.g. …/exec?apply=1.
-  if (e && e.parameter && e.parameter.apply && typeof aceApplyPage_ === 'function') return aceApplyPage_();
+  if (e && e.parameter && e.parameter.apply && typeof aceApplyPage_ === 'function') return aceApplyPage_(e.parameter.from);
   // The HR page (AceHr.gs), e.g. …/exec?app=hr: this portal showing only HR work.
   const hrPage = !!(e && e.parameter && e.parameter.app === 'hr' && typeof aceHrPage_ === 'function');
   return (hrPage ? aceHrPage_(false) : HtmlService.createTemplateFromFile('Index').evaluate())
@@ -2657,6 +2664,7 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
     if (matches.length > 1) return { success: false, message: 'พบพนักงานชื่อนี้มากกว่า 1 คนในทีมเดียวกัน กรุณาแก้ไขในไฟล์ต้นฉบับ' };
     if (!matches.length && memberObj.originalEmployeeId) return { success: false, message: 'ไม่พบพนักงานที่กำลังแก้ไข กรุณาโหลดรายชื่อใหม่' };
     const isNew = !matches.length;
+    if (!isNew && memberObj.mustBeNew) return { success: false, message: 'มีพนักงานชื่อ ' + stgeName + ' ในทีมนี้แล้ว กรุณาใช้ Stage Name อื่น' };
     // An employee's login also opens their payslips, so HR gets a code only for a new employee.
     if (!isNew && authUser.role === HR_ROLE_ && memberObj.password) return { success: false, message: 'บัญชี HR เปลี่ยนรหัสเข้าระบบของพนักงานเดิมไม่ได้ กรุณาแจ้งแอดมิน' };
     // Login codes in use by everyone except the member being saved.
@@ -7146,7 +7154,7 @@ function recordRosterChangeHistory_(ss, dbRows, rowNumber, changes, isNew) {
 function renameEmployeeProfileId_(ss, oldId, newId) {
   const from = hrText_(oldId).toUpperCase(), to = hrText_(newId);
   if (!from || !to || from === to.toUpperCase()) return;
-  [[EMP_PROFILE_SHEET_, 1], [EMP_HISTORY_SHEET_, 2]].forEach(function(spec) {
+  [[EMP_PROFILE_SHEET_, 1], [EMP_HISTORY_SHEET_, 2]].concat(typeof ACE_HR_DOCS_ !== 'undefined' ? [[ACE_HR_DOCS_, 2], [ACE_HR_CHECKS_, 2]] : []).forEach(function(spec) {
     const sheet = ss.getSheetByName(spec[0]);
     if (!sheet || sheet.getLastRow() < 2) return;
     const range = sheet.getRange(2, spec[1], sheet.getLastRow() - 1, 1);

@@ -12,6 +12,7 @@
  */
 var ACE_HR_KEY_PROP_ = 'ACE_HR_SITE_KEY_HASH';
 var ACE_HR_MAX_BODY_ = 300000;
+var ACE_HR_MAX_UPLOAD_ = 8000000;   // an employee document as base64; only read when the text starts with the right key
 
 // Everything the HR page calls. A function missing here fails on the separate website only.
 var ACE_HR_SITE_METHODS_ = [
@@ -24,7 +25,9 @@ var ACE_HR_SITE_METHODS_ = [
   'getTimeCorrections', 'reviewTimeCorrection', 'getAttendanceExceptions', 'getWorkdayCalc', 'saveWorkdayOverrides', 'getOvertimeLogs',
   'getOvertimeTeamOptions', 'saveOvertimeLog', 'updateOvertimeStatus', 'getAdminTodo', 'reviewRequestsBulk',
   'aceOpsBootstrap', 'aceOpsListCandidates', 'aceOpsGetCandidate', 'aceOpsSaveCandidate', 'aceOpsScoreCandidate', 'aceOpsDecideCandidate',
-  'aceApplyFilePart', 'aceApplyRetryFile', 'aceApplyMessage', 'getShareLink'
+  'aceApplyFilePart', 'aceApplyRetryFile', 'aceApplyMessage', 'aceApplyOfferSlots', 'aceOpsHireToRoster', 'getShareLink',
+  'getHrHome', 'getEmployeePaperwork', 'saveEmployeeDocument', 'openEmployeeDocument', 'removeEmployeeDocument', 'updateEmployeeChecklist',
+  'aceLineBootstrap', 'aceLineCreateLinkCode', 'aceLineUnlinkMe'
 ];
 
 function aceHrUrl_() { return WEB_APP_URL_ + '?app=hr'; }
@@ -55,7 +58,8 @@ function aceHrPost_(e) {
 
 function aceHrRun_(text) {
   var c = null;
-  if (text.length <= ACE_HR_MAX_BODY_) { try { c = JSON.parse(text); } catch (e) {} }
+  var big = text.length > ACE_HR_MAX_BODY_ && text.length <= ACE_HR_MAX_UPLOAD_ ? text.slice(0, 200).match(/^\{"key":"([a-f0-9]{96})"/) : null;
+  if (text.length <= ACE_HR_MAX_BODY_ || (big && aceHrKeyOk_(big[1]))) { try { c = JSON.parse(text); } catch (e) {} }
   if (!c || !aceHrKeyOk_(c.key)) return { ok: false, code: 'BAD_KEY', message: 'รหัสเชื่อมของเว็บ HR ไม่ถูกต้องหรือถูกยกเลิกแล้ว' };
   if (c.action === 'ping') return { ok: true, value: APP_VERSION };
   if (c.action === 'page') return { ok: true, value: aceHrPage_(true).getContent() };

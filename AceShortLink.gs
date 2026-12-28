@@ -194,11 +194,11 @@ var ACE_SHARE_PAGES_ = {
 };
 
 var ACE_SHARE_HR_PAGES_ = {
-  'hr-recruit': 'สรรหา', 'admin-hr': 'ทะเบียนพนักงาน', 'admin-members': 'จัดการพนักงาน', 'admin-team-holidays': 'วันหยุดประจำทีม', 'admin-leave': 'วันลา & วันหยุด',
+  'hr-home': 'วันนี้', 'hr-recruit': 'สรรหา', 'admin-hr': 'ทะเบียนพนักงาน', 'admin-members': 'จัดการพนักงาน', 'admin-team-holidays': 'วันหยุดประจำทีม', 'admin-leave': 'วันลา & วันหยุด',
   'admin-exceptions': 'ขาดงาน / ออกก่อนเวลา', 'admin-overtime': 'บันทึก OT รายเดือน', 'admin-workdays': 'คำนวณวันทำงาน'
 };
 
-// key: 'work', 'register', 'apply', 'hr', 'hr:<page>', 'page:<page>' or 'sys:<system>'. Returns { title, url }, or null for anything else,
+// key: 'work', 'register', 'apply', 'apply:<channel>', 'hr', 'hr:<page>', 'page:<page>' or 'sys:<system>'. Returns { title, url }, or null for anything else,
 // so no caller can have an address of their own choosing shortened here.
 function aceShareTarget_(key) {
   var k = String(key || ''), id = k.split(':')[1] || '';
@@ -207,6 +207,7 @@ function aceShareTarget_(key) {
   if (k === 'hr') return typeof aceHrUrl_ === 'function' ? { title: 'ระบบ HR', url: aceHrUrl_() } : null;
   if (k === 'hr:' + id && typeof aceHrUrl_ === 'function' && Object.prototype.hasOwnProperty.call(ACE_SHARE_HR_PAGES_, id)) return { title: 'HR · ' + ACE_SHARE_HR_PAGES_[id], url: aceHrUrl_() + '&page=' + id };
   if (k === 'apply') return typeof aceApplyUrl_ === 'function' ? { title: 'ฟอร์มรับสมัคร VJ / MC', url: WEB_APP_URL_ + '?apply=1' } : null;
+  if (k === 'apply:' + id && typeof aceApplyChannel_ === 'function' && aceApplyChannel_(id) === id) return { title: 'ฟอร์มรับสมัคร · ' + ACE_APPLY_CHANNELS[id], url: WEB_APP_URL_ + '?apply=1&from=' + id };
   if (k === 'page:' + id && Object.prototype.hasOwnProperty.call(ACE_SHARE_PAGES_, id)) return { title: ACE_SHARE_PAGES_[id], url: WEB_APP_URL_ + '?page=' + id };
   if (k === 'sys:' + id) {
     var link = readSystemLinks_().filter(function(l) { return l.key === id && l.url; })[0];

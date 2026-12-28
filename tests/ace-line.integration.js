@@ -226,7 +226,7 @@ check('APPROVE', 'Admin rejects from LINE', s.readLeaves_(env.db).find(l => l.le
 env.db.getSheetByName('Admin_Users').data = env.db.getSheetByName('Admin_Users').data.filter(r => r[0] !== 'admin').concat([['admin', 'x', 'Owner', 'Viewer', '', '']]);
 const lv3 = s.submitLeaveRequest({ type: 'PERSONAL', startDate: '2027-01-05', endDate: '2027-01-05', portion: 'FULL', reason: 'x' }, mint, '');
 pb(U_ADMIN, 'a=OK&k=LEAVE&id=' + lv3.leaveId);
-check('APPROVE', 'Admin who lost the role cannot approve from LINE', s.readLeaves_(env.db).find(l => l.leaveId === lv3.leaveId).status === 'Pending' && lastReply().indexOf('ไม่มีสิทธิ์') >= 0);
+check('APPROVE', 'Admin who lost the role cannot approve from LINE', s.readLeaves_(env.db).find(l => l.leaveId === lv3.leaveId).status === 'Pending' && lastReply().indexOf('ขอรหัสเชื่อม LINE') >= 0);
 env.db.getSheetByName('Admin_Users').data = env.db.getSheetByName('Admin_Users').data.filter(r => r[0] !== 'admin').concat([['admin', 'admin123', 'Owner', 'Super Admin', '', '']]);
 s.aceLineSaveConfig(sa, { adminApprove: false });
 hook([textEv(U_ADMIN, 'รออนุมัติ')]);

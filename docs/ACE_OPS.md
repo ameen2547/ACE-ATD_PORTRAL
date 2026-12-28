@@ -67,3 +67,7 @@ Super Admin can also change the flag in the page's settings tab.
 node tests/ace-ops.test.js          # ranking, tie-breaks, booking overlap, budget, rubric, CSV
 node tests/ace-ops.integration.js   # real Code.gs + modules on the in-memory mock
 ```
+
+## รับเข้าทำงานแล้วเพิ่มเป็นพนักงาน (v1.43.0)
+
+ผู้สมัครที่ผลเป็น "รับเข้าทำงาน" มีปุ่ม "เพิ่มเป็นพนักงาน" (`aceOpsHireToRoster` ต้องมีสิทธิ์ตัดสินผลและเป็น HR, Admin หรือ Super Admin) ระบบเรียก `addNewMemberToTeam` ตัวเดียวกับการเพิ่มเอง จึงเขียนชีตต้นฉบับก่อนเหมือนเดิม ชื่อที่มีอยู่แล้วในทีมจะถูกปฏิเสธ ไม่เขียนทับ จากนั้นบันทึกเบอร์และสัญญาในแฟ้มพนักงาน และเปิดเช็กลิสต์เข้างาน
