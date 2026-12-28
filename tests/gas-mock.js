@@ -73,7 +73,9 @@ function makeEnv(opts) {
       base64Encode: v => Buffer.from(v.map ? v.map(b => (b + 256) % 256) : String(v)).toString('base64'),
       base64DecodeWebSafe: t => Array.from(Buffer.from(String(t), 'base64url')).map(b => (b > 127 ? b - 256 : b)),
       base64Decode: t => { if (!/^[A-Za-z0-9+/]*=*$/.test(t)) throw new Error('bad base64'); return Array.from(Buffer.from(t, 'base64')).map(b => (b > 127 ? b - 256 : b)); },
-      newBlob: (v, type, name) => ({ getBytes: () => v, getContentType: () => type, getName: () => name, getDataAsString: () => Buffer.from(v.map(b => (b + 256) % 256)).toString('utf8') }),
+      newBlob: (v, type, name) => ({ getBytes: () => v, getContentType: () => type, getName: () => name, getDataAsString: () => typeof v === 'string' ? v : Buffer.from(v.map(b => (b + 256) % 256)).toString('utf8') }),
+      gzip: blob => ({ getBytes: () => Array.from(require('zlib').gzipSync(Buffer.from(blob.getDataAsString(), 'utf8'))) }),
+      ungzip: blob => { const t = require('zlib').gunzipSync(Buffer.from(blob.getBytes().map(b => (b + 256) % 256))); return { getDataAsString: () => t.toString('utf8') }; },
       base64EncodeWebSafe: v => Buffer.from(Array.isArray(v) ? v.map(b => (b + 256) % 256) : String(v)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       computeHmacSha256Signature: (text, key) => Array.from(crypto.createHmac('sha256', key).update(String(text), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
       DigestAlgorithm: { SHA_256: 'SHA_256', MD5: 'MD5' }, Charset: { UTF_8: 'UTF_8' }, sleep() {}

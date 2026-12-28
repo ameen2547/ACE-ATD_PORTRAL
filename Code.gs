@@ -22,9 +22,11 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.43.0';
+const APP_VERSION = '1.43.1';
 const APP_RELEASE_DATE = '2026-12-28';
 const APP_CHANGELOG_ = [
+  { version: '1.43.1', date: '2026-12-28', title: 'แก้การเปิดเว็บ HR แยก',
+    notes: ['เว็บ HR แยกโหลดหน้าแบบบีบอัด และแสดงรหัสปัญหาเมื่อเปิดไม่ได้'] },
   { version: '1.43.0', date: '2026-12-28', title: 'งาน HR ครบขั้นตอนขึ้น',
     notes: ['HR เชื่อม LINE ได้: แจ้งเมื่อมีผู้สมัครใหม่ ส่งรูปและวิดีโอครบ หรือตอบนัดออดิชัน และพิมพ์ "ผู้สมัคร" ในแชทเพื่อดูสรุป',
       'นัดออดิชันผ่าน LINE: ส่งเวลาให้ผู้สมัครแตะเลือกในแชท ระบบบันทึกนัดและเตือนก่อนถึงเวลา',
