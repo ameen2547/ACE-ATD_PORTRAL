@@ -267,7 +267,11 @@
     closeLed();
   }
 
+  /* The HR page and HR accounts (hrView_ in Index.html) use only the recruitment part of this module. */
+  function hrOnly() { return isAdmin() && typeof hrView_ === 'function' && hrView_(); }
+
   function tabsFor() {
+    if (hrOnly()) return can('ops.recruit') ? [['recruit', 'สรรหา']] : [];
     if (!isAdmin()) return [['pk', 'กระดานคะแนน PK'], ['mine', 'ชุด / อุปกรณ์ที่ยืม']];
     var t = [['pk', 'PK & กิจกรรม']];
     if (can('ops.recruit')) t.push(['recruit', 'สรรหา']);
@@ -284,8 +288,16 @@
     el('aceOpNavLink').classList.add('active');
     window.aceCurrentTab = 'ace-ops';
     window.scrollTo({ top: 0 });
-    setTab(tab || st.tab || 'pk');
+    setTab(tab || st.tab || tabsFor()[0][0]);
   }
+
+  /* The HR menu opens recruitment through this. False until the module is ready for the signed-in account. */
+  window.aceOpsOpenRecruit = function() {
+    if (!st.boot || !currentUser || st.bootFor !== currentUser.sessionToken || !el('aceOpNavLink')) return false;
+    if (!can('ops.recruit')) return false;
+    openPage('recruit');
+    return true;
+  };
 
   function setTab(tab) {
     st.tab = tab;
@@ -300,6 +312,10 @@
   }
 
   function setup() {
+    var hr = hrOnly();
+    el('aceOpTitle').textContent = hr ? 'สรรหา' : 'PK · สรรหา · ทรัพย์สิน';
+    el('aceOpSub').textContent = hr ? 'ผู้สมัคร VJ / MC ใบสมัครออนไลน์ และแชท LINE' : 'ACE Operations Hub · กิจกรรม PK สรรหา VJ/MC ชุดและอุปกรณ์ และการขอซื้อตามงบ';
+    el('aceOpTabs').classList.toggle('d-none', hr);
     el('aceOpTabs').innerHTML = tabsFor().map(function(t) { return T('button', 'type="button" role="tab" data-op-tab="' + t[0] + '"', esc(t[1])); }).join('');
   }
 
@@ -1093,8 +1109,11 @@
 
   function boot() {
     if (!currentUser || !currentUser.sessionToken) { removeUi(); return; }
+    var token = currentUser.sessionToken;
     rpc('aceOpsBootstrap', [], function(d) {
+      if (!currentUser || currentUser.sessionToken !== token) return;
       st.boot = d;
+      st.bootFor = token;
       st.tab = '';
       removeUi();
       installNav();

@@ -463,6 +463,8 @@ function aceLineCompleteLink_(userId, code) {
 function doPost(e) {
   // Signed commands from ACE Connect (AceConnectEdit.gs); everything else is the LINE webhook.
   if (e && e.parameter && e.parameter.connect && typeof aceConnectPost_ === 'function') return aceConnectPost_(e);
+  // The separate HR website (AceHr.gs).
+  if (e && e.parameter && e.parameter.hr && typeof aceHrPost_ === 'function') return aceHrPost_(e);
   var ok = function() { return ContentService.createTextOutput('OK').setMimeType(ContentService.MimeType.TEXT); };
   try {
     var key = aceLineWebhookKey_(false);

@@ -1727,8 +1727,10 @@ function aceGetAuditLog(clientUser) {
 
 // Called by one scriptlet line in Index.html. Returns the module's page code only while the
 // feature flag is on; with the flag off the page is byte-for-byte the old one (QA01).
-function aceHubClientInclude_() {
+function aceHubClientInclude_(app) {
   var html = '';
+  // The HR page (AceHr.gs) uses only the recruitment part of the PK / recruitment module.
+  if (app && app.app === 'hr') { try { return aceOpsClientInclude_(); } catch (e) { return ''; } }
   try { if (aceHubFlagAnyOn_('kpi')) html += HtmlService.createHtmlOutputFromFile('AceHubUI').getContent(); } catch (e) {}
   // Later phases live in their own files; each adds its page only while its own flag is on,
   // and a missing file simply adds nothing.

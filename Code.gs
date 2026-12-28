@@ -22,9 +22,13 @@ function sourceRosterActive_() { return !!SOURCE_SPREADSHEET_ID && !isPortalRost
 
 // Version of this release. Raise it (and CLIENT_APP_VERSION in Index.html) with every update,
 // so the System status page can show what is deployed and open pages can offer a reload.
-const APP_VERSION = '1.41.0';
+const APP_VERSION = '1.42.0';
 const APP_RELEASE_DATE = '2026-12-28';
 const APP_CHANGELOG_ = [
+  { version: '1.42.0', date: '2026-12-28', title: 'ระบบแยกสำหรับ HR',
+    notes: ['หน้า HR มีลิงก์ของตัวเอง (เมนู จัดการผู้ดูแลระบบ > ระบบ HR) เห็นเฉพาะงานสรรหา พนักงาน เวลา และวันลา ใช้ข้อมูลชุดเดิม',
+      'บัญชีบทบาทใหม่ HR และ HR รับสมัคร (เห็นเฉพาะผู้สมัครและแชท LINE) ทั้งสองแบบไม่เห็นเงินเดือน KPI และการตั้งค่าระบบ เปลี่ยนบทบาทบัญชีเดิมได้จากปุ่มแก้ไข',
+      'รองรับเว็บ HR ที่แยกเป็นอีกโปรเจกต์ เชื่อมด้วยรหัสที่ Super Admin สร้าง'] },
   { version: '1.41.0', date: '2026-12-28', title: 'ส่งวันมาทำงานไป ACE Connect',
     notes: ['นับจากชีตรายเดือน VJ วันที่มียอด และ MC วันที่มีชื่อในช่อง รวมกับที่แก้ในหน้าตารางงานรายเดือน ไม่ส่งตัวเลขยอด',
       'ช่องที่ยังไม่กรอกจะไม่ถูกนับเป็นวันหยุด'] },
@@ -443,6 +447,12 @@ function revokeUserSessions_(userType, username) {
   if (userType === 'Employee') revokeLoginQrByName_(username);
 }
 
+// Limited staff accounts in Admin_Users. A function that asks for 'Admin' refuses both, so new
+// functions stay closed to them until they ask for 'HR' on purpose. See docs/HR_APP.md.
+const HR_ROLE_ = 'HR';
+const RECRUITER_ROLE_ = 'Recruiter';
+function isHrRole_(role) { return role === HR_ROLE_ || role === RECRUITER_ROLE_; }
+
 // The signed-in person of this server call, used to stamp employee history rows.
 var CURRENT_ACTOR_ = '';
 function isAuthorizedUser_(clientUser, requiredRole) {
@@ -452,6 +462,8 @@ function isAuthorizedUser_(clientUser, requiredRole) {
   if (requiredRole === 'Employee') return session.userType === 'Employee' ? session : null;
   if (session.userType !== 'Admin') return null;
   if (requiredRole === 'Super Admin') return session.role === 'Super Admin' ? session : null;
+  // 'HR' opens employee, time and leave work to HR accounts too. Recruiters only use the recruitment module (AceOps.gs).
+  if (requiredRole === 'HR' && session.role === HR_ROLE_) return session;
   return session.role === 'Admin' || session.role === 'Super Admin' ? session : null;
 }
 
@@ -469,9 +481,10 @@ function doGet(e) {
   recordAppVersion_();
   // Public job application form (AceApply.gs), e.g. …/exec?apply=1.
   if (e && e.parameter && e.parameter.apply && typeof aceApplyPage_ === 'function') return aceApplyPage_();
-  return HtmlService.createTemplateFromFile('Index')
-    .evaluate()
-    .setTitle('ACE WORK ATTENDANCE | ระบบบันทึกและสรุปเวลาเข้า-ออกงาน')
+  // The HR page (AceHr.gs), e.g. …/exec?app=hr: this portal showing only HR work.
+  const hrPage = !!(e && e.parameter && e.parameter.app === 'hr' && typeof aceHrPage_ === 'function');
+  return (hrPage ? aceHrPage_(false) : HtmlService.createTemplateFromFile('Index').evaluate())
+    .setTitle(hrPage ? 'ACE HR | ระบบงานบุคคล' : 'ACE WORK ATTENDANCE | ระบบบันทึกและสรุปเวลาเข้า-ออกงาน')
     .setFaviconUrl('https://raw.githubusercontent.com/ameen2547/ACE-ATD_PORTRAL/main/assets/logo-192.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
 }
@@ -1293,7 +1306,7 @@ function getEmployeeTeamMap(ss) {
  */
 function getEmployeeList(currentUser) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
+    if (!isAuthorizedUser_(currentUser, 'HR')) return [];
     const ss = getDatabase();
     const sheet = ss.getSheetByName('vj mc all');
     if (!sheet) return [];
@@ -1374,7 +1387,7 @@ function getEmployeeLoginNameOptions() {
  */
 function getEmployeeNameCandidates(currentUser) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
+    if (!isAuthorizedUser_(currentUser, 'HR')) return [];
     syncRosterIfStale_();
     const ss = getDatabase();
     const sheet = ss.getSheetByName('vj mc all');
@@ -1668,7 +1681,8 @@ function signSsoTicket_(payload, secret) {
 function ssoIdentity_(session) {
   if (session.userType === 'Admin') {
     const row = getDatabase().getSheetByName('Admin_Users').getDataRange().getValues().slice(1).filter(function(r) { return String(r[0]).trim() === session.username; })[0];
-    return row && String(row[3] || '').trim() ? { sub: 'A:' + session.username, name: String(row[2] || row[0]).trim(), employeeId: '', stageName: '' } : null;
+    // Linked systems read 'A:' as an administrator, so HR accounts get the plain link and sign in there themselves.
+    return row && String(row[3] || '').trim() && !isHrRole_(String(row[3]).trim()) ? { sub: 'A:' + session.username, name: String(row[2] || row[0]).trim(), employeeId: '', stageName: '' } : null;
   }
   const me = qrPersonForSession_(session);
   if (!me || !me.employeeId) return null;
@@ -2424,7 +2438,7 @@ function profileAttendance_(ss, member) {
  */
 function getMemberProfileDetails(stgeName, currentUser, team, employeeId) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูล' };
+    if (!isAuthorizedUser_(currentUser, 'HR')) return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงข้อมูล' };
     const ss = getDatabase();
     const empSheet = ss.getSheetByName('vj mc all');
     let empData = empSheet.getDataRange().getValues();
@@ -2490,7 +2504,7 @@ function getMemberProfileDetails(stgeName, currentUser, team, employeeId) {
  */
 function toggleEmploymentStatus(stgeName, newEmpStatus, currentUser, clientIp, team, employeeId) {
   try {
-    const authUser = isAuthorizedUser_(currentUser, 'Admin');
+    const authUser = isAuthorizedUser_(currentUser, 'HR');
     if (!authUser) return { success: false, message: 'คุณไม่มีสิทธิ์ดำเนินการนี้' };
     if (newEmpStatus !== 'Active' && newEmpStatus !== 'Resigned') return { success: false, message: 'สถานะการทำงานไม่ถูกต้อง' };
     if (!String(stgeName || '').trim() || String(stgeName).length > 150) return { success: false, message: 'ชื่อพนักงานไม่ถูกต้อง' };
@@ -2514,7 +2528,7 @@ function toggleEmploymentStatus(stgeName, newEmpStatus, currentUser, clientIp, t
  */
 function toggleAccountLockStatus(stgeName, newStatus, currentUser, clientIp, team, employeeId) {
   try {
-    const authUser = isAuthorizedUser_(currentUser, 'Admin');
+    const authUser = isAuthorizedUser_(currentUser, 'HR');
     if (!authUser) return { success: false, message: 'คุณไม่มีสิทธิ์ดำเนินการนี้' };
     if (newStatus !== 'Active' && newStatus !== 'Locked') return { success: false, message: 'สถานะบัญชีไม่ถูกต้อง' };
     if (!String(stgeName || '').trim() || String(stgeName).length > 150) return { success: false, message: 'ชื่อพนักงานไม่ถูกต้อง' };
@@ -2541,7 +2555,7 @@ function toggleAccountLockStatus(stgeName, newStatus, currentUser, clientIp, tea
  */
 function getAllMembersWithTeams(currentUser, skipSync) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, members: [], message: 'ไม่มีสิทธิ์ดูข้อมูลพนักงาน กรุณาเข้าสู่ระบบใหม่ด้วยบัญชีผู้ดูแล' };
+    if (!isAuthorizedUser_(currentUser, 'HR')) return { success: false, members: [], message: 'ไม่มีสิทธิ์ดูข้อมูลพนักงาน กรุณาเข้าสู่ระบบใหม่ด้วยบัญชีผู้ดูแล' };
     const syncResult = skipSync ? { success: true, message: '' } : syncRosterIfStale_();
     const ss = getDatabase();
     const sheet = ss.getSheetByName('vj mc all');
@@ -2600,7 +2614,7 @@ function getAllMembersWithTeams(currentUser, skipSync) {
  * เขียนลงไฟล์ต้นฉบับก่อน แล้วจึงเขียนลงฐานข้อมูล
  */
 function addNewMemberToTeam(memberObj, currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   if (!memberObj || typeof memberObj !== 'object') return { success: false, message: 'ข้อมูลพนักงานไม่ถูกต้อง' };
   const lock = LockService.getScriptLock();
@@ -2643,6 +2657,8 @@ function addNewMemberToTeam(memberObj, currentUser, clientIp) {
     if (matches.length > 1) return { success: false, message: 'พบพนักงานชื่อนี้มากกว่า 1 คนในทีมเดียวกัน กรุณาแก้ไขในไฟล์ต้นฉบับ' };
     if (!matches.length && memberObj.originalEmployeeId) return { success: false, message: 'ไม่พบพนักงานที่กำลังแก้ไข กรุณาโหลดรายชื่อใหม่' };
     const isNew = !matches.length;
+    // An employee's login also opens their payslips, so HR gets a code only for a new employee.
+    if (!isNew && authUser.role === HR_ROLE_ && memberObj.password) return { success: false, message: 'บัญชี HR เปลี่ยนรหัสเข้าระบบของพนักงานเดิมไม่ได้ กรุณาแจ้งแอดมิน' };
     // Login codes in use by everyone except the member being saved.
     const usedPasswords = new Set();
     if (idx.password >= 0) rows.forEach(function(row, index) {
@@ -2788,7 +2804,7 @@ function ensureOvertimeSheet_(spreadsheetObj) {
 
 function getOvertimeLogs(yearMonth, currentUser) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
+    if (!isAuthorizedUser_(currentUser, 'HR')) return [];
     const month = String(yearMonth || '').trim();
     if (month && !/^\d{4}-\d{2}$/.test(month)) return [];
     const sheet = ensureOvertimeSheet_(getDatabase());
@@ -2877,7 +2893,7 @@ function getMyOvertimeLogs(yearMonth, currentUser) {
 }
 
 function getOvertimeTeamOptions(currentUser) {
-  if (!isAuthorizedUser_(currentUser, 'Admin') && !isAuthorizedUser_(currentUser, 'Employee')) return [];
+  if (!isAuthorizedUser_(currentUser, 'HR') && !isAuthorizedUser_(currentUser, 'Employee')) return [];
   try {
     const sheet = getDatabase().getSheetByName('vj mc all');
     if (!sheet) return [];
@@ -2903,7 +2919,7 @@ function getOvertimeTeamOptions(currentUser) {
 }
 
 function saveOvertimeLog(item, currentUser, clientIp) {
-  const adminUser = isAuthorizedUser_(currentUser, 'Admin');
+  const adminUser = isAuthorizedUser_(currentUser, 'HR');
   const employeeSession = isAuthorizedUser_(currentUser, 'Employee');
   const authUser = adminUser || employeeSession;
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
@@ -2967,7 +2983,7 @@ function saveOvertimeLog(item, currentUser, clientIp) {
 }
 
 function updateOvertimeStatus(otId, status, currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   const id = String(otId || '').trim();
   if (!/^OT-[A-Z0-9-]{4,40}$/.test(id) || !['Pending', 'Approved', 'Rejected'].includes(status)) return { success: false, message: 'รหัส OT หรือสถานะไม่ถูกต้อง' };
@@ -3106,7 +3122,7 @@ function consolidateMonthlyData(yearMonth, currentUser, clientIp) {
 
 function autoSyncTeamsFromSheet(currentUser) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
+    if (!isAuthorizedUser_(currentUser, 'HR')) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
     const ss = getDatabase();
     const masters = syncTeamPositionMasters_(ss);
     return { success: true, teams: masters.teams, positions: masters.positions };
@@ -3137,7 +3153,7 @@ function getTeamShiftConfig_(spreadsheetObj, teamName) {
 
 function getShiftSettings(currentUser) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
+    if (!isAuthorizedUser_(currentUser, 'HR')) return [];
     autoSyncTeamsFromSheet(currentUser);
     const ss = getDatabase();
     const sheet = ss.getSheetByName('Shift_Settings');
@@ -3230,7 +3246,7 @@ function saveShiftSettings(settingsArray, currentUser, clientIp) {
 // a Stage Name in different teams are moved individually.
 function updateMembersTeamBulk(members, newTeam, currentUser, clientIp) {
   try {
-    const authUser = isAuthorizedUser_(currentUser, 'Admin');
+    const authUser = isAuthorizedUser_(currentUser, 'HR');
     if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
     const team = String(newTeam || '').trim();
     if (!team || team.length > 100) return { success: false, message: 'กรุณาเลือกทีมปลายทางที่ถูกต้อง' };
@@ -3468,15 +3484,16 @@ function manageAdminUsers(action, userData, currentUserInfo, clientIp) {
       if (!userData || !/^[A-Za-z0-9._-]{3,40}$/.test(String(userData.username || '')) || !isValidPasswordLength_(userData.password)) {
         return { success: false, message: 'Username ต้องยาว 3–40 ตัวและใช้เฉพาะ a-z, A-Z, 0-9, จุด, ขีดล่าง หรือขีดกลาง; Password ต้องมี 5–8 ตัวอักษร' };
       }
-      if (userData.role && userData.role !== 'Admin') return { success: false, message: 'กำหนดสิทธิ์บัญชีใหม่ได้เฉพาะ Admin' };
+      const newRole = String(userData.role || 'Admin');
+      if (newRole !== 'Admin' && !isHrRole_(newRole)) return { success: false, message: 'กำหนดสิทธิ์บัญชีใหม่ได้เฉพาะ Admin, HR หรือ HR รับสมัคร' };
       for (let i = 1; i < data.length; i++) {
         if (String(data[i][0]).toLowerCase() === String(userData.username).toLowerCase()) {
           return { success: false, message: 'Username นี้มีในระบบแล้ว' };
         }
       }
 
-      sheet.appendRow([userData.username, String(userData.password), safeImportCellText_(String(userData.name || '').slice(0, 150)), 'Admin', new Date(), safeImportCellText_(String(userData.idTikTok || '').slice(0, 100))]);
-      logSystemAction_('Super Admin', authUser.name, 'CREATE_ADMIN', clientIp, 'เพิ่มแอดมิน: ' + userData.username);
+      sheet.appendRow([userData.username, String(userData.password), safeImportCellText_(String(userData.name || '').slice(0, 150)), newRole, new Date(), safeImportCellText_(String(userData.idTikTok || '').slice(0, 100))]);
+      logSystemAction_('Super Admin', authUser.name, 'CREATE_ADMIN', clientIp, 'เพิ่มแอดมิน: ' + userData.username + ' (' + newRole + ')');
       return { success: true, message: 'เพิ่มบัญชีแอดมินเรียบร้อยแล้ว' };
     }
 
@@ -3502,16 +3519,23 @@ function manageAdminUsers(action, userData, currentUserInfo, clientIp) {
       if (newPassword && !isValidPasswordLength_(newPassword)) return { success: false, message: 'Password ต้องมี 5–8 ตัวอักษร (เว้นว่างถ้าไม่เปลี่ยน)' };
       const newName = String(userData && userData.name || '').trim();
       if (!newName) return { success: false, message: 'กรุณากรอกชื่อแสดงผล' };
+      const wantedRole = String(userData && userData.role || '');
       for (let i = 1; i < data.length; i++) {
         if (String(data[i][0]).trim().toLowerCase() === target.toLowerCase()) {
           const row = i + 1;
+          const oldRole = String(data[i][3]).trim();
+          const roleChanged = !!wantedRole && wantedRole !== oldRole;
+          // Super Admin is neither given nor taken away here.
+          if (roleChanged && (oldRole === 'Super Admin' || (wantedRole !== 'Admin' && !isHrRole_(wantedRole)))) return { success: false, message: 'เปลี่ยนบทบาทได้เฉพาะระหว่าง Admin, HR และ HR รับสมัคร' };
+          if (roleChanged) sheet.getRange(row, 4).setValue(wantedRole);
           sheet.getRange(row, 3).setValue(safeImportCellText_(newName.slice(0, 150)));
           sheet.getRange(row, 6).setValue(safeImportCellText_(String(userData.idTikTok || '').trim().slice(0, 100)));
           if (newPassword) {
             sheet.getRange(row, 2).setValue(newPassword);
-            if (String(data[i][0]).trim() !== authUser.username) revokeUserSessions_('Admin', String(data[i][0]).trim());
           }
-          logSystemAction_('Super Admin', authUser.name, 'UPDATE_ADMIN', clientIp, 'แก้ไขบัญชีแอดมิน: ' + target + (newPassword ? ' (เปลี่ยนรหัสผ่าน)' : ''));
+          // Open sessions keep the role they signed in with, so a new role must end them too.
+          if ((newPassword || roleChanged) && String(data[i][0]).trim() !== authUser.username) revokeUserSessions_('Admin', String(data[i][0]).trim());
+          logSystemAction_('Super Admin', authUser.name, 'UPDATE_ADMIN', clientIp, 'แก้ไขบัญชีแอดมิน: ' + target + (newPassword ? ' (เปลี่ยนรหัสผ่าน)' : '') + (roleChanged ? ' (บทบาท ' + oldRole + ' → ' + wantedRole + ')' : ''));
           return { success: true, message: 'บันทึกการแก้ไขบัญชี ' + target + ' แล้ว' };
         }
       }
@@ -3935,7 +3959,7 @@ function formatDateOrTime(val) {
  * ดึงรายการตำแหน่ง/บทบาทพนักงานทั้งหมดที่บันทึกไว้ในระบบ
  */
 function getPositionsList(currentUser) {
-  if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
+  if (!isAuthorizedUser_(currentUser, 'HR')) return [];
   try {
     const prop = PropertiesService.getScriptProperties();
     let list = [];
@@ -3950,7 +3974,7 @@ function getPositionsList(currentUser) {
 
 function getTeamsList(currentUser) {
   try {
-    if (!isAuthorizedUser_(currentUser, 'Admin')) return [];
+    if (!isAuthorizedUser_(currentUser, 'HR')) return [];
     syncTeamPositionMasters_(getDatabase());
     const sheet = getDatabase().getSheetByName('Teams');
     if (!sheet || sheet.getLastRow() < 2) return [];
@@ -4140,7 +4164,7 @@ function holidayLookup_(holidays) {
 }
 
 function getHolidays(year, currentUser) {
-  if (!isAuthorizedUser_(currentUser, 'Admin') && !isAuthorizedUser_(currentUser, 'Employee')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล', holidays: [] };
+  if (!isAuthorizedUser_(currentUser, 'HR') && !isAuthorizedUser_(currentUser, 'Employee')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล', holidays: [] };
   const y = String(year || '').trim();
   if (!/^\d{4}$/.test(y)) return { success: false, message: 'ปีไม่ถูกต้อง', holidays: [] };
   const holidays = readHolidays_(getDatabase()).filter(item => item.date.slice(0, 4) === y).sort((a, b) => a.date.localeCompare(b.date));
@@ -4148,7 +4172,7 @@ function getHolidays(year, currentUser) {
 }
 
 function saveHoliday(item, currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   item = item || {};
   const date = normalizeImportDate_(item.date);
@@ -4173,7 +4197,7 @@ function saveHoliday(item, currentUser, clientIp) {
 }
 
 function deleteHoliday(date, team, currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   const key = normalizeImportDate_(date);
   const group = String(team || 'ALL').trim() || 'ALL';
@@ -4215,7 +4239,7 @@ function holidayTeams_(ss, roster) {
 
 // One entry per team: weekly work days, people, and the year's holidays that apply to that team only.
 function getTeamHolidays(year, currentUser) {
-  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  if (!isAuthorizedUser_(currentUser, 'HR')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
   const y = String(year || '').trim();
   if (!/^\d{4}$/.test(y)) return { success: false, message: 'ปีไม่ถูกต้อง' };
   try {
@@ -4240,7 +4264,7 @@ function getTeamHolidays(year, currentUser) {
 // Adds one holiday (a day or a range) for several teams at once. item: { from, to, name, teams: ['ALL'] or team names }.
 // Days a team already has, on its own or through a holiday for every team, are skipped.
 function saveTeamHolidays(item, currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   item = item || {};
   const from = normalizeImportDate_(item.from);
@@ -4292,7 +4316,7 @@ function saveTeamHolidays(item, currentUser, clientIp) {
 
 // Removes one named holiday of one team (or 'ALL') between two dates, as listed on the page.
 function deleteTeamHolidays(item, currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   item = item || {};
   const from = normalizeImportDate_(item.from), to = normalizeImportDate_(item.to || item.from);
@@ -4426,13 +4450,13 @@ function leaveBalances_(person, leaves, year) {
 }
 
 function getLeaveOptions(currentUser) {
-  if (!isAuthorizedUser_(currentUser, 'Admin') && !isAuthorizedUser_(currentUser, 'Employee')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  if (!isAuthorizedUser_(currentUser, 'HR') && !isAuthorizedUser_(currentUser, 'Employee')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
   const quotas = getLeaveQuotas_();
   return { success: true, types: LEAVE_TYPES_.map(type => ({ code: type.code, label: type.label, quota: quotas[type.code] })) };
 }
 
 function saveLeaveQuotas(quotas, currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   const output = {};
   for (let i = 0; i < LEAVE_TYPES_.length; i++) {
@@ -4447,7 +4471,7 @@ function saveLeaveQuotas(quotas, currentUser, clientIp) {
 }
 
 function submitLeaveRequest(request, currentUser, clientIp) {
-  const adminUser = isAuthorizedUser_(currentUser, 'Admin');
+  const adminUser = isAuthorizedUser_(currentUser, 'HR');
   const employeeSession = isAuthorizedUser_(currentUser, 'Employee');
   if (!adminUser && !employeeSession) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   request = request || {};
@@ -4527,7 +4551,7 @@ function getMyLeaveRequests(year, currentUser) {
 function stripRow_(item) { const copy = Object.assign({}, item); delete copy.row; return copy; }
 
 function getLeaveRequests(filter, currentUser) {
-  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล', leaves: [] };
+  if (!isAuthorizedUser_(currentUser, 'HR')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล', leaves: [] };
   filter = filter || {};
   const period = String(filter.period || '').trim();
   const status = String(filter.status || 'ALL');
@@ -4543,7 +4567,7 @@ function getLeaveRequests(filter, currentUser) {
 }
 
 function reviewLeaveRequest(leaveId, decision, note, currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   if (decision !== 'Approved' && decision !== 'Rejected') return { success: false, message: 'ผลการพิจารณาไม่ถูกต้อง' };
   const reviewNote = String(note || '').trim();
@@ -4574,7 +4598,7 @@ function reviewLeaveRequest(leaveId, decision, note, currentUser, clientIp) {
 }
 
 function cancelLeaveRequest(leaveId, currentUser, clientIp) {
-  const adminUser = isAuthorizedUser_(currentUser, 'Admin');
+  const adminUser = isAuthorizedUser_(currentUser, 'HR');
   const employeeSession = isAuthorizedUser_(currentUser, 'Employee');
   if (!adminUser && !employeeSession) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   const lock = LockService.getScriptLock();
@@ -4696,7 +4720,7 @@ function computeAttendanceExceptions_(ss, yearMonth, teamFilter, options) {
 }
 
 function getAttendanceExceptions(yearMonth, team, currentUser) {
-  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  if (!isAuthorizedUser_(currentUser, 'HR')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
   const month = String(yearMonth || '').trim();
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือนในรูปแบบ YYYY-MM' };
   try {
@@ -5764,7 +5788,7 @@ function readSheetWorkdays_(ss, month) {
 // the month has no tab) is counted from the fingerprint scans, and each row says which source it used.
 // Late / early minutes, hours and OT always come from the scans and the OT page.
 function getWorkdayCalc(yearMonth, team, currentUser) {
-  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
+  if (!isAuthorizedUser_(currentUser, 'HR')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
   const base = getAttendanceExceptions(yearMonth, team, currentUser);
   if (!base || !base.success) return base;
   const month = String(yearMonth).trim();
@@ -5816,7 +5840,7 @@ function getWorkdayCalc(yearMonth, team, currentUser) {
 }
 
 function saveWorkdayOverrides(yearMonth, entries, currentUser, clientIp) {
-  const session = isAuthorizedUser_(currentUser, 'Admin');
+  const session = isAuthorizedUser_(currentUser, 'HR');
   if (!session) return { success: false, message: 'ไม่มีสิทธิ์แก้ไข' };
   const month = String(yearMonth || '').trim();
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return { success: false, message: 'กรุณาเลือกเดือน' };
@@ -6249,7 +6273,7 @@ function getMyTimeCorrections(currentUser) {
 }
 
 function getTimeCorrections(filter, currentUser) {
-  if (!isAuthorizedUser_(currentUser, 'Admin')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล', corrections: [] };
+  if (!isAuthorizedUser_(currentUser, 'HR')) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล', corrections: [] };
   filter = filter || {};
   const period = String(filter.period || '').trim();
   const status = String(filter.status || 'ALL');
@@ -6265,7 +6289,7 @@ function getTimeCorrections(filter, currentUser) {
 }
 
 function reviewTimeCorrection(correctionId, decision, note, currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   if (decision !== 'Approved' && decision !== 'Rejected') return { success: false, message: 'ผลการพิจารณาไม่ถูกต้อง' };
   const reviewNote = String(note || '').trim();
@@ -6378,7 +6402,7 @@ function notifyCorrectionRequested_(info) {
  * ============================================================================
  */
 function getAdminTodo(currentUser) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูล' };
   try {
     return cachedResult_('adminTodo', [todayKey_()], function() {
@@ -6434,7 +6458,7 @@ function getAdminTodo(currentUser) {
 
 // items: [{ kind: 'LEAVE' | 'CORRECTION' | 'OT', id }]; at most 50 per call.
 function reviewRequestsBulk(items, decision, currentUser, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   if (decision !== 'Approved' && decision !== 'Rejected') return { success: false, message: 'ผลการพิจารณาไม่ถูกต้อง' };
   if (!Array.isArray(items) || !items.length || items.length > 50) return { success: false, message: 'เลือกได้ครั้งละ 1–50 รายการ' };
@@ -7187,7 +7211,7 @@ function rosterModeInfo_() {
 /** Employee registry page: everyone, HR summary per person, headline numbers and alerts. */
 function getEmployeeHub(currentUser) {
   try {
-    const authUser = isAuthorizedUser_(currentUser, 'Admin');
+    const authUser = isAuthorizedUser_(currentUser, 'HR');
     if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูลพนักงาน' };
     const list = getAllMembersWithTeams(currentUser, false);
     if (!list || list.success === false) return { success: false, message: (list && list.message) || 'โหลดรายชื่อพนักงานไม่สำเร็จ' };
@@ -7254,7 +7278,7 @@ function getEmployeeHub(currentUser) {
 /** One employee's full record: details, HR profile, attendance stats, leave and change history. */
 function getEmployeeRecord(currentUser, employeeId, stgeName, team) {
   try {
-    const authUser = isAuthorizedUser_(currentUser, 'Admin');
+    const authUser = isAuthorizedUser_(currentUser, 'HR');
     if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดูข้อมูลพนักงาน' };
     const details = getMemberProfileDetails(stgeName, currentUser, team, employeeId);
     if (!details || !details.success) return details || { success: false, message: 'ไม่พบข้อมูลพนักงาน' };
@@ -7291,7 +7315,7 @@ function getEmployeeRecord(currentUser, employeeId, stgeName, team) {
 
 /** Saves the HR profile of one employee. Pay and bank fields are applied for Super Admins only. */
 function saveEmployeeProfile(currentUser, employeeId, profileInput, clientIp) {
-  const authUser = isAuthorizedUser_(currentUser, 'Admin');
+  const authUser = isAuthorizedUser_(currentUser, 'HR');
   if (!authUser) return { success: false, message: 'ไม่มีสิทธิ์ดำเนินการนี้' };
   if (!profileInput || typeof profileInput !== 'object') return { success: false, message: 'ข้อมูลไม่ถูกต้อง' };
   const id = hrText_(employeeId);

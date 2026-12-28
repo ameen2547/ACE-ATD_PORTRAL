@@ -88,7 +88,7 @@ check('ACE Connect may normalise an address', s.aceShortSameUrl_('https://Exampl
 const share = (u, k) => s.getShareLink(u, k, '');
 const nav = fs.readFileSync(path.join(REPO, 'Index.html'), 'utf8');
 const tabs = [...new Set([...nav.matchAll(/class="(?:nav-link|mobile-nav-item)[^"]*" data-tab="([^"]+)"/g)].map(m => m[1]))];
-check('Every menu page can be shared', tabs.length > 20 && tabs.every(t => s.aceShareTarget_('page:' + t)), tabs.filter(t => !s.aceShareTarget_('page:' + t)).join());
+check('Every menu page can be shared', tabs.length > 20 && tabs.every(t => s.aceShareTarget_('page:' + t) || s.aceShareTarget_('hr:' + t)), tabs.filter(t => !s.aceShareTarget_('page:' + t) && !s.aceShareTarget_('hr:' + t)).join());
 const modules = [...nav.match(/SHARE_MODULE_PAGES = \{(.*?)\}/)[1].matchAll(/(\w+): '([^']+)'/g)];
 check('Every module page can be shared', modules.length === 6 && modules.every(m => s.aceShareTarget_('page:' + m[2]) && fs.readdirSync(REPO).some(f => /UI\.html$/.test(f) && fs.readFileSync(path.join(REPO, f), 'utf8').includes("link.id = '" + m[1] + "'"))));
 n = links.length;
